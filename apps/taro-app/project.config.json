@@ -1,0 +1,16 @@
+{
+  "miniprogramRoot": "dist/weapp/",
+  "cloudfunctionRoot": "../../cloudfunctions/",
+  "projectname": "badminton-miniapp-v7-taro4",
+  "description": "羽球轮转助手 v7 (Taro 4)",
+  "appid": "wx0000000000000000",
+  "setting": {
+    "urlCheck": true,
+    "es6": false,
+    "enhance": false,
+    "compileHotReLoad": false,
+    "postcss": false,
+    "minified": false
+  },
+  "compileType": "miniprogram"
+}
