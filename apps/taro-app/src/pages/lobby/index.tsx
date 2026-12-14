@@ -11,20 +11,15 @@ import {
   type ParsedRosterEntry,
   type PlayerGender
 } from '@/core/rosterImport';
-import type { RosterPlayer } from '@/core/rotation';
-
-const INITIAL_ROSTER: RosterPlayer[] = [
-  { id: 'p1', name: '林子轩', gender: 'male' },
-  { id: 'p2', name: '陈思琪', gender: 'female' },
-  { id: 'p3', name: '阿杰', gender: 'male' },
-  { id: 'p4', name: '小周', gender: 'female' }
-];
+import { tournamentStore, useActiveTournament } from '@/store/tournamentStore';
 
 export default function LobbyPage() {
-  const [players, setPlayers] = useState<RosterPlayer[]>(INITIAL_ROSTER);
+  const tournament = useActiveTournament();
+  const players = tournament.players;
+
   const [importOpen, setImportOpen] = useState(true);
   const [rawText, setRawText] = useState(
-    '5. 老王 男\n6. 晓敏(女)\n7. 大飞\n8. 佳佳♀'
+    '9. 阿豪 男\n10. 梦琪(女)\n11. 小林\n12. 思思♀'
   );
   const [genderOverrides, setGenderOverrides] = useState<Record<string, PlayerGender>>({});
 
@@ -68,31 +63,19 @@ export default function LobbyPage() {
       Taro.showToast({ title: '没有可导入的新球友', icon: 'none' });
       return;
     }
-    const appended: RosterPlayer[] = validEntries.map((e, i) => ({
-      id: `p_${Date.now()}_${i}`,
-      name: e.name,
-      gender: e.gender
-    }));
-    setPlayers((prev) => [...prev, ...appended]);
+    const added = tournamentStore.appendPlayers(
+      validEntries.map((e) => ({ name: e.name, gender: e.gender }))
+    );
     setRawText('');
     setGenderOverrides({});
     setImportOpen(false);
-    Taro.showToast({ title: `已导入 ${appended.length} 人`, icon: 'success' });
-  };
-
-  const handleToggleRosterGender = (id: string) => {
-    setPlayers((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, gender: cycleGender(p.gender) } : p))
-    );
-  };
-
-  const handleRemovePlayer = (id: string) => {
-    setPlayers((prev) => prev.filter((p) => p.id !== id));
+    Taro.showToast({ title: `已导入 ${added} 人`, icon: 'success' });
   };
 
   const handleStartMatch = () => {
-    if (players.length < 4) {
-      Taro.showToast({ title: '至少需要 4 人才能开赛', icon: 'none' });
+    const res = tournamentStore.startTournament();
+    if (!res.ok) {
+      Taro.showToast({ title: res.error || '无法开赛', icon: 'none' });
       return;
     }
     Taro.navigateTo({ url: '/pages/match/index' });
@@ -108,14 +91,14 @@ export default function LobbyPage() {
           <View className='flex items-start justify-between gap-2'>
             <View className='min-w-0 flex-1'>
               <Text className='block text-[18px] font-extrabold text-court-ink leading-snug'>
-                周六晚佛山羽协 8 人双打轮转
+                {tournament.name}
               </Text>
               <Text className='block mt-1 text-[12px] text-court-muted'>
-                多人轮转 · 2 片场地 · 满 4 人即可开赛
+                {tournament.modeLabel} · {tournament.courtCount} 片场地 · 满 4 人即可开赛
               </Text>
             </View>
             <Text className='px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 flex-shrink-0'>
-              待开赛
+              {tournament.status === 'running' ? '进行中' : tournament.status === 'finished' ? '已完赛' : '待开赛'}
             </Text>
           </View>
 
@@ -138,7 +121,7 @@ export default function LobbyPage() {
           </View>
         </View>
 
-        {/* 群主批量导入 + 性别可视化预览（直击用户反馈核心） */}
+        {/* 群主批量导入 + 性别可视化预览 */}
         {importOpen && (
           <View className='bg-white rounded-card p-4 border border-brand-100 shadow-sm space-y-3'>
             <View className='flex items-center justify-between'>
@@ -241,7 +224,7 @@ export default function LobbyPage() {
           </View>
         )}
 
-        {/* 已报名球友名单（双列网格，支持点击性别标签快速切换） */}
+        {/* 已报名球友名单 */}
         <View className='space-y-2.5'>
           <View className='flex items-center justify-between px-1'>
             <Text className='text-[14px] font-bold text-court-ink'>参赛名单</Text>
@@ -278,10 +261,10 @@ export default function LobbyPage() {
                   <GenderBadge
                     gender={p.gender}
                     compact
-                    onClick={() => handleToggleRosterGender(p.id)}
+                    onClick={() => tournamentStore.togglePlayerGender(p.id)}
                   />
                   <Text
-                    onClick={() => handleRemovePlayer(p.id)}
+                    onClick={() => tournamentStore.removePlayer(p.id)}
                     className='text-[14px] text-slate-300 px-1 active:text-rose-500'
                   >
                     ×

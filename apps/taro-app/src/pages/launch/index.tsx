@@ -1,8 +1,16 @@
-import { View, Text, Button } from '@tarojs/components';
+import { useState } from 'react';
+import { View, Text, Input, Button } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
+import { tournamentStore, type MatchMode } from '@/store/tournamentStore';
 
-const MATCH_MODES = [
+const MATCH_MODES: Array<{
+  key: MatchMode;
+  name: string;
+  badge: string;
+  accent: string;
+  desc: string;
+}> = [
   {
     key: 'multi_rotate',
     name: '多人轮转（推荐）',
@@ -27,8 +35,17 @@ const MATCH_MODES = [
 ];
 
 export default function LaunchPage() {
-  const handleSelectMode = (name: string) => {
-    Taro.showToast({ title: `已选：${name}`, icon: 'none' });
+  const [title, setTitle] = useState('');
+  const [courtCount, setCourtCount] = useState(2);
+
+  const handleCreate = (mode: MatchMode) => {
+    tournamentStore.createDraftTournament({
+      name: title.trim() || undefined,
+      mode,
+      courtCount,
+      roundsCount: 4
+    });
+    Taro.navigateTo({ url: '/pages/lobby/index' });
   };
 
   return (
@@ -36,8 +53,42 @@ export default function LaunchPage() {
       <SafeNavBar title='发起球局' showBack subtitle='先选赛制开局，赛后可算 AA' />
 
       <View className='px-4 pt-4 space-y-4'>
+        {/* 快速预设：球局名称 + 场地数 */}
+        <View className='bg-white rounded-card p-4 border border-court-line space-y-3'>
+          <View>
+            <Text className='block text-[12px] font-bold text-court-muted mb-1.5'>
+              球局名称（可选）
+            </Text>
+            <Input
+              value={title}
+              onInput={(e) => setTitle(e.detail.value)}
+              placeholder='例如：周六晚佛山羽协双打轮转'
+              className='h-[40px] px-3 rounded-xl bg-court-bg border border-court-line text-[14px] text-court-ink'
+            />
+          </View>
+
+          <View className='flex items-center justify-between pt-1'>
+            <Text className='text-[13px] font-bold text-court-ink'>场地数量</Text>
+            <View className='flex items-center gap-1.5'>
+              {[1, 2, 3, 4].map((c) => (
+                <Text
+                  key={c}
+                  onClick={() => setCourtCount(c)}
+                  className={`px-3 py-1 rounded-full text-[12px] font-bold border ${
+                    courtCount === c
+                      ? 'bg-brand-600 text-white border-brand-600'
+                      : 'bg-court-bg text-court-muted border-court-line'
+                  }`}
+                >
+                  {c}片
+                </Text>
+              ))}
+            </View>
+          </View>
+        </View>
+
         <Text className='block text-[12px] font-bold tracking-wider text-court-muted px-1'>
-          羽毛球比赛
+          选择赛制并进入大厅
         </Text>
 
         <View className='space-y-3'>
@@ -61,10 +112,10 @@ export default function LaunchPage() {
                 </Text>
                 <View className='mt-4 flex items-center justify-end'>
                   <Button
-                    className='w-[112px] h-[40px] leading-[40px] rounded-xl bg-brand-600 text-white text-[14px] font-bold m-0'
-                    onClick={() => handleSelectMode(m.name)}
+                    className='w-[116px] h-[40px] leading-[40px] rounded-xl bg-brand-600 text-white text-[14px] font-bold m-0'
+                    onClick={() => handleCreate(m.key)}
                   >
-                    发起
+                    发起并导名单
                   </Button>
                 </View>
               </View>

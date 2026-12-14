@@ -3,23 +3,27 @@ import { View, Text, Input, Button } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { calculateAA, buildBillText, type AAParticipantInput } from '@/core/aaCalc';
-
-const INITIAL_ROSTER: AAParticipantInput[] = [
-  { id: 'p1', name: '林子轩', weight: 1 },
-  { id: 'p2', name: '陈思琪', weight: 1 },
-  { id: 'p3', name: '阿杰', weight: 1 },
-  { id: 'p4', name: '小周', weight: 1 }
-];
+import { useActiveTournament } from '@/store/tournamentStore';
 
 export default function AACalcPage() {
-  const [courtFee, setCourtFee] = useState('120');
-  const [shuttleFee, setShuttleFee] = useState('80');
+  const tournament = useActiveTournament();
+  const [courtFee, setCourtFee] = useState('160');
+  const [shuttleFee, setShuttleFee] = useState('90');
   const [extraFee, setExtraFee] = useState('');
   const [mode, setMode] = useState<'count' | 'roster'>('roster');
-  const [anonymousCount, setAnonymousCount] = useState(8);
-  const [participants, setParticipants] = useState<AAParticipantInput[]>(INITIAL_ROSTER);
-  const [payerId, setPayerId] = useState('p1');
+  const [anonymousCount, setAnonymousCount] = useState(Math.max(4, tournament.players.length));
+  const [participants, setParticipants] = useState<AAParticipantInput[]>(() =>
+    tournament.players.map((p) => ({ id: p.id, name: p.name, weight: 1 }))
+  );
+  const [payerId, setPayerId] = useState(tournament.players[0]?.id || '');
   const [newName, setNewName] = useState('');
+
+  const syncFromTournament = () => {
+    setParticipants(tournament.players.map((p) => ({ id: p.id, name: p.name, weight: 1 })));
+    setAnonymousCount(Math.max(1, tournament.players.length));
+    setPayerId(tournament.players[0]?.id || '');
+    Taro.showToast({ title: `已同步 ${tournament.players.length} 人名单`, icon: 'none' });
+  };
 
   const result = useMemo(
     () =>
@@ -58,7 +62,7 @@ export default function AACalcPage() {
       return;
     }
     Taro.setClipboardData({
-      data: buildBillText(result, '羽球 AA 账单'),
+      data: buildBillText(result, `${tournament.name} AA 账单`),
       success: () => Taro.showToast({ title: '账单已复制，可直接发群', icon: 'success' })
     });
   };
@@ -136,11 +140,11 @@ export default function AACalcPage() {
         {/* 分摊对象 */}
         <View className='bg-white rounded-card p-4 border border-court-line'>
           <View className='flex items-center justify-between gap-2 mb-3'>
-            <Text className='text-[15px] font-bold text-court-ink'>分摊对象</Text>
-            <View className='flex items-center p-1 rounded-full bg-slate-100 gap-1'>
+            <Text className='text-[15px] font-bold text-court-ink whitespace-nowrap'>分摊对象</Text>
+            <View className='flex items-center p-1 rounded-full bg-slate-100 gap-1 flex-shrink-0'>
               <Text
                 onClick={() => setMode('count')}
-                className={`px-3 py-1 rounded-full text-[11px] font-semibold ${
+                className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap ${
                   mode === 'count' ? 'bg-white text-brand-700 shadow-sm' : 'text-court-muted'
                 }`}
               >
@@ -148,7 +152,7 @@ export default function AACalcPage() {
               </Text>
               <Text
                 onClick={() => setMode('roster')}
-                className={`px-3 py-1 rounded-full text-[11px] font-semibold ${
+                className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap ${
                   mode === 'roster' ? 'bg-white text-brand-700 shadow-sm' : 'text-court-muted'
                 }`}
               >
@@ -156,6 +160,19 @@ export default function AACalcPage() {
               </Text>
             </View>
           </View>
+          {mode === 'roster' && (
+            <View className='flex items-center justify-between mb-2.5'>
+              <Text className='text-[11px] text-court-muted'>
+                当前已载入 {participants.length} 人 · 点权重可切换
+              </Text>
+              <Text
+                onClick={syncFromTournament}
+                className='text-[11px] font-bold text-brand-600 whitespace-nowrap active:opacity-70'
+              >
+                同步球局名单 ({tournament.players.length}人)
+              </Text>
+            </View>
+          )}
 
           {mode === 'count' ? (
             <View className='flex items-center justify-between py-2'>

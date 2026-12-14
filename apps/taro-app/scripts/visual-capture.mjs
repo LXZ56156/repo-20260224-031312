@@ -52,8 +52,12 @@ function startStaticServer(rootDir) {
 
 const ROUTES = [
   { name: 'home-375', hash: '#/pages/home/index', width: 375, height: 812 },
+  { name: 'home-large-375', hash: '#/pages/home/index', width: 375, height: 812, clickText: '24人大局' },
+  { name: 'home-empty-375', hash: '#/pages/home/index', width: 375, height: 812, clickText: '空态' },
+  { name: 'launch-375', hash: '#/pages/launch/index', width: 375, height: 812 },
   { name: 'lobby-import-375', hash: '#/pages/lobby/index', width: 375, height: 812 },
   { name: 'match-score-375', hash: '#/pages/match/index', width: 375, height: 812 },
+  { name: 'match-standings-375', hash: '#/pages/match/index', width: 375, height: 812, clickText: '实时战绩榜' },
   { name: 'aa-calc-375', hash: '#/pages/aa-calc/index', width: 375, height: 812 },
   { name: 'home-390', hash: '#/pages/home/index', width: 390, height: 844 }
 ];
@@ -78,6 +82,10 @@ async function main() {
       page.on('pageerror', (err) => consoleErrors.push(`${r.name}: ${err.message}`));
       await page.goto(`${url}/${r.hash}`, { waitUntil: 'networkidle' });
       await page.waitForTimeout(450);
+      if (r.clickText) {
+        await page.getByText(r.clickText, { exact: true }).first().click();
+        await page.waitForTimeout(300);
+      }
       const outPath = path.join(OUT_DIR, `${r.name}.png`);
       await page.screenshot({ path: outPath, fullPage: true });
       console.log(`Captured ${outPath}`);
