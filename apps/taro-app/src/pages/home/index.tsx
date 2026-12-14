@@ -40,7 +40,11 @@ export default function HomePage() {
   const recentList = activeMatch ? items.filter((item) => item.id !== activeMatch.id) : [];
 
   const goLaunch = () => Taro.navigateTo({ url: '/pages/launch/index' });
+  const goLobby = () => Taro.navigateTo({ url: '/pages/lobby/index' });
+  const goMatch = () => Taro.navigateTo({ url: '/pages/match/index' });
   const goAACalc = () => Taro.navigateTo({ url: '/pages/aa-calc/index' });
+  const goTournament = (t: TournamentSummary) =>
+    t.status === 'draft' ? goLobby() : goMatch();
 
   return (
     <View className='min-h-screen bg-court-bg safe-bottom'>
@@ -124,15 +128,15 @@ export default function HomePage() {
             <View className='mt-5 flex items-center gap-2.5'>
               <Button
                 className='flex-1 h-[44px] leading-[44px] rounded-xl bg-brand-600 text-white text-[15px] font-bold m-0'
-                onClick={goLaunch}
+                onClick={() => goTournament(activeMatch)}
               >
-                进入赛程与录分
+                {activeMatch.status === 'draft' ? '进入大厅导名单' : '进入赛程与录分'}
               </Button>
               <Button
                 className='w-[96px] h-[44px] leading-[44px] rounded-xl bg-brand-50 text-brand-700 text-[14px] font-semibold m-0'
-                onClick={goAACalc}
+                onClick={goLobby}
               >
-                算 AA
+                名单大厅
               </Button>
             </View>
           </View>
@@ -183,7 +187,7 @@ export default function HomePage() {
             {recentList.map((t) => (
               <View
                 key={t.id}
-                onClick={goLaunch}
+                onClick={() => goTournament(t)}
                 className='bg-white rounded-card p-4 border border-court-line flex items-center justify-between gap-3 active:opacity-80'
               >
                 <View className='min-w-0 flex-1'>

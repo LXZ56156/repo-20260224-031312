@@ -37,9 +37,9 @@ export function SafeNavBar({ title, showBack = false, subtitle }: SafeNavBarProp
         ) : null}
       </View>
 
-      {/* 导航主行（44px）：左侧返回+标题，右侧严格预留 96px 给微信胶囊 */}
-      <View className='h-[44px] px-4 flex items-center justify-between relative'>
-        <View className='flex items-center gap-2 min-w-0 pr-[96px]'>
+      {/* 导航主行（44px）：左侧返回+标题，小程序端右侧预留 96px 给原生胶囊，H5 端由右侧占位胶囊自然排版 */}
+      <View className='h-[44px] px-4 flex items-center justify-between gap-3 relative'>
+        <View className={`flex items-center gap-2 min-w-0 flex-1 ${h5 ? '' : 'pr-[96px]'}`}>
           {showBack && (
             <View
               className='w-8 h-8 -ml-1 rounded-full bg-court-bg flex items-center justify-center active:opacity-70'

@@ -2,5 +2,6 @@ node_modules/
 dist/
 .taro/
 .swc/
+.visual-qa/
 *.log
 .env.local

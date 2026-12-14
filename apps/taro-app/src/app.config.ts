@@ -2,6 +2,8 @@ export default defineAppConfig({
   pages: [
     'pages/home/index',
     'pages/launch/index',
+    'pages/lobby/index',
+    'pages/match/index',
     'pages/aa-calc/index'
   ],
   window: {
