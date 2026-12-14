@@ -19,6 +19,10 @@ Page({
     this._entryGeneration = Number(this._entryGeneration || 0) + 1;
   },
 
+  onOpenAACalc() {
+    return this.openWater('/pages/aa-calc/index');
+  },
+
   onStartWater() {
     return this.openWater('/pages/water/index?new=1');
   },

@@ -630,10 +630,142 @@
   padding: var(--space-panel-pad);
 }
 
+.quick-import-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  flex-wrap: wrap;
+}
+
 .quick-import-head {
   font-size: 26rpx;
   font-weight: 700;
   color: var(--neutral-950);
+}
+
+.quick-import-default-gender {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 4rpx;
+  border-radius: 999rpx;
+  background: var(--neutral-100);
+}
+
+.quick-import-gender-opt {
+  padding: 6rpx 14rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--neutral-500);
+}
+
+.quick-import-gender-opt.is-active {
+  background: #ffffff;
+  color: var(--neutral-950);
+  box-shadow: 0 2rpx 6rpx rgba(15, 23, 42, 0.08);
+}
+
+.quick-import-gender-opt.is-active.is-male {
+  color: #1D4ED8;
+  background: #EFF6FF;
+}
+
+.quick-import-gender-opt.is-active.is-female {
+  color: #BE185D;
+  background: #FDF2F8;
+}
+
+.quick-import-preview {
+  margin-top: var(--space-inline);
+  padding: 14rpx;
+  border-radius: 14rpx;
+  background: rgba(248, 250, 252, 0.96);
+  border: 1rpx solid rgba(15, 23, 42, 0.06);
+}
+
+.quick-import-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.quick-import-preview-summary {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--neutral-700);
+}
+
+.quick-import-batch-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.quick-import-batch-link {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--brand-600);
+  padding: 4rpx 6rpx;
+}
+
+.quick-import-chip-list {
+  margin-top: 12rpx;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.quick-import-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  min-height: 56rpx;
+  padding: 6rpx 14rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid var(--neutral-200);
+  background: #ffffff;
+  font-size: 24rpx;
+}
+
+.quick-import-chip.is-male {
+  border-color: rgba(37, 99, 235, 0.28);
+  background: #F0F7FF;
+}
+
+.quick-import-chip.is-female {
+  border-color: rgba(219, 39, 119, 0.28);
+  background: #FFF1F7;
+}
+
+.quick-import-chip-name {
+  color: var(--neutral-950);
+  font-weight: 600;
+  max-width: 180rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-import-chip-gender {
+  font-size: 20rpx;
+  font-weight: 700;
+  padding: 2rpx 10rpx;
+  border-radius: 999rpx;
+  background: var(--neutral-100);
+  color: var(--neutral-500);
+}
+
+.quick-import-chip.is-male .quick-import-chip-gender {
+  background: #DBEAFE;
+  color: #1D4ED8;
+}
+
+.quick-import-chip.is-female .quick-import-chip-gender {
+  background: #FCE7F3;
+  color: #BE185D;
 }
 
 .quick-import-input {

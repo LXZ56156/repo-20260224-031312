@@ -241,13 +241,59 @@ function parseSimpleImportPlayers(raw) {
   return out;
 }
 
+function normalizeDefaultGender(value) {
+  const raw = String(value || '').trim().toLowerCase();
+  if (raw === 'male' || raw === 'female') return raw;
+  return 'unknown';
+}
+
+function nextCycleGender(current) {
+  if (current === 'male') return 'female';
+  if (current === 'female') return 'unknown';
+  return 'male';
+}
+
+function getGenderDisplayMeta(gender) {
+  if (gender === 'male') return { gender: 'male', genderLabel: '男' };
+  if (gender === 'female') return { gender: 'female', genderLabel: '女' };
+  return { gender: 'unknown', genderLabel: '未设' };
+}
+
+function buildImportPreview(players = []) {
+  const list = Array.isArray(players) ? players : [];
+  let maleCount = 0;
+  let femaleCount = 0;
+  let unknownCount = 0;
+  const preview = list.map((player, index) => {
+    const meta = getGenderDisplayMeta(player && player.gender);
+    if (meta.gender === 'male') maleCount += 1;
+    else if (meta.gender === 'female') femaleCount += 1;
+    else unknownCount += 1;
+    return {
+      index,
+      name: String((player && player.name) || '').trim(),
+      gender: meta.gender,
+      genderLabel: meta.genderLabel
+    };
+  });
+  const summary = preview.length
+    ? `识别到 ${preview.length} 人（男 ${maleCount} · 女 ${femaleCount} · 未设 ${unknownCount}）`
+    : '';
+  return { preview, summary };
+}
+
 module.exports = {
-  parseImportPlayers(text) {
+  parseImportPlayers(text, defaultGender = 'unknown') {
     const raw = String(text || '').trim();
     if (!raw) return [];
+    const fallback = normalizeDefaultGender(defaultGender);
     const numbered = parseNumberedImportPlayers(raw);
-    if (numbered.foundNumbered) return numbered.players;
-    return parseSimpleImportPlayers(raw);
+    const parsed = numbered.foundNumbered ? numbered.players : parseSimpleImportPlayers(raw);
+    if (fallback === 'unknown') return parsed;
+    return parsed.map((player) => ({
+      ...player,
+      gender: (player.gender === 'male' || player.gender === 'female') ? player.gender : fallback
+    }));
   },
 
   focusQuickImportArea() {
@@ -260,8 +306,64 @@ module.exports = {
     setTimeout(() => this.setData({ focusQuickImport: false }), 220);
   },
 
+  refreshImportPreview(text, defaultGender) {
+    const targetText = text !== undefined ? text : this.data.quickImportText;
+    const targetDefault = normalizeDefaultGender(
+      defaultGender !== undefined ? defaultGender : this.data.importDefaultGender
+    );
+    const parsed = this.parseImportPlayers(targetText, targetDefault);
+    const { preview, summary } = buildImportPreview(parsed);
+    this.setData({
+      importDefaultGender: targetDefault,
+      importPreviewPlayers: preview,
+      importPreviewSummary: summary
+    });
+    return preview;
+  },
+
   onQuickImportInput(e) {
-    this.setData({ quickImportText: e.detail.value, importResultText: '', importResultDetail: '' });
+    const quickImportText = String((e && e.detail && e.detail.value) || '');
+    const targetDefault = normalizeDefaultGender(this.data.importDefaultGender);
+    const parsed = this.parseImportPlayers(quickImportText, targetDefault);
+    const { preview, summary } = buildImportPreview(parsed);
+    this.setData({
+      quickImportText,
+      importPreviewPlayers: preview,
+      importPreviewSummary: summary,
+      importResultText: '',
+      importResultDetail: ''
+    });
+  },
+
+  onSelectImportDefaultGender(e) {
+    const gender = normalizeDefaultGender(e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.gender);
+    this.refreshImportPreview(this.data.quickImportText, gender);
+  },
+
+  onToggleImportPreviewGender(e) {
+    const idx = Number(e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.index);
+    const currentList = Array.isArray(this.data.importPreviewPlayers) ? this.data.importPreviewPlayers : [];
+    if (!Number.isInteger(idx) || idx < 0 || idx >= currentList.length) return;
+    const updated = currentList.map((item, i) => (
+      i === idx ? { ...item, gender: nextCycleGender(item.gender) } : item
+    ));
+    const { preview, summary } = buildImportPreview(updated);
+    this.setData({
+      importPreviewPlayers: preview,
+      importPreviewSummary: summary
+    });
+  },
+
+  onBatchSetImportPreviewGender(e) {
+    const gender = normalizeDefaultGender(e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.gender);
+    const currentList = Array.isArray(this.data.importPreviewPlayers) ? this.data.importPreviewPlayers : [];
+    if (!currentList.length) return;
+    const updated = currentList.map((item) => ({ ...item, gender }));
+    const { preview, summary } = buildImportPreview(updated);
+    this.setData({
+      importPreviewPlayers: preview,
+      importPreviewSummary: summary
+    });
   },
 
   async quickImportPlayers(options = {}) {
@@ -274,7 +376,15 @@ module.exports = {
       wx.showToast({ title: '仅草稿阶段可导入', icon: 'none' });
       return;
     }
-    const players = this.parseImportPlayers(this.data.quickImportText);
+    const previewList = Array.isArray(this.data.importPreviewPlayers) && this.data.importPreviewPlayers.length
+      ? this.data.importPreviewPlayers.map((item) => ({
+        name: String((item && item.name) || '').trim(),
+        gender: normalizeDefaultGender(item && item.gender)
+      })).filter((item) => item.name)
+      : null;
+    const players = previewList && previewList.length
+      ? previewList
+      : this.parseImportPlayers(this.data.quickImportText, this.data.importDefaultGender);
     if (players.length === 0) {
       wx.showToast({ title: '请输入参赛者名字', icon: 'none' });
       return;
@@ -327,7 +437,11 @@ module.exports = {
         this.clearLastFailedAction();
         await this.fetchTournament(tournamentId);
         if (Number(this._lifecycleGeneration || 0) !== lifecycleGeneration) return;
-        this.setData({ quickImportText: '' });
+        this.setData({
+          quickImportText: '',
+          importPreviewPlayers: [],
+          importPreviewSummary: ''
+        });
         nav.markRefreshFlag(tournamentId);
         const added = Number((res && (res.addedCount ?? res.added)) || 0);
         const duplicateCount = Number((res && res.duplicateCount) || 0);

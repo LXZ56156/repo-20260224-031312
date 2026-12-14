@@ -1,0 +1,121 @@
+<view class="container safe-bottom aa-page">
+  <!-- 结果置顶卡：先金额，再明细 -->
+  <view class="hero aa-hero">
+    <view class="aa-hero-top">
+      <view>
+        <view class="aa-hero-label">总费用（{{result ? result.memberCount : anonymousCount}} 人）</view>
+        <view class="aa-hero-total">¥{{result ? result.totalText : '0.00'}}</view>
+      </view>
+      <view class="aa-hero-per">
+        <view class="aa-hero-per-label">人均约</view>
+        <view class="aa-hero-per-val">¥{{result ? result.perPersonApproxText : '0.00'}}</view>
+      </view>
+    </view>
+    <view class="aa-hero-payer" wx:if="{{result && result.payerName}}">
+      垫付人：{{result.payerName}}（净应收 ¥{{result.payerReceivableText}}）
+    </view>
+    <view class="aa-error-banner" wx:if="{{errorText}}">{{errorText}}</view>
+    <view class="aa-hero-actions">
+      <button class="btn btn-primary aa-copy-btn" bindtap="onCopyBill">复制文字账单发群</button>
+    </view>
+    <view class="aa-disclaimer">仅作费用分摊计算，不含代收款</view>
+  </view>
+
+  <!-- 费用录入 -->
+  <view class="card aa-card">
+    <view class="section-head">
+      <view class="section-title">费用明细</view>
+      <text class="count-pill">按“分”精确守恒</text>
+    </view>
+    <view class="aa-input-grid">
+      <view class="aa-field">
+        <view class="aa-field-label">场租（元）</view>
+        <input class="input aa-input" type="digit" placeholder="0.00" value="{{courtFee}}" data-field="courtFee" bindinput="onFeeInput" />
+      </view>
+      <view class="aa-field">
+        <view class="aa-field-label">用球（元）</view>
+        <input class="input aa-input" type="digit" placeholder="0.00" value="{{shuttleFee}}" data-field="shuttleFee" bindinput="onFeeInput" />
+      </view>
+      <view class="aa-field">
+        <view class="aa-field-label">杂费（元）</view>
+        <input class="input aa-input" type="digit" placeholder="0.00" value="{{extraFee}}" data-field="extraFee" bindinput="onFeeInput" />
+      </view>
+    </view>
+  </view>
+
+  <!-- 参与人数 / 名单模式 -->
+  <view class="card aa-card">
+    <view class="section-head">
+      <view class="section-title">分摊对象</view>
+      <view class="aa-mode-switch">
+        <text class="aa-mode-tab {{mode === 'count' ? 'is-active' : ''}}" data-mode="count" bindtap="onSwitchMode">按人数快算</text>
+        <text class="aa-mode-tab {{mode === 'roster' ? 'is-active' : ''}}" data-mode="roster" bindtap="onSwitchMode">按名单/权重</text>
+      </view>
+    </view>
+
+    <view class="aa-recent-import" wx:if="{{recentTournamentHint}}">
+      <view class="aa-recent-copy">复用最近赛事：{{recentTournamentHint}}</view>
+      <button class="btn-mini aa-import-btn" bindtap="onImportRecentTournament">一键带入</button>
+    </view>
+
+    <!-- 按人数 -->
+    <view class="aa-count-bar" wx:if="{{mode === 'count'}}">
+      <text class="aa-count-label">参与人数</text>
+      <view class="aa-stepper">
+        <button class="aa-step-btn" data-delta="-1" bindtap="onStepCount">−</button>
+        <text class="aa-step-val">{{anonymousCount}} 人</text>
+        <button class="aa-step-btn" data-delta="1" bindtap="onStepCount">＋</button>
+      </view>
+    </view>
+
+    <!-- 按名单 -->
+    <view wx:else class="aa-roster-wrap">
+      <view class="aa-add-row">
+        <input class="input aa-add-input" placeholder="输入球友昵称添加" value="{{newMemberName}}" bindinput="onNewMemberInput" confirm-type="done" bindconfirm="onAddMember" />
+        <button class="btn btn-primary btn-sm aa-add-btn" bindtap="onAddMember">添加</button>
+      </view>
+      <view class="aa-roster-tip">点击右侧权重可切换 1 / 0.5 / 1.5 / 2；点「垫付」标记付款人</view>
+      <view class="aa-member-list" wx:if="{{result && result.items.length}}">
+        <view class="aa-member-row" wx:for="{{result.items}}" wx:key="id">
+          <view class="aa-member-main">
+            <view class="aa-member-name">{{item.name}}</view>
+            <view class="aa-member-sub">
+              <text wx:if="{{item.isPayer}}" class="aa-payer-tag">垫付人 · 应收 ¥{{item.netText}}</text>
+              <text wx:else>应付 ¥{{item.shareText}}</text>
+            </view>
+          </view>
+          <view class="aa-member-ops">
+            <text class="aa-op-chip {{item.weight !== 1 ? 'is-accent' : ''}}" data-id="{{item.id}}" bindtap="onCycleWeight">×{{item.weight}}</text>
+            <text class="aa-op-chip {{item.isPayer ? 'is-payer' : ''}}" data-id="{{item.id}}" bindtap="onSelectPayer">{{item.isPayer ? '已垫付' : '垫付'}}</text>
+            <text class="aa-op-del" data-id="{{item.id}}" bindtap="onRemoveMember">删</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="aa-formula-toggle" wx:if="{{result}}" bindtap="onToggleFormulaDetail">
+      <text>{{result.remainderRuleText}}</text>
+      <text class="aa-formula-arrow">{{showFormulaDetail ? '收起' : '算法说明'}}</text>
+    </view>
+    <view class="aa-formula-box" wx:if="{{showFormulaDetail && result}}">
+      全部金额在内部转换为整数“分”运算；分摊总和 ¥{{result.totalText}} 严格等于总费用，设置垫付人时所有成员净额之和恒为 ¥0.00。
+    </view>
+  </view>
+
+  <!-- 本地历史账单 -->
+  <view class="card aa-card" wx:if="{{historyList.length}}">
+    <view class="section-head">
+      <view class="section-title">最近账单（本地）</view>
+      <text class="count-pill">{{historyList.length}} 笔</text>
+    </view>
+    <view class="aa-history-list">
+      <view class="aa-history-item" wx:for="{{historyList}}" wx:key="id" data-index="{{index}}" bindtap="onLoadHistoryItem">
+        <view class="aa-history-left">
+          <view class="aa-history-title">{{item.title}}</view>
+          <view class="aa-history-meta">{{item.dateLabel}} · {{item.memberCount}} 人</view>
+        </view>
+        <view class="aa-history-right">¥{{item.totalText}}</view>
+      </view>
+    </view>
+  </view>
+</view>

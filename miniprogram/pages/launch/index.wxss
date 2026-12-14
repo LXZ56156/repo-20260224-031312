@@ -41,6 +41,35 @@
   box-shadow: none;
 }
 
+.launch-aa-card {
+  border-color: rgba(79, 123, 255, 0.22);
+  background: linear-gradient(180deg, rgba(246, 249, 255, 0.96) 0%, #ffffff 100%);
+}
+
+.launch-aa-accent {
+  width: 8rpx;
+  background: var(--info-500);
+}
+
+.launch-aa-kicker {
+  margin-left: var(--space-tight);
+  margin-bottom: 8rpx;
+  color: #2563EB;
+  font-size: 22rpx;
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+
+.launch-tool-note {
+  margin-right: auto;
+  font-size: 22rpx;
+  color: var(--neutral-500);
+}
+
+.launch-aa-btn {
+  background: var(--info-500) !important;
+}
+
 .launch-water-card {
   border-color: #dfe8e2;
   background: #ffffff;

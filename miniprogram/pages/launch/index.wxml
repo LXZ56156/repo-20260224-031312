@@ -1,33 +1,13 @@
 <view class="container safe-bottom launch-page">
   <view class="launch-hero reveal reveal-1">
-    <view class="launch-hero-title">选择玩法</view>
-    <view class="launch-hero-sub">快速记水，或发起完整比赛</view>
+    <view class="launch-hero-title">发起球局</view>
+    <view class="launch-hero-sub">先选赛制开局，赛后可用费用 AA 或打水记账</view>
   </view>
 
-  <view class="card panel launch-card launch-water-card reveal reveal-2">
-    <view class="launch-card-accent launch-water-accent"></view>
-    <view class="launch-water-kicker">轻量工具</view>
-    <view class="row launch-row">
-      <view class="flex-1 minw0">
-        <view class="launch-title">快速打水</view>
-        <view class="launch-sub text-caption">每次单独记账，添加这次的球友就能开始</view>
-      </view>
-    </view>
-    <button class="btn launch-water-btn" bindtap="onStartWater">新建打水</button>
-    <view class="launch-water-recent" wx:if="{{recentWater}}">
-      <view class="launch-water-recent-copy">
-        <view class="launch-water-recent-label">继续最近</view>
-        <view class="launch-water-recent-title">{{recentWater.title}}</view>
-      </view>
-      <button class="launch-water-secondary" bindtap="onContinueWater">继续记水 ›</button>
-    </view>
-    <button class="launch-water-secondary launch-water-history" bindtap="onWaterHistory">历史账本 ›</button>
-  </view>
-
-  <view class="launch-section-label">完整比赛</view>
+  <view class="launch-section-label">羽毛球比赛</view>
 
   <view
-    class="card panel launch-card launch-card-{{item.key}} {{index === 0 ? 'is-default' : ''}} reveal reveal-{{index + 3}}"
+    class="card panel launch-card launch-card-{{item.key}} {{index === 0 ? 'is-default' : ''}} reveal reveal-{{index + 2}}"
     wx:for="{{modeCards}}"
     wx:key="key"
   >
@@ -43,5 +23,43 @@
       <text class="launch-rule-link" data-mode="{{item.mode}}" data-preset-key="{{item.presetKey}}" bindtap="onShowRules">规则说明</text>
       <button class="btn btn-primary btn-sm btn-inline launch-btn" data-mode="{{item.mode}}" data-preset-key="{{item.presetKey}}" bindtap="onStart">发起</button>
     </view>
+  </view>
+
+  <view class="launch-section-label">轻量工具</view>
+
+  <view class="card panel launch-card launch-aa-card reveal reveal-6">
+    <view class="launch-card-accent launch-aa-accent"></view>
+    <view class="launch-aa-kicker">费用结算</view>
+    <view class="row launch-row">
+      <view class="flex-1 minw0">
+        <view class="launch-title">费用 AA 计算</view>
+        <view class="launch-sub text-caption">场租/用球精确按分均摊，支持权重与垫付净额，一键复制发群</view>
+      </view>
+      <text class="count-pill">本地快算</text>
+    </view>
+    <view class="launch-actions">
+      <text class="launch-tool-note">不代收款 · 可带入赛事名单</text>
+      <button class="btn btn-primary btn-sm btn-inline launch-btn launch-aa-btn" bindtap="onOpenAACalc">去算账</button>
+    </view>
+  </view>
+
+  <view class="card panel launch-card launch-water-card reveal reveal-7">
+    <view class="launch-card-accent launch-water-accent"></view>
+    <view class="launch-water-kicker">独立记账</view>
+    <view class="row launch-row">
+      <view class="flex-1 minw0">
+        <view class="launch-title">快速打水</view>
+        <view class="launch-sub text-caption">球局输赢记水专用，添加本次球友即可开始</view>
+      </view>
+    </view>
+    <button class="btn launch-water-btn" bindtap="onStartWater">新建打水</button>
+    <view class="launch-water-recent" wx:if="{{recentWater}}">
+      <view class="launch-water-recent-copy">
+        <view class="launch-water-recent-label">继续最近</view>
+        <view class="launch-water-recent-title">{{recentWater.title}}</view>
+      </view>
+      <button class="launch-water-secondary" bindtap="onContinueWater">继续记水 ›</button>
+    </view>
+    <button class="launch-water-secondary launch-water-history" bindtap="onWaterHistory">历史账本 ›</button>
   </view>
 </view>

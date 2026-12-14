@@ -152,17 +152,57 @@
       </view>
 
       <view class="quick-import panel-soft">
-        <view class="quick-import-head">导入名单</view>
+        <view class="quick-import-head-row">
+          <view class="quick-import-head">导入名单</view>
+          <view class="quick-import-default-gender" aria-label="未标性别默认处理">
+            <text
+              class="quick-import-gender-opt {{importDefaultGender === 'unknown' ? 'is-active' : ''}}"
+              data-gender="unknown"
+              bindtap="onSelectImportDefaultGender"
+            >自动</text>
+            <text
+              class="quick-import-gender-opt {{importDefaultGender === 'male' ? 'is-active is-male' : ''}}"
+              data-gender="male"
+              bindtap="onSelectImportDefaultGender"
+            >默认男</text>
+            <text
+              class="quick-import-gender-opt {{importDefaultGender === 'female' ? 'is-active is-female' : ''}}"
+              data-gender="female"
+              bindtap="onSelectImportDefaultGender"
+            >默认女</text>
+          </view>
+        </view>
         <textarea
           id="quick-import"
           class="textarea quick-import-input"
-          placeholder="张三/男 李四/女,王五"
+          placeholder="粘贴微信接龙，如：1.张三 2.李四/女，导入前可点击下方标签改性别"
           value="{{quickImportText}}"
           focus="{{focusQuickImport}}"
           bindinput="onQuickImportInput"
         ></textarea>
+        <view class="quick-import-preview" wx:if="{{importPreviewPlayers.length}}">
+          <view class="quick-import-preview-head">
+            <text class="quick-import-preview-summary">{{importPreviewSummary}}</text>
+            <view class="quick-import-batch-actions">
+              <text class="quick-import-batch-link" data-gender="male" bindtap="onBatchSetImportPreviewGender">全男</text>
+              <text class="quick-import-batch-link" data-gender="female" bindtap="onBatchSetImportPreviewGender">全女</text>
+            </view>
+          </view>
+          <view class="quick-import-chip-list">
+            <view
+              class="quick-import-chip is-{{item.gender}}"
+              wx:for="{{importPreviewPlayers}}"
+              wx:key="index"
+              data-index="{{item.index}}"
+              bindtap="onToggleImportPreviewGender"
+            >
+              <text class="quick-import-chip-name">{{item.name}}</text>
+              <text class="quick-import-chip-gender">{{item.genderLabel}}</text>
+            </view>
+          </view>
+        </view>
         <view class="btn-row quick-import-actions">
-          <button class="btn btn-primary" bindtap="quickImportPlayers">一键导入</button>
+          <button class="btn btn-primary" bindtap="quickImportPlayers">一键导入{{importPreviewPlayers.length ? '（' + importPreviewPlayers.length + '人）' : ''}}</button>
         </view>
         <view class="quick-import-result" wx:if="{{importResultText}}">
           <view class="quick-import-result-title">{{importResultText}}</view>

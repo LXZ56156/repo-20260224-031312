@@ -152,6 +152,9 @@ Page({
     hasPending: false,
 
     quickImportText: '',
+    importDefaultGender: 'unknown',
+    importPreviewPlayers: [],
+    importPreviewSummary: '',
     importResultText: '',
     importResultDetail: '',
     focusQuickImport: false,
