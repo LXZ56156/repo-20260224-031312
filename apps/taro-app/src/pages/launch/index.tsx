@@ -37,13 +37,17 @@ const MATCH_MODES: Array<{
 export default function LaunchPage() {
   const [title, setTitle] = useState('');
   const [courtCount, setCourtCount] = useState(2);
+  const [pointsPerGame, setPointsPerGame] = useState<11 | 15 | 21>(21);
+  const [preferMixedDoubles, setPreferMixedDoubles] = useState(true);
 
   const handleCreate = (mode: MatchMode) => {
     tournamentStore.createDraftTournament({
       name: title.trim() || undefined,
       mode,
       courtCount,
-      roundsCount: 4
+      roundsCount: 4,
+      pointsPerGame,
+      preferMixedDoubles
     });
     Taro.navigateTo({ url: '/pages/lobby/index' });
   };
@@ -84,6 +88,42 @@ export default function LaunchPage() {
                 </Text>
               ))}
             </View>
+          </View>
+
+          <View className='flex items-center justify-between pt-1'>
+            <Text className='text-[13px] font-bold text-court-ink'>每局分制</Text>
+            <View className='flex items-center gap-1.5'>
+              {([11, 15, 21] as const).map((pts) => (
+                <Text
+                  key={pts}
+                  onClick={() => setPointsPerGame(pts)}
+                  className={`px-3 py-1 rounded-full text-[12px] font-bold border ${
+                    pointsPerGame === pts
+                      ? 'bg-brand-600 text-white border-brand-600'
+                      : 'bg-court-bg text-court-muted border-court-line'
+                  }`}
+                >
+                  {pts}分
+                </Text>
+              ))}
+            </View>
+          </View>
+
+          <View className='flex items-center justify-between pt-1'>
+            <View>
+              <Text className='block text-[13px] font-bold text-court-ink'>混双性别均衡</Text>
+              <Text className='block text-[11px] text-court-muted'>优先配对称男女组合</Text>
+            </View>
+            <Text
+              onClick={() => setPreferMixedDoubles((v) => !v)}
+              className={`px-3 py-1 rounded-full text-[12px] font-bold border ${
+                preferMixedDoubles
+                  ? 'bg-brand-50 text-brand-700 border-brand-500'
+                  : 'bg-court-bg text-court-muted border-court-line'
+              }`}
+            >
+              {preferMixedDoubles ? '已开启' : '未开启'}
+            </Text>
           </View>
         </View>
 
@@ -145,6 +185,29 @@ export default function LaunchPage() {
                 onClick={() => Taro.navigateTo({ url: '/pages/aa-calc/index' })}
               >
                 去算账
+              </Button>
+            </View>
+          </View>
+        </View>
+
+        <View className='bg-white rounded-card p-4 border border-brand-100 relative overflow-hidden'>
+          <View className='absolute left-0 top-0 bottom-0 w-1.5 bg-brand-500' />
+          <View className='pl-2'>
+            <View className='flex items-center justify-between gap-2'>
+              <Text className='text-[16px] font-bold text-court-ink'>独立打水记账</Text>
+              <Text className='text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700'>
+                零和守恒
+              </Text>
+            </View>
+            <Text className='block mt-1.5 text-[13px] text-court-muted'>
+              1 步快记胜负瓶数，支持撤销与一键复制水账发群
+            </Text>
+            <View className='mt-4 flex items-center justify-end'>
+              <Button
+                className='w-[112px] h-[40px] leading-[40px] rounded-xl bg-brand-600 text-white text-[14px] font-bold m-0'
+                onClick={() => Taro.navigateTo({ url: '/pages/water/index' })}
+              >
+                去记水账
               </Button>
             </View>
           </View>

@@ -41,4 +41,14 @@ describe('v7 rotation scheduler & standings', () => {
     expect(standings[1].wins).toBe(1);
     expect(standings[1].pointDiff).toBe(6);
   });
+
+  it('开启混双性别均衡后优先生成 1男1女 vs 1男1女 对称对阵', () => {
+    const matches = generateDoublesSchedule(EIGHT_PLAYERS, 2, 1, { preferMixedDoubles: true });
+    expect(matches.length).toBe(2);
+    for (const m of matches) {
+      const malesA = m.teamA.filter((p) => p.gender === 'male').length;
+      const malesB = m.teamB.filter((p) => p.gender === 'male').length;
+      expect(malesA).toBe(malesB);
+    }
+  });
 });

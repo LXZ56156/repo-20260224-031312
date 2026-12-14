@@ -59,6 +59,7 @@ const ROUTES = [
   { name: 'match-score-375', hash: '#/pages/match/index', width: 375, height: 812 },
   { name: 'match-standings-375', hash: '#/pages/match/index', width: 375, height: 812, clickText: '实时战绩榜' },
   { name: 'aa-calc-375', hash: '#/pages/aa-calc/index', width: 375, height: 812 },
+  { name: 'water-375', hash: '#/pages/water/index', width: 375, height: 812 },
   { name: 'home-390', hash: '#/pages/home/index', width: 390, height: 844 }
 ];
 

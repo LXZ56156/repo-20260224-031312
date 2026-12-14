@@ -1,4 +1,5 @@
 import Taro from '@tarojs/taro';
+import type { PlayerGender } from '@/core/rosterImport';
 
 export interface TournamentSummary {
   id: string;
@@ -11,10 +12,17 @@ export interface TournamentSummary {
   totalMatches: number;
   courtCount: number;
   updatedAtLabel: string;
-  players: Array<{ id: string; name: string; gender: 'male' | 'female' | 'unknown' }>;
+  players: Array<{ id: string; name: string; gender: PlayerGender }>;
 }
 
 export type PreviewScenario = 'active' | 'empty' | 'large';
+
+export interface CloudResult<T = unknown> {
+  ok: boolean;
+  data?: T;
+  error?: string;
+  offlineFallback?: boolean;
+}
 
 const MOCK_SCENARIOS: Record<PreviewScenario, TournamentSummary[]> = {
   active: [
@@ -98,6 +106,10 @@ export function isH5Preview(): boolean {
   return process.env.TARO_ENV === 'h5';
 }
 
+function makeClientRequestId(prefix: string): string {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export function initPlatformCloud(): void {
   if (isH5Preview()) return;
   try {
@@ -112,14 +124,74 @@ export function initPlatformCloud(): void {
   }
 }
 
-export async function fetchMyTournaments(scenario: PreviewScenario = 'active'): Promise<TournamentSummary[]> {
+async function callCloudFunction<T>(
+  name: string,
+  data: Record<string, unknown>
+): Promise<CloudResult<T>> {
+  if (isH5Preview()) {
+    return { ok: true, offlineFallback: true };
+  }
+  try {
+    const res = await Taro.cloud.callFunction({
+      name,
+      data: {
+        ...data,
+        clientRequestId: data.clientRequestId || makeClientRequestId(name)
+      }
+    });
+    const payload = (res && res.result) as
+      | { ok?: boolean; data?: T; message?: string; error?: string }
+      | undefined;
+    if (payload && payload.ok === false) {
+      return { ok: false, error: payload.message || payload.error || `${name} 调用失败` };
+    }
+    return { ok: true, data: (payload?.data ?? (payload as unknown as T)) };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : `${name} 网络异常`
+    };
+  }
+}
+
+export async function fetchMyTournaments(
+  scenario: PreviewScenario = 'active'
+): Promise<TournamentSummary[]> {
   if (isH5Preview()) {
     return MOCK_SCENARIOS[scenario] || MOCK_SCENARIOS.active;
   }
-  const res = await Taro.cloud.callFunction({
-    name: 'getMyTournaments',
-    data: {}
-  });
-  const result = (res && res.result) as { ok?: boolean; data?: { items?: TournamentSummary[] } } | undefined;
-  return Array.isArray(result?.data?.items) ? result.data.items : [];
+  const res = await callCloudFunction<{ items?: TournamentSummary[] }>('getMyTournaments', {});
+  return Array.isArray(res.data?.items) ? res.data.items : [];
+}
+
+export async function cloudCreateTournament(payload: {
+  name: string;
+  mode: 'multi_rotate' | 'fixed_pair_rr' | 'squad_doubles';
+  courts: number;
+  pointsPerGame: 11 | 15 | 21;
+}): Promise<CloudResult<{ tournamentId?: string }>> {
+  return callCloudFunction('createTournament', payload);
+}
+
+export async function cloudAddPlayers(payload: {
+  tournamentId: string;
+  players: Array<{ name: string; gender: PlayerGender }>;
+}): Promise<CloudResult<{ addedCount?: number }>> {
+  return callCloudFunction('addPlayers', payload);
+}
+
+export async function cloudStartTournament(payload: {
+  tournamentId: string;
+}): Promise<CloudResult> {
+  return callCloudFunction('startTournament', payload);
+}
+
+export async function cloudSubmitScore(payload: {
+  tournamentId: string;
+  roundIndex: number;
+  matchIndex: number;
+  scoreA: number;
+  scoreB: number;
+}): Promise<CloudResult> {
+  return callCloudFunction('submitScore', payload);
 }

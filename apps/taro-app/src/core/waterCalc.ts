@@ -1,0 +1,79 @@
+export interface WaterPlayer {
+  id: string;
+  name: string;
+}
+
+export interface WaterEntry {
+  id: string;
+  winners: string[];
+  losers: string[];
+  stake: number;
+  note?: string;
+  createdAt: number;
+}
+
+export interface WaterBalanceRow {
+  id: string;
+  name: string;
+  netBottles: number;
+  wins: number;
+  losses: number;
+}
+
+/**
+ * 独立打水零和记账计算引擎：
+ * - 每笔记录 winners 每人 +stake，losers 每人 -stake（支持 1v1 / 2v2）
+ * - 严格保证所有参与者净胜瓶数之和为 0（当胜负人数相等时）
+ */
+export function computeWaterBalances(
+  players: WaterPlayer[],
+  entries: WaterEntry[]
+): WaterBalanceRow[] {
+  const map = new Map<string, WaterBalanceRow>();
+  for (const p of players) {
+    map.set(p.id, { id: p.id, name: p.name, netBottles: 0, wins: 0, losses: 0 });
+  }
+
+  for (const e of entries) {
+    const stake = Math.max(1, Math.floor(e.stake || 1));
+    for (const id of e.winners) {
+      const row = map.get(id);
+      if (row) {
+        row.netBottles += stake;
+        row.wins += 1;
+      }
+    }
+    for (const id of e.losers) {
+      const row = map.get(id);
+      if (row) {
+        row.netBottles -= stake;
+        row.losses += 1;
+      }
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) => {
+    if (b.netBottles !== a.netBottles) return b.netBottles - a.netBottles;
+    if (b.wins !== a.wins) return b.wins - a.wins;
+    return a.name.localeCompare(b.name, 'zh-CN');
+  });
+}
+
+export function buildWaterSettlementText(
+  title: string,
+  unitLabel: string,
+  rows: WaterBalanceRow[],
+  entryCount: number
+): string {
+  const lines = [
+    `【${title}】打水结算`,
+    `共记 ${entryCount} 笔 · 单位：${unitLabel}`,
+    '— 净胜明细 —'
+  ];
+  for (const r of rows) {
+    const sign = r.netBottles > 0 ? `+${r.netBottles}` : `${r.netBottles}`;
+    lines.push(`${r.name}：${sign} ${unitLabel}（${r.wins}胜${r.losses}负）`);
+  }
+  lines.push('（娱乐记账，请球友自行结算）');
+  return lines.join('\n');
+}

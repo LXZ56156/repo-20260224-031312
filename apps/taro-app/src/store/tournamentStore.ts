@@ -23,6 +23,8 @@ export interface ActiveTournamentState {
   modeLabel: string;
   courtCount: number;
   roundsCount: number;
+  pointsPerGame: 11 | 15 | 21;
+  preferMixedDoubles: boolean;
   status: 'draft' | 'running' | 'finished';
   players: RosterPlayer[];
   matches: DoublesMatch[];
@@ -70,6 +72,8 @@ function createDefaultState(): ActiveTournamentState {
     modeLabel: MODE_LABELS.multi_rotate,
     courtCount: 2,
     roundsCount: 4,
+    pointsPerGame: 21,
+    preferMixedDoubles: true,
     status: 'running',
     players: DEFAULT_PLAYERS,
     matches,
@@ -151,11 +155,15 @@ export const tournamentStore = {
     mode: MatchMode;
     courtCount?: number;
     roundsCount?: number;
+    pointsPerGame?: 11 | 15 | 21;
+    preferMixedDoubles?: boolean;
     keepPlayers?: boolean;
   }): void {
     const mode = input.mode;
     const courtCount = Math.max(1, Math.min(4, input.courtCount ?? 2));
     const roundsCount = Math.max(1, Math.min(12, input.roundsCount ?? 4));
+    const pointsPerGame = input.pointsPerGame ?? 21;
+    const preferMixedDoubles = input.preferMixedDoubles ?? true;
     const defaultName = `${MODE_LABELS[mode]} · ${courtCount}片场`;
 
     setState((prev) => ({
@@ -165,6 +173,8 @@ export const tournamentStore = {
       modeLabel: MODE_LABELS[mode],
       courtCount,
       roundsCount,
+      pointsPerGame,
+      preferMixedDoubles,
       status: 'draft',
       players: input.keepPlayers ? prev.players : DEFAULT_PLAYERS.slice(0, 4),
       matches: [],
@@ -221,7 +231,9 @@ export const tournamentStore = {
       return { ok: false, error: '至少需要 4 人才能开赛' };
     }
     setState((prev) => {
-      const matches = generateDoublesSchedule(prev.players, prev.courtCount, prev.roundsCount);
+      const matches = generateDoublesSchedule(prev.players, prev.courtCount, prev.roundsCount, {
+        preferMixedDoubles: prev.preferMixedDoubles
+      });
       return {
         ...prev,
         status: 'running',

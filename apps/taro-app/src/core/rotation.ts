@@ -28,17 +28,23 @@ export interface PlayerStanding {
   winRate: number;
 }
 
+export interface ScheduleOptions {
+  preferMixedDoubles?: boolean;
+}
+
 /**
  * 确定性双打轮转排阵器：
  * - 优先均衡每个人的上场次数，尽量减少重复搭档
- * - 每轮按场地数并发安排多片场地
+ * - 可选开启混双性别均衡，优先让两边男女配置对称（如 1男1女 vs 1男1女）
  */
 export function generateDoublesSchedule(
   players: RosterPlayer[],
   courtCount: number,
-  roundsCount: number
+  roundsCount: number,
+  options: ScheduleOptions = {}
 ): DoublesMatch[] {
   if (players.length < 4 || roundsCount <= 0) return [];
+  const preferMixed = Boolean(options.preferMixedDoubles);
   const effectiveCourts = Math.max(1, Math.min(courtCount, Math.floor(players.length / 4)));
   const playCount = new Map<string, number>();
   const partnerCount = new Map<string, number>();
@@ -47,6 +53,17 @@ export function generateDoublesSchedule(
 
   const pairKey = (a: string, b: string) => (a < b ? `${a}::${b}` : `${b}::${a}`);
   const getPartnerPenalty = (a: string, b: string) => partnerCount.get(pairKey(a, b)) || 0;
+  const getGenderMismatchPenalty = (
+    teamA: [RosterPlayer, RosterPlayer],
+    teamB: [RosterPlayer, RosterPlayer]
+  ) => {
+    if (!preferMixed) return 0;
+    const malesA = teamA.filter((p) => p.gender === 'male').length;
+    const malesB = teamB.filter((p) => p.gender === 'male').length;
+    const femalesA = teamA.filter((p) => p.gender === 'female').length;
+    const femalesB = teamB.filter((p) => p.gender === 'female').length;
+    return Math.abs(malesA - malesB) * 2 + Math.abs(femalesA - femalesB) * 2;
+  };
 
   const matches: DoublesMatch[] = [];
 
@@ -87,7 +104,8 @@ export function generateDoublesSchedule(
       for (const split of splits) {
         const cost =
           getPartnerPenalty(split[0][0].id, split[0][1].id) +
-          getPartnerPenalty(split[1][0].id, split[1][1].id);
+          getPartnerPenalty(split[1][0].id, split[1][1].id) +
+          getGenderMismatchPenalty(split[0], split[1]);
         if (cost < bestCost) {
           bestCost = cost;
           bestSplit = split;
