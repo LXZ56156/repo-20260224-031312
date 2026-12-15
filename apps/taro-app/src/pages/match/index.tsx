@@ -10,6 +10,7 @@ import {
   type RosterPlayer
 } from '@/core/rotation';
 import { getBenchPlayersForMatch, type SubstitutionScope } from '@/core/substitution';
+import { analyzeScheduleFairness } from '@/core/scheduleFairness';
 import { cloudSubmitScore } from '@/platform/cloud';
 import {
   buildShareReportText,
@@ -306,6 +307,11 @@ export default function MatchPage() {
 
   const standings = useMemo(
     () => computeStandings(tournament.players, tournament.matches),
+    [tournament.players, tournament.matches]
+  );
+
+  const fairness = useMemo(
+    () => analyzeScheduleFairness(tournament.players, tournament.matches),
     [tournament.players, tournament.matches]
   );
 
@@ -640,6 +646,54 @@ export default function MatchPage() {
                   </Text>
                 </View>
               ))}
+            </View>
+
+            {/* 排阵公平度与上场均衡体检 */}
+            <View className='bg-white rounded-card p-4 border border-court-line space-y-3'>
+              <View className='flex items-center justify-between gap-2'>
+                <Text className='text-[14px] font-bold text-court-ink'>排阵公平度体检</Text>
+                <Text
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+                    fairness.fairnessGrade === '极佳'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : fairness.fairnessGrade === '良好'
+                      ? 'bg-sky-50 text-sky-700 border-sky-200'
+                      : 'bg-amber-50 text-amber-700 border-amber-200'
+                  }`}
+                >
+                  均衡度：{fairness.fairnessGrade}
+                </Text>
+              </View>
+              <View className='grid grid-cols-3 gap-2 text-center'>
+                <View className='p-2.5 rounded-xl bg-slate-50 border border-slate-100'>
+                  <Text className='block text-[10px] text-court-muted'>出场极差</Text>
+                  <Text className='block mt-0.5 text-[15px] font-extrabold text-court-ink tabular-nums'>
+                    ±{fairness.loadGap} 场
+                  </Text>
+                </View>
+                <View className='p-2.5 rounded-xl bg-slate-50 border border-slate-100'>
+                  <Text className='block text-[10px] text-court-muted'>最高连打</Text>
+                  <Text className='block mt-0.5 text-[15px] font-extrabold text-court-ink tabular-nums'>
+                    {fairness.maxConsecutiveRounds} 轮
+                  </Text>
+                </View>
+                <View className='p-2.5 rounded-xl bg-slate-50 border border-slate-100'>
+                  <Text className='block text-[10px] text-court-muted'>重复搭档</Text>
+                  <Text className='block mt-0.5 text-[15px] font-extrabold text-court-ink tabular-nums'>
+                    {fairness.repeatedPartnerCount} 次
+                  </Text>
+                </View>
+              </View>
+              <View className='flex flex-wrap gap-1.5'>
+                {fairness.playerLoads.map((item) => (
+                  <Text
+                    key={item.player.id}
+                    className='px-2 py-0.5 rounded-full bg-court-bg text-[11px] text-court-muted tabular-nums'
+                  >
+                    {item.player.name} · {item.scheduled}场
+                  </Text>
+                ))}
+              </View>
             </View>
           </View>
         )}

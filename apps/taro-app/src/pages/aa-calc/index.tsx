@@ -135,6 +135,24 @@ export default function AACalcPage() {
               </View>
             ))}
           </View>
+
+          {/* 常用金额一键快填 */}
+          <View className='mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-1.5'>
+            <Text className='text-[11px] text-court-muted mr-0.5'>场租快填</Text>
+            {['120', '160', '200', '240'].map((v) => (
+              <Text
+                key={`c_${v}`}
+                onClick={() => setCourtFee(v)}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border tabular-nums ${
+                  courtFee === v
+                    ? 'bg-brand-600 text-white border-brand-600'
+                    : 'bg-slate-50 text-court-muted border-court-line'
+                }`}
+              >
+                ¥{v}
+              </Text>
+            ))}
+          </View>
         </View>
 
         {/* 分摊对象 */}

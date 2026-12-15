@@ -1,0 +1,117 @@
+import type { DoublesMatch, RosterPlayer } from './rotation';
+
+export interface PlayerLoadStat {
+  player: RosterPlayer;
+  scheduled: number;
+  maxConsecutive: number;
+}
+
+export interface ScheduleFairnessReport {
+  totalMatches: number;
+  minScheduled: number;
+  maxScheduled: number;
+  loadGap: number;
+  maxConsecutiveRounds: number;
+  repeatedPartnerCount: number;
+  fairnessGrade: '极佳' | '良好' | '可微调';
+  playerLoads: PlayerLoadStat[];
+}
+
+function pairKey(a: string, b: string): string {
+  return a < b ? `${a}::${b}` : `${b}::${a}`;
+}
+
+/**
+ * 纯逻辑排阵公平度与上场均衡分析：
+ * 评估每人出场数极差（loadGap）、最大连打轮数（maxConsecutiveRounds）与重复搭档次数。
+ */
+export function analyzeScheduleFairness(
+  players: RosterPlayer[],
+  matches: DoublesMatch[]
+): ScheduleFairnessReport {
+  if (!Array.isArray(players) || players.length === 0) {
+    return {
+      totalMatches: matches?.length || 0,
+      minScheduled: 0,
+      maxScheduled: 0,
+      loadGap: 0,
+      maxConsecutiveRounds: 0,
+      repeatedPartnerCount: 0,
+      fairnessGrade: '极佳',
+      playerLoads: []
+    };
+  }
+
+  const roundsByPlayer = new Map<string, Set<number>>();
+  const scheduledCount = new Map<string, number>();
+  for (const p of players) {
+    roundsByPlayer.set(p.id, new Set<number>());
+    scheduledCount.set(p.id, 0);
+  }
+
+  const partnerCounts = new Map<string, number>();
+
+  for (const m of matches || []) {
+    const allFour = [m.teamA[0], m.teamA[1], m.teamB[0], m.teamB[1]];
+    for (const p of allFour) {
+      scheduledCount.set(p.id, (scheduledCount.get(p.id) || 0) + 1);
+      if (!roundsByPlayer.has(p.id)) roundsByPlayer.set(p.id, new Set<number>());
+      roundsByPlayer.get(p.id)!.add(m.round);
+    }
+
+    const kA = pairKey(m.teamA[0].id, m.teamA[1].id);
+    const kB = pairKey(m.teamB[0].id, m.teamB[1].id);
+    partnerCounts.set(kA, (partnerCounts.get(kA) || 0) + 1);
+    partnerCounts.set(kB, (partnerCounts.get(kB) || 0) + 1);
+  }
+
+  let repeatedPartnerCount = 0;
+  for (const count of partnerCounts.values()) {
+    if (count > 1) repeatedPartnerCount += count - 1;
+  }
+
+  const playerLoads: PlayerLoadStat[] = players.map((player) => {
+    const rounds = Array.from(roundsByPlayer.get(player.id) || []).sort((a, b) => a - b);
+    let maxStreak = 0;
+    let cur = 0;
+    let prev = -999;
+    for (const r of rounds) {
+      if (r === prev + 1) {
+        cur += 1;
+      } else {
+        cur = 1;
+      }
+      if (cur > maxStreak) maxStreak = cur;
+      prev = r;
+    }
+    return {
+      player,
+      scheduled: scheduledCount.get(player.id) || 0,
+      maxConsecutive: maxStreak
+    };
+  });
+
+  const counts = playerLoads.map((x) => x.scheduled);
+  const minScheduled = Math.min(...counts);
+  const maxScheduled = Math.max(...counts);
+  const loadGap = maxScheduled - minScheduled;
+  const maxConsecutiveRounds = Math.max(0, ...playerLoads.map((x) => x.maxConsecutive));
+
+  let fairnessGrade: '极佳' | '良好' | '可微调' = '极佳';
+  if (loadGap >= 2 || repeatedPartnerCount >= 3) {
+    fairnessGrade = '可微调';
+  } else if (loadGap === 1 || repeatedPartnerCount >= 1) {
+    fairnessGrade = '良好';
+  }
+
+  return {
+    totalMatches: matches?.length || 0,
+    minScheduled,
+    maxScheduled,
+    loadGap,
+    maxConsecutiveRounds,
+    repeatedPartnerCount,
+    fairnessGrade,
+    playerLoads: playerLoads.sort((a, b) => b.scheduled - a.scheduled)
+  };
+}

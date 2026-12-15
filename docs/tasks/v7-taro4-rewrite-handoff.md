@@ -23,24 +23,25 @@
 | Milestone 5 | `bf4739c` | 全链路接入乐观云端同步与 `SyncStatusBadge` 状态胶囊；补齐 `fixed_pair_rr`（圆桌法固定搭档循环）与 `squad_doubles`（红蓝小队双打对抗）排阵、大厅编队 UI、赛程红蓝总比分及动态分制快捷完赛；新增带 `--confirm-preview` 安全锁的手动预览脚本 `scripts/preview-ci.mjs`；实图拦截并修复 375px 双列球友卡片姓名挤压问题 |
 | Milestone 6 | `ddf0774` | 新增纯逻辑 `performanceStats.ts`（个人胜率、近10场走势、当前/最高连胜、黄金搭档与分享文案）与 7 步 Playwright 全链路 E2E 冒烟脚本 `scripts/e2e-smoke.mjs`（`pnpm test:e2e`）；落地 `pages/stats`（个人战绩）与 `pages/history-detail`（历史球局详情 + 一键再来一局）；首页升级 2×2 均衡入口并打通完赛自动归档；补齐核心边界测试（21/21 通过）与 13 态 375px 实图自检 |
 | Milestone 7 | `20087c1` | 375px 视觉微雕与高频实战功能增强：赛程页新增「全部 / 待录分 / 第N轮」极速筛选条、完赛归档直达横幅、现场「+ 加赛一轮」与「归档本场」；打水记账页接入按球局 ID 持久化与「清空」按钮并修复 375px 副标题孤行换行；大厅页修复导入提示单字孤行换行；新增 `tournamentStore` 状态机单测（22/22 通过）并扩展 E2E 覆盖待录分筛选与加赛流程 |
-| Milestone 8 | *(本次提交)* | 现场「中途换人 / 退赛替补」与「一键换搭档」：新增纯逻辑 `src/core/substitution.ts`（保护已完赛记录不可变、同场重复人员自动冲突跳过、场下替补候选计算）及 4 项单测（总计 26/26 通过）；`tournamentStore` 与 `pages/match` 接入未完赛卡片「换搭档」与可展开「替补」面板（支持「仅本场 / 全部未完赛」作用域切换）；375px 实图复核四按钮单行对齐零溢出，E2E 7/7 通过 |
+| Milestone 8 | `c7227a0` | 现场「中途换人 / 退赛替补」与「一键换搭档」：新增纯逻辑 `src/core/substitution.ts`（保护已完赛记录不可变、同场重复人员自动冲突跳过、场下替补候选计算）及 4 项单测（总计 26/26 通过）；`tournamentStore` 与 `pages/match` 接入未完赛卡片「换搭档」与可展开「替补」面板（支持「仅本场 / 全部未完赛」作用域切换）；375px 实图复核四按钮单行对齐零溢出，E2E 7/7 通过 |
+| Milestone 9 | *(本次提交)* | 排阵公平度实时体检与费用 AA 场租快填：新增纯逻辑 `src/core/scheduleFairness.ts`（计算场次极差 `loadGap`、最长连打轮数 `maxConsecutiveRounds`、重复搭档对数 `repeatedPartnerCount`、公平度评级与人均场次明细）及 3 项单测（总计 29/29 通过）；`pages/match` 战绩榜接入「排阵公平度体检」卡片；`pages/aa-calc` 新增 375px 单行对齐的「场租快填」（¥120 / ¥160 / ¥200 / ¥240）快捷芯片并实图验收通过 |
 
-## 3. 验证状态（截至 Milestone 8）
+## 3. 验证状态（截至 Milestone 9）
 
 ### 已通过
 - **类型检查**（`pnpm typecheck`）：0 错误。
-- **单元测试**（`pnpm test`）：8 个测试文件、**26/26** 用例通过（`aaCalc`、`rosterImport`、`rotation`、`waterCalc`、`tournamentStore`、`performanceStats`、`substitution`、`edgeCases`）。
+- **单元测试**（`pnpm test`）：9 个测试文件、**29/29** 用例通过（`aaCalc`、`rosterImport`、`rotation`、`waterCalc`、`tournamentStore`、`performanceStats`、`substitution`、`scheduleFairness`、`edgeCases`），`src/core/*` 与 `src/store/*` 零 `@tarojs/taro` 依赖。
 - **Playwright 全链路 E2E 冒烟**（`pnpm test:e2e`）：**7/7** 链路全部通过且 0 控制台/页面报错（含「换搭档」、「待录分」筛选与「+ 加赛一轮」断言）。
-- **微信小程序编译**（`pnpm build:weapp`）：9.51s 通过，140 模块，8 个业务页面 + `custom-wrapper` 产物齐全。
-- **H5 视觉验收构建**（`pnpm build:h5`）：66s 通过。
-- **Playwright 视觉自检**（`pnpm visual:capture`）：13 态截图全部生成且 0 报错，`match-score-375` 与 `water-375` 经多模态实图复核单行对齐零溢出。
+- **微信小程序编译**（`pnpm build:weapp`）：9.69s 通过，141 模块，8 个业务页面 + `custom-wrapper` 产物齐全。
+- **H5 视觉验收构建**（`pnpm build:h5`）：1m 6s 通过，670 模块。
+- **Playwright 视觉自检**（`pnpm visual:capture`）：13 态截图全部生成且 0 报错，`match-standings-375` 与 `aa-calc-375` 经多模态实图复核对齐零溢出。
 
 ### 未验证（按验收边界刻意保留）
 - 未运行 `scripts/preview-ci.mjs --confirm-preview` 生成微信真机预览码。
 - 未在微信开发者工具或真机扫码实测真实 CloudBase 云函数联调与 Weapp 真机字体/渲染一致性。
 
-## 4. 下一步建议（Milestone 8 / 用户验收）
+## 4. 下一步建议（用户验收与后续增强）
 
-1. **用户 H5 视觉与交互验收**：启动 `pnpm dev:h5` 或直接查阅 `.visual-qa/` 13 态 375px/390px 截图，重点核对个人战绩页、历史球局详情、赛程筛选与大局体验。
+1. **用户 H5 视觉与交互验收**：启动 `pnpm dev:h5` 或直接查阅 `.visual-qa/` 13 态 375px/390px 截图，重点核对个人战绩页、历史球局详情、赛程换搭档/替补与公平度体检、费用 AA 场租快填。
 2. **真机首检（需用户当轮明确授权）**：经用户确认后，执行 `pnpm build:weapp && node scripts/preview-ci.mjs --confirm-preview` 生成微信体验预览码，真机核验 CloudBase 云函数联调、胶囊安全区与字体渲染一致性。
-3. **可选后续增强**：球局内「中途换人/退赛重排」、分享战报海报 Canvas 导出、以及接入真实 `saveUserProfile` / `getUserProfile` 头像昵称绑定。
+3. **可选后续增强**：分享战报海报 Canvas 导出、以及接入真实 `saveUserProfile` / `getUserProfile` 头像昵称绑定。
