@@ -1,35 +1,32 @@
-# 项目协作规则
+# 羽球轮转助手 v7 协作宪法（唯一权威规则）
 
-原生微信小程序（WXML/WXSS/JS）与 CloudBase，包含羽毛球赛事和独立打水账本。
+本项目当前主攻 **v7 双端架构**（`apps/taro-app/`：Taro 4 + React 18 + TypeScript + Vite 4 + Tailwind CSS + `weapp-tailwindcss`，复用根目录既有 `cloudfunctions/`）。
 
-## 开始与按需读取
+## 1. 分支与工作区红线
+- `main`（`origin/main`）：严格锁定线上生产版本 `702625a`（`6.1.2-702625a`），**禁止直接改动**。
+- `dev/v6.2-next`：历史原生小程序分支，不主动开发。
+- `v7/taro4`（工作树 `D:\projects\badminton-miniapp\worktrees\v7-taro4`）：唯一活跃开发分支。
 
-- 先读 [current](docs/tasks/current.md)，核对实际 cwd、branch、HEAD、dirty；保留用户已有修改。主仓库为总目录下 main，Git/npm/脚本在具体 checkout 执行，不擅自切分支；新 worktree 放总目录的 worktrees。
-- 按 [文档索引](docs/README.md) 选择正文/章节，不默认全文读架构、工具、规格和历史。源码、线上客户端、云部署与预览分别核验；历史分支、截图或授权不覆盖当前状态，也不自动恢复暂停任务。
-- 新 UI 或明显视觉重做加载 frontend-design；任何交互式浏览器操作加载 browser-router，默认 Edge 扩展。浏览器只作必要方向探索，不替代原生验收。weapp-regression-guard 仅用于跨链路依赖/覆盖不清，普通局部修复、样式、截图和文档不作前置。
+## 2. 会话启动（30 秒按需读取）
+1. 只读本文件与 [`docs/STATUS.md`](docs/STATUS.md)，核对 `branch / HEAD / git status`。
+2. 仅按任务读取对应单一权威文档，禁止全文加载 `docs/legacy-v6/` 历史归档：
+   - 视觉与组件改动 → [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md)
+   - 业务逻辑与云契约 → [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+   - 验证与交付验收 → [`docs/ACCEPTANCE_PLAYBOOK.md`](docs/ACCEPTANCE_PLAYBOOK.md)
 
-## 实现与验证
+## 3. 工程与架构铁律
+- **零耦合纯逻辑层**：`apps/taro-app/src/core/*` 与 `src/store/*` **严禁引入 `@tarojs/taro`**，确保 Vitest 零 mock 毫秒级运行。
+- **性能隔离**：现场高频录分卡片必须包裹 `<CustomWrapper>`，防止小程序端 `+1/-1` 触发整页 `setData`。
+- **原语优先**：新页面/改版必须优先复用 `src/components/ui/*` 与设计 Token，禁止散写魔法色值；数字/比分/金额统一开启 `tabular-nums`。
+- **云函数共享库**：修改 `cloudfunctions/` 公共逻辑必须改 `scripts/*-common.template.js` 并同步，禁止手改 `cloudfunctions/*/lib/*`。
+- **错误展示**：面向用户只展示清晰简洁的中文业务提示，严禁暴露 SDK 堆栈或内部路径。
 
-- 在明确授权范围内持续做到可验收，不重复确认已批准方案；新增用户可见结构、文案、CTA、导航、权限或动作语义超出范围时先取得批准。尊重已否决设计与产品边界，不因相邻授权扩大目标。
-- 选满足需求的最短直接实现；新增抽象、依赖、保护或重试必须对应明确需求/已观察故障，不为假设场景扩展。既有合同、并发和数据保护不擅自删除。
-- 行为实现前增加或确认直接覆盖；局部修改先跑关联测试。共享业务逻辑、跨独立领域、依赖/测试基础设施变化或明确全量要求时跑 npm test；按风险选 npm run check / npm run lint，执行 git diff --check。测试只保留直接证明行为/明确回归的最小集合。
-- test:affected -- <本任务路径> 先输出计划，审阅后加 --run；共用脏树只传本任务文件。它不是完整依赖图，零测试不等于验证通过。文档改动核对引用、命令和差异，不机械运行应用全量。
-- 已通过检查只在新改动、失败或未解决疑点时重跑。全量失败须记录文件/失败数/复跑结果；只有 pre-change 或未改依赖闭包可重复失败才能称既有波动，仍不等于通过；提交例外须用户知情后明确授权。
-- 在线缓存先显/后台刷新保持静默，不用横幅、Toast、弹窗或改名提示告知正在展示缓存；真实离线、写入失败和冲突按业务合同提示。用户错误只展示简洁业务信息，遵守 [错误规范](docs/specs/user-facing-errors.md)，不显示 SDK 堆栈/内部路径。
+## 4. 高效开发与“零反复验收”闭环
+- **日常视觉迭代用 Dev-Server**：调试阶段直接对运行中的 `pnpm dev:h5` 执行 `node scripts/visual-audit.mjs --url http://127.0.0.1:10086`（秒级反馈），里程碑封板前再执行完整 `pnpm build:h5 && pnpm build:weapp && pnpm verify`。
+- **三层硬门禁**：每次交付前必须 100% 通过 `pnpm verify`（架构红线 + TypeScript + Vitest + Playwright E2E + DOM 几何体检 + 视觉基线 Diff）。
+- **内部自修至 0 缺陷**：Agent 必须亲自多模态审阅本轮新图与 Diff，将溢出、触达不足、换行丑陋、对齐偏差全部在内部闭环修净，最后一次性生成 `.visual-qa/review-board.html` 一页式验收看板交付用户。
 
-## UI 完成门禁
-
-- UI任务读取 [日常迭代](docs/tools/agent-development-workflow.md) 与 [完整验收门禁](docs/tools/weapp-ui-acceptance.md)。默认 `npm run ui:iterate -- <case>`；关联测试后采集相关状态，同一模拟器由主控串行调度，全量测试与截图串行。失败按 [故障手册](docs/tools/weapp-ui-troubleshooting.md) 分流，不盲重试、猜端口或先重装。
-- 主控亲自检查当前源码真实 DevTools 图后才能报告UI完成；机器量测、浏览器稿、旧图不能替代，用户验收仍适用。明显视觉重做、高密度弹层或用户指出难用/拥挤时，两名隔离评审的共同 P0/P1 未关闭不能完成。尺寸、交互、对比度和设计边界只维护在验收正文。
-
-## 云与 Windows
-
-- 共享云代码改 scripts/*-common.template.js 后同步并检查，不手改函数 lib/。云返回/错误/权限/幂等/锁合同变化或后端回归使用 weapp-cloud-contract-audit；无关注释/文档不触发整套审计。
-- 普通 npm、测试、hooks 不依赖裸 bash；.sh 经 scripts/run-bash-script.js，Node 使用 scripts/lib/git-bash.js。环境/部署入口按需读 [Windows 文档](docs/tools/windows-dev-environment.md)。不输出或提交 token、私有配置、凭据。
-
-## 交付与文档
-
-- 用户持续授权：开发或文档任务完成并通过相称验证后，立即按任务范围 commit 并 push 到已核对的远端/分支，无需再次确认。提交前审查全部 staged diff，不混入未完成/无关改动或私有配置；推送后核对远端 HEAD 并报告分支/commit。推送失败先自行诊断修复，仍失败须明确未同步及原因，不把本地提交说成已交付远端。
-- PR、preview QR、preview、mp:upload、正式发布、云部署、付款与真实数据写入仍各自需要当前任务授权；commit/push 的持续授权不覆盖这些动作，也不恢复暂停任务。历史一次性外部动作授权不能复用。
-- 一次任务维护一个任务正文；current只保留当前状态/边界/下一步/详情入口，目标800–1500字符。稳定规则维护一个权威正文，其他文档链接引用；过程证据保留原路径并按需检索。记录方法见 [文档索引](docs/README.md#记录与维护)。整理不隐含放宽产品、安全或验收规则。
-- 回复中文，结论先行，区分通过、失败、跳过和未验证；提交信息用 conventional commits。
+## 5. 授权与发布边界
+- **持续授权**：开发/文档任务完成并通过 `pnpm verify` 后，自动审查 staged diff，使用 Conventional Commits 提交并推送至 `origin/v7/taro4`，汇报最新 commit SHA 与验证摘要。
+- **严格禁止（必须当轮显式授权）**：真机预览码上传（`node scripts/preview-ci.mjs --confirm-preview`）、微信提审/发布、云函数部署、生产 CloudBase 写操作、以及修改 `main` 分支。
+- 回复使用中文，结论先行，严格区分已通过、失败与未验证项。

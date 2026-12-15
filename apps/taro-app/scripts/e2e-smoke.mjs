@@ -67,12 +67,22 @@ async function runStep(name, fn) {
 }
 
 async function main() {
-  if (!fs.existsSync(path.join(DIST_H5, 'index.html'))) {
-    throw new Error(`Missing ${DIST_H5}/index.html — run "pnpm build:h5" first.`);
+  const args = process.argv.slice(2);
+  const urlIdx = args.indexOf('--url');
+  const externalUrl = urlIdx >= 0 ? args[urlIdx + 1]?.replace(/\/+$/, '') : null;
+
+  let server = null;
+  let url = externalUrl;
+  if (!url) {
+    if (!fs.existsSync(path.join(DIST_H5, 'index.html'))) {
+      throw new Error(`Missing ${DIST_H5}/index.html — run "pnpm build:h5" first or pass "--url".`);
+    }
+    const started = await startStaticServer(DIST_H5);
+    server = started.server;
+    url = started.url;
   }
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const executablePath = findBrowserExecutable();
-  const { server, url } = await startStaticServer(DIST_H5);
   const browser = await chromium.launch({ executablePath, headless: true });
 
   const errors = [];
@@ -92,6 +102,12 @@ async function main() {
       await page.waitForTimeout(350);
       assert(await page.getByText('当前焦点球局').isVisible(), 'Home hero card should be visible');
 
+      const toggle = page.locator('[data-h5-scenario-toggle]');
+      if ((await toggle.count()) > 0 && (await toggle.first().isVisible())) {
+        await toggle.first().click();
+        await page.waitForTimeout(150);
+      }
+
       await page.getByText('24人大局', { exact: true }).click();
       await page.waitForTimeout(250);
       assert(await page.getByText('广佛羽球俱乐部').isVisible(), 'Large scenario should render');
@@ -102,6 +118,10 @@ async function main() {
 
       await page.getByText('常规', { exact: true }).click();
       await page.waitForTimeout(250);
+      if ((await toggle.count()) > 0 && (await toggle.first().isVisible())) {
+        await toggle.first().click();
+        await page.waitForTimeout(150);
+      }
       assert(await page.getByText('我的战绩').isVisible(), 'Stats quick card should be visible');
       assert(await page.getByText('口令入局', { exact: true }).isVisible(), 'Invite code join bar should be visible');
     });
@@ -254,7 +274,7 @@ async function main() {
   } finally {
     await ctx.close();
     await browser.close();
-    server.close();
+    if (server) server.close();
   }
 }
 

@@ -9,10 +9,14 @@
     "dev:weapp": "taro build --type weapp --watch",
     "build:weapp": "taro build --type weapp",
     "typecheck": "tsc --noEmit",
+    "arch:check": "node scripts/arch-check.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "node scripts/e2e-smoke.mjs",
     "visual:capture": "node scripts/visual-capture.mjs",
+    "visual:audit": "node scripts/visual-audit.mjs",
+    "visual:baseline": "node scripts/visual-audit.mjs --update-baseline",
+    "verify": "node scripts/verify.mjs",
     "preview:weapp": "node scripts/preview-ci.mjs"
   },
   "dependencies": {
