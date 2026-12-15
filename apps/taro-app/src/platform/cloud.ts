@@ -470,3 +470,40 @@ export async function cloudJoinTournament(payload: {
     ...(payload.squadChoice ? { squadChoice: payload.squadChoice } : {})
   });
 }
+
+export async function cloudFinishTournament(payload: {
+  tournamentId: string;
+}): Promise<CloudResult<{ finished?: boolean }>> {
+  return callCloudFunction('finishTournament', payload);
+}
+
+export async function cloudRemovePlayer(payload: {
+  tournamentId: string;
+  playerId: string;
+}): Promise<CloudResult> {
+  return callCloudFunction('removePlayer', payload);
+}
+
+export async function cloudSetPlayerSquad(payload: {
+  tournamentId: string;
+  playerId: string;
+  squad: 'A' | 'B';
+}): Promise<CloudResult> {
+  return callCloudFunction('setPlayerSquad', payload);
+}
+
+export async function cloudUpdateSettings(payload: {
+  tournamentId: string;
+  name?: string;
+  courts?: number;
+  pointsPerGame?: 11 | 15 | 21;
+  totalMatches?: number;
+}): Promise<CloudResult> {
+  return callCloudFunction('updateSettings', payload);
+}
+
+export async function cloudDeleteTournament(payload: {
+  tournamentId: string;
+}): Promise<CloudResult> {
+  return callCloudFunction('deleteTournament', payload);
+}

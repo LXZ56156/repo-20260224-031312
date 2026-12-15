@@ -2,9 +2,10 @@
 
 - **活跃分支**：`v7/taro4`（工作树 `D:\projects\badminton-miniapp\worktrees\v7-taro4`）
 - **线上基线**：`main` 严格锁定 `702625a`（`6.1.2-702625a`，2026-09-14 发布），禁止触碰
-- **当前阶段**：**Milestone 13–14 已完成，待用户 1 次总验收**
+- **当前阶段**：**Milestone 13–15 已完成，待用户 1 次总验收**
   - **M13（Phase 1 · `e56ef29`）**：文档体系瘦身归档（139 份 v6 旧文档迁入 `docs/legacy-v6/`，新建 `1 + 4` 活文档）+ 三层自动化验收基建（`arch-check.mjs` / `visual-audit.mjs` / `verify.mjs` / 14 态视觉基线与一页式 Review Board）。
-  - **M14（Phase 2 · 本次提交）**：球馆运动美学（Court Editorial Sport）Design System、`SafeNavBar` 真实胶囊坐标适配、8 个 UI 原语（`src/components/ui/index.tsx`）、8 个业务页面全量视觉与交互重塑（含现场录分大热区对称布局、触感反馈、`<CustomWrapper>` 局部渲染隔离、H5 演示切换胶囊收纳）。
+  - **M14（Phase 2 · `cbd8edd`）**：球馆运动美学（Court Editorial Sport）Design System、`SafeNavBar` 真实胶囊坐标适配、8 个 UI 原语（`src/components/ui/index.tsx`）、8 个业务页面全量视觉与交互重塑（含现场录分大热区对称布局、触感反馈、`<CustomWrapper>` 局部渲染隔离、H5 演示切换胶囊收纳）。
+  - **M15（Phase 3 · 本次提交）**：双端闭环与云契约补全——`cloud.ts` 补齐 `finishTournament` / `removePlayer` / `setPlayerSquad` / `updateSettings` / `deleteTournament` 桥接并在 `lobby`/`match` 实装同步；`posterCanvas.ts` 重构为 H5 + Weapp 离屏 2D Canvas（`Taro.createOffscreenCanvas` + `saveImageToPhotosAlbum` 相册保存与权限引导）双端一致输出；`lobby`/`match`/`history-detail` 接入微信原生 `useShareAppMessage` 分享卡片与 `home` 分享参数直达入局。
 - **最新自动化门禁结果（`pnpm verify` 全绿）**：
   - `arch:check`：50 个 TS/TSX 文件、8 个注册页面、17 条路由链接，**0 违规**
   - `typecheck`：`tsc --noEmit` **0 错误**

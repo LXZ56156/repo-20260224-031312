@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, Image } from '@tarojs/components';
-import Taro, { useRouter } from '@tarojs/taro';
+import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { GenderBadge } from '@/components/GenderBadge';
 import {
@@ -12,8 +12,8 @@ import {
 import type { CompletedTournamentSnapshot } from '@/core/performanceStats';
 import { buildTournamentPosterData } from '@/core/posterModel';
 import { computeSquadTotals, computeStandings } from '@/core/rotation';
-import { fetchCompletedTournamentById } from '@/platform/cloud';
-import { renderTournamentPosterPng, triggerH5PosterDownload } from '@/platform/posterCanvas';
+import { fetchCompletedTournamentById, isH5Preview } from '@/platform/cloud';
+import { renderTournamentPosterPng, savePosterImage } from '@/platform/posterCanvas';
 import { buildShareReportText, tournamentStore } from '@/store/tournamentStore';
 
 export default function HistoryDetailPage() {
@@ -83,7 +83,7 @@ export default function HistoryDetailPage() {
     });
   };
 
-  const handleGeneratePoster = () => {
+  const handleGeneratePoster = async () => {
     if (!snap) return;
     const posterData = buildTournamentPosterData({
       name: snap.name,
@@ -96,7 +96,7 @@ export default function HistoryDetailPage() {
       squadTotals,
       updatedAtLabel: snap.updatedAtLabel
     });
-    const res = renderTournamentPosterPng(posterData);
+    const res = await renderTournamentPosterPng(posterData);
     if (!res.ok || !res.dataUrl) {
       Taro.showToast({ title: res.reason || '生成战报图失败', icon: 'none' });
       return;
@@ -104,11 +104,38 @@ export default function HistoryDetailPage() {
     setPosterUrl(res.dataUrl);
   };
 
-  const handleDownloadPoster = () => {
+  const handleDownloadPoster = async () => {
     if (!posterUrl || !snap) return;
-    triggerH5PosterDownload(posterUrl, `${snap.name}-战报.png`);
-    Taro.showToast({ title: '战报长图已开始下载', icon: 'none' });
+    const res = await savePosterImage(posterUrl, `${snap.name}-战报.png`);
+    if (res.ok) {
+      Taro.showToast({
+        title: isH5Preview() ? '战报长图已开始下载' : '已保存战报图到相册',
+        icon: 'success'
+      });
+      return;
+    }
+    if (res.reason?.includes('相册') && !isH5Preview()) {
+      Taro.showModal({
+        title: '需要相册权限',
+        content: '开启相册写入权限后即可一键保存高清战报长图',
+        confirmText: '去设置',
+        success: (modalRes) => {
+          if (modalRes.confirm) {
+            void Taro.openSetting();
+          }
+        }
+      });
+      return;
+    }
+    Taro.showToast({ title: res.reason || '保存失败', icon: 'none' });
   };
+
+  useShareAppMessage(() => ({
+    title: snap ? `${snap.name} · 完赛战报榜` : '羽球轮转助手 · 完赛战报榜',
+    path: snap
+      ? `/pages/history-detail/index?id=${encodeURIComponent(snap.id)}`
+      : '/pages/home/index'
+  }));
 
   return (
     <View className='min-h-screen bg-court-bg pb-28'>
@@ -361,7 +388,7 @@ export default function HistoryDetailPage() {
                 className='flex-1'
                 onClick={handleDownloadPoster}
               >
-                保存 PNG 战报图
+                {isH5Preview() ? '保存 PNG 战报图' : '保存到相册'}
               </AppButton>
               <AppButton
                 variant='ghost'

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useRouter } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import {
   AppButton,
@@ -38,6 +38,7 @@ const STATUS_BADGE: Record<TournamentSummary['status'], { label: string; cls: st
 };
 
 export default function HomePage() {
+  const router = useRouter();
   const userProfile = useUserProfile();
   const [scenario, setScenario] = useState<PreviewScenario>('active');
   const [scenarioOpen, setScenarioOpen] = useState(false);
@@ -46,6 +47,15 @@ export default function HomePage() {
   const [inviteInput, setInviteInput] = useState('');
   const [joining, setJoining] = useState(false);
   const h5 = isH5Preview();
+
+  useEffect(() => {
+    const sharedCode = router.params?.shareCode || router.params?.id || '';
+    if (sharedCode) {
+      const decoded = decodeURIComponent(sharedCode);
+      setInviteInput(`【羽球局:#${decoded}】`);
+      Taro.showToast({ title: '已填入分享邀请码，点加入即可入局', icon: 'none' });
+    }
+  }, [router.params?.shareCode, router.params?.id]);
 
   useEffect(() => {
     let alive = true;

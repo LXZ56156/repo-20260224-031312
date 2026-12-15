@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { View, Text, Textarea } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useShareAppMessage } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { GenderBadge } from '@/components/GenderBadge';
 import { SyncStatusBadge } from '@/components/SyncStatusBadge';
@@ -20,7 +20,13 @@ import {
   type PlayerGender
 } from '@/core/rosterImport';
 import { buildInviteMessage } from '@/core/shareInvite';
-import { cloudAddPlayers, cloudGenerateShareCode, cloudStartTournament } from '@/platform/cloud';
+import {
+  cloudAddPlayers,
+  cloudGenerateShareCode,
+  cloudRemovePlayer,
+  cloudSetPlayerSquad,
+  cloudStartTournament
+} from '@/platform/cloud';
 import { tournamentStore, useActiveTournament } from '@/store/tournamentStore';
 
 export default function LobbyPage() {
@@ -153,6 +159,48 @@ export default function LobbyPage() {
   const isSquadMode = tournament.mode === 'squad_doubles';
   const isFixedPairMode = tournament.mode === 'fixed_pair_rr';
   const pairCount = Math.floor(players.length / 2);
+
+  const handleRemovePlayer = (playerId: string) => {
+    tournamentStore.removePlayer(playerId);
+    const cloudId = tournamentStore.getState().cloudId;
+    if (cloudId) {
+      tournamentStore.setSyncState('syncing', '同步移除球友...');
+      void cloudRemovePlayer({ tournamentId: cloudId, playerId }).then((res) => {
+        if (res.offlineFallback) {
+          tournamentStore.setSyncState('local', 'H5 本地预览');
+        } else if (res.ok) {
+          tournamentStore.setSyncState('synced', '名单已同步');
+        } else {
+          tournamentStore.setSyncState('error', '移除同步失败·已存本地');
+        }
+      });
+    }
+  };
+
+  const handleTogglePlayerSquad = (playerId: string, nextSquad: 'A' | 'B') => {
+    tournamentStore.togglePlayerSquad(playerId);
+    const cloudId = tournamentStore.getState().cloudId;
+    if (cloudId) {
+      tournamentStore.setSyncState('syncing', '同步分队中...');
+      void cloudSetPlayerSquad({ tournamentId: cloudId, playerId, squad: nextSquad }).then((res) => {
+        if (res.offlineFallback) {
+          tournamentStore.setSyncState('local', 'H5 本地预览');
+        } else if (res.ok) {
+          tournamentStore.setSyncState('synced', '分队已同步');
+        } else {
+          tournamentStore.setSyncState('error', '分队同步失败·已存本地');
+        }
+      });
+    }
+  };
+
+  useShareAppMessage(() => {
+    const shareId = tournament.cloudId || tournament.id;
+    return {
+      title: `邀请加入「${tournament.name}」(${tournament.modeLabel} · ${players.length}人)`,
+      path: `/pages/home/index?shareCode=${encodeURIComponent(shareId)}`
+    };
+  });
 
   return (
     <View className='min-h-screen bg-court-bg pb-28'>
@@ -370,7 +418,7 @@ export default function LobbyPage() {
                       </Text>
                     </View>
                     <Text
-                      onClick={() => tournamentStore.removePlayer(p.id)}
+                      onClick={() => handleRemovePlayer(p.id)}
                       className='text-[14px] text-slate-300 px-1 flex-shrink-0 active:text-accent-rose'
                     >
                       ×
@@ -383,7 +431,7 @@ export default function LobbyPage() {
                     </Text>
                     {isSquadMode ? (
                       <Text
-                        onClick={() => tournamentStore.togglePlayerSquad(p.id)}
+                        onClick={() => handleTogglePlayerSquad(p.id, isSquadA ? 'B' : 'A')}
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${
                           isSquadA
                             ? 'bg-rose-50 text-accent-rose border-rose-200'

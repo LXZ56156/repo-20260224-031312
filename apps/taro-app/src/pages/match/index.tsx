@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { View, Text, CustomWrapper } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useShareAppMessage } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { SyncStatusBadge } from '@/components/SyncStatusBadge';
 import {
@@ -18,7 +18,7 @@ import {
 } from '@/core/rotation';
 import { getBenchPlayersForMatch, type SubstitutionScope } from '@/core/substitution';
 import { analyzeScheduleFairness } from '@/core/scheduleFairness';
-import { cloudSubmitScore, isH5Preview } from '@/platform/cloud';
+import { cloudFinishTournament, cloudSubmitScore, isH5Preview } from '@/platform/cloud';
 import {
   buildShareReportText,
   tournamentStore,
@@ -388,6 +388,32 @@ export default function MatchPage() {
     });
   };
 
+  const handleFinishTournament = () => {
+    tournamentStore.finishTournamentNow();
+    Taro.showToast({ title: '已归档至历史战绩', icon: 'success' });
+    const cloudId = tournamentStore.getState().cloudId;
+    if (cloudId) {
+      tournamentStore.setSyncState('syncing', '同步归档中...');
+      void cloudFinishTournament({ tournamentId: cloudId }).then((res) => {
+        if (res.offlineFallback) {
+          tournamentStore.setSyncState('local', 'H5 本地预览');
+        } else if (res.ok) {
+          tournamentStore.setSyncState('synced', '云端已归档');
+        } else {
+          tournamentStore.setSyncState('error', '归档同步失败·已存本地');
+        }
+      });
+    }
+  };
+
+  useShareAppMessage(() => {
+    const shareId = tournament.cloudId || tournament.id;
+    return {
+      title: `${tournament.name} · 实时赛况 (${finishedCount}/${tournament.matches.length}场)`,
+      path: `/pages/home/index?shareCode=${encodeURIComponent(shareId)}`
+    };
+  });
+
   return (
     <View className='min-h-screen bg-court-bg pb-28'>
       <SafeNavBar
@@ -572,10 +598,7 @@ export default function MatchPage() {
                   variant='dark'
                   size='md'
                   className='w-[116px]'
-                  onClick={() => {
-                    tournamentStore.finishTournamentNow();
-                    Taro.showToast({ title: '已归档至历史战绩', icon: 'success' });
-                  }}
+                  onClick={handleFinishTournament}
                 >
                   归档本场
                 </AppButton>

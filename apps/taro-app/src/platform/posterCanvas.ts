@@ -1,13 +1,52 @@
+import Taro from '@tarojs/taro';
 import type { TournamentPosterData } from '@/core/posterModel';
 
 export interface PosterRenderResult {
   ok: boolean;
   dataUrl?: string;
+  isTempFile?: boolean;
   reason?: string;
 }
 
+export interface PosterSaveResult {
+  ok: boolean;
+  reason?: string;
+}
+
+interface PosterGradient {
+  addColorStop(offset: number, color: string): void;
+}
+
+interface PosterCanvasContext {
+  fillStyle: string | PosterGradient;
+  strokeStyle: string | PosterGradient;
+  lineWidth: number;
+  font: string;
+  textAlign: string;
+  fillRect(x: number, y: number, w: number, h: number): void;
+  beginPath(): void;
+  moveTo(x: number, y: number): void;
+  lineTo(x: number, y: number): void;
+  quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): void;
+  closePath(): void;
+  arc(x: number, y: number, radius: number, startAngle: number, endAngle: number): void;
+  fill(): void;
+  stroke(): void;
+  fillText(text: string, x: number, y: number): void;
+  measureText(text: string): { width: number };
+  createLinearGradient(x0: number, y0: number, x1: number, y1: number): PosterGradient;
+  createRadialGradient(
+    x0: number,
+    y0: number,
+    r0: number,
+    x1: number,
+    y1: number,
+    r1: number
+  ): PosterGradient;
+}
+
 function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
+  ctx: PosterCanvasContext,
   x: number,
   y: number,
   w: number,
@@ -28,7 +67,7 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+function truncateText(ctx: PosterCanvasContext, text: string, maxWidth: number): string {
   if (ctx.measureText(text).width <= maxWidth) return text;
   let out = text;
   while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) {
@@ -37,27 +76,12 @@ function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: num
   return `${out}…`;
 }
 
-export function renderTournamentPosterPng(data: TournamentPosterData): PosterRenderResult {
-  if (process.env.TARO_ENV !== 'h5' || typeof document === 'undefined') {
-    return {
-      ok: false,
-      reason: '小程序端请先点击「复制战报发群」，真机验收后开启相册海报保存'
-    };
-  }
-
-  const width = 750;
-  const rowCount = Math.max(1, data.rows.length);
-  const hasSquad = Boolean(data.squadBanner);
-  const height = 520 + (hasSquad ? 72 : 0) + rowCount * 64 + 110;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    return { ok: false, reason: '当前浏览器不支持 Canvas 绘图' };
-  }
-
+function drawPosterToContext(
+  ctx: PosterCanvasContext,
+  width: number,
+  height: number,
+  data: TournamentPosterData
+): void {
   // Deep court dark background
   const bg = ctx.createLinearGradient(0, 0, width, height);
   bg.addColorStop(0, '#0B1324');
@@ -138,7 +162,7 @@ export function renderTournamentPosterPng(data: TournamentPosterData): PosterRen
   cursorY = podiumY + 210;
 
   // Standings panel
-  const tableH = 74 + rowCount * 64 + 18;
+  const tableH = 74 + Math.max(1, data.rows.length) * 64 + 18;
   drawRoundedRect(ctx, 48, cursorY, 654, tableH, 24);
   ctx.fillStyle = '#FFFFFF';
   ctx.fill();
@@ -177,7 +201,8 @@ export function renderTournamentPosterPng(data: TournamentPosterData): PosterRen
     // Gender dot
     ctx.beginPath();
     ctx.arc(176, ry - 8, 7, 0, Math.PI * 2);
-    ctx.fillStyle = row.gender === 'male' ? '#0EA5E9' : row.gender === 'female' ? '#F43F5E' : '#94A3B8';
+    ctx.fillStyle =
+      row.gender === 'male' ? '#0EA5E9' : row.gender === 'female' ? '#F43F5E' : '#94A3B8';
     ctx.fill();
 
     ctx.fillStyle = '#0F172A';
@@ -201,20 +226,94 @@ export function renderTournamentPosterPng(data: TournamentPosterData): PosterRen
   ctx.textAlign = 'center';
   ctx.fillText(data.footerNote, width / 2, height - 42);
   ctx.textAlign = 'left';
+}
+
+export async function renderTournamentPosterPng(
+  data: TournamentPosterData
+): Promise<PosterRenderResult> {
+  const width = 750;
+  const rowCount = Math.max(1, data.rows.length);
+  const hasSquad = Boolean(data.squadBanner);
+  const height = 520 + (hasSquad ? 72 : 0) + rowCount * 64 + 110;
+
+  if (process.env.TARO_ENV === 'h5') {
+    if (typeof document === 'undefined') {
+      return { ok: false, reason: '当前环境不支持 Canvas 绘图' };
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return { ok: false, reason: '当前浏览器不支持 Canvas 绘图' };
+    }
+    drawPosterToContext(ctx as unknown as PosterCanvasContext, width, height, data);
+    try {
+      return { ok: true, dataUrl: canvas.toDataURL('image/png'), isTempFile: false };
+    } catch {
+      return { ok: false, reason: '导出海报图片失败' };
+    }
+  }
 
   try {
-    return { ok: true, dataUrl: canvas.toDataURL('image/png') };
-  } catch {
-    return { ok: false, reason: '导出海报图片失败' };
+    const offscreen = Taro.createOffscreenCanvas({
+      type: '2d',
+      width,
+      height
+    });
+    const ctx = offscreen.getContext('2d') as unknown as PosterCanvasContext | null;
+    if (!ctx) {
+      return { ok: false, reason: '小程序离屏画布初始化失败' };
+    }
+    drawPosterToContext(ctx, width, height, data);
+    const exported = await Taro.canvasToTempFilePath({
+      canvas: offscreen as unknown as Taro.Canvas,
+      width,
+      height,
+      destWidth: width,
+      destHeight: height,
+      fileType: 'png'
+    });
+    if (!exported?.tempFilePath) {
+      return { ok: false, reason: '生成战报临时图片失败' };
+    }
+    return { ok: true, dataUrl: exported.tempFilePath, isTempFile: true };
+  } catch (err) {
+    return {
+      ok: false,
+      reason: err instanceof Error ? err.message : '生成战报图片失败，请稍后重试'
+    };
   }
 }
 
-export function triggerH5PosterDownload(dataUrl: string, filename: string): void {
-  if (process.env.TARO_ENV !== 'h5' || typeof document === 'undefined') return;
-  const link = document.createElement('a');
-  link.href = dataUrl;
-  link.download = filename.endsWith('.png') ? filename : `${filename}.png`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+export async function savePosterImage(
+  posterUrl: string,
+  filename: string
+): Promise<PosterSaveResult> {
+  if (!posterUrl) {
+    return { ok: false, reason: '请先生成战报长图' };
+  }
+  if (process.env.TARO_ENV === 'h5') {
+    if (typeof document === 'undefined') {
+      return { ok: false, reason: '当前环境不支持下载' };
+    }
+    const link = document.createElement('a');
+    link.href = posterUrl;
+    link.download = filename.endsWith('.png') ? filename : `${filename}.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    return { ok: true };
+  }
+
+  try {
+    await Taro.saveImageToPhotosAlbum({ filePath: posterUrl });
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err || '');
+    if (msg.includes('auth deny') || msg.includes('authorize')) {
+      return { ok: false, reason: '请在小程序设置中允许保存到相册' };
+    }
+    return { ok: false, reason: '保存相册失败，可长按上方图片直接保存' };
+  }
 }
