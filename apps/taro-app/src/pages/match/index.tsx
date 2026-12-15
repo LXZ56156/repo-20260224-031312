@@ -2,7 +2,14 @@ import { useMemo, useState } from 'react';
 import { View, Text, Button, CustomWrapper } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
-import { computeStandings, type DoublesMatch, type RosterPlayer } from '@/core/rotation';
+import { SyncStatusBadge } from '@/components/SyncStatusBadge';
+import {
+  computeSquadTotals,
+  computeStandings,
+  type DoublesMatch,
+  type RosterPlayer
+} from '@/core/rotation';
+import { cloudSubmitScore } from '@/platform/cloud';
 import {
   buildShareReportText,
   tournamentStore,
@@ -27,6 +34,7 @@ function PlayerChip({ player }: { player: RosterPlayer }) {
 
 interface MatchCardProps {
   match: DoublesMatch;
+  pointsPerGame: 11 | 15 | 21;
   onUpdateScore: (id: string, deltaA: number, deltaB: number) => void;
   onQuickFinish: (id: string, winner: 'A' | 'B') => void;
   onFinishToggle: (id: string) => void;
@@ -38,6 +46,7 @@ interface MatchCardProps {
  */
 function MatchScoreCard({
   match,
+  pointsPerGame,
   onUpdateScore,
   onQuickFinish,
   onFinishToggle
@@ -45,6 +54,7 @@ function MatchScoreCard({
   const isFinished = match.status === 'finished';
   const aWinning = match.scoreA > match.scoreB;
   const bWinning = match.scoreB > match.scoreA;
+  const losePts = pointsPerGame === 11 ? 7 : pointsPerGame === 15 ? 11 : 15;
 
   return (
     <CustomWrapper>
@@ -155,13 +165,13 @@ function MatchScoreCard({
                 onClick={() => onQuickFinish(match.id, 'A')}
                 className='px-2 py-0.5 rounded bg-slate-100 text-slate-600 active:opacity-70'
               >
-                左队 21:15 胜
+                左队 {pointsPerGame}:{losePts} 胜
               </Text>
               <Text
                 onClick={() => onQuickFinish(match.id, 'B')}
                 className='px-2 py-0.5 rounded bg-slate-100 text-slate-600 active:opacity-70'
               >
-                右队 15:21 胜
+                右队 {losePts}:{pointsPerGame} 胜
               </Text>
             </View>
           </View>
@@ -180,8 +190,36 @@ export default function MatchPage() {
     [tournament.players, tournament.matches]
   );
 
+  const squadTotals = useMemo(
+    () => (tournament.mode === 'squad_doubles' ? computeSquadTotals(tournament.matches) : null),
+    [tournament.mode, tournament.matches]
+  );
+
   const finishedCount = tournament.matches.filter((m) => m.status === 'finished').length;
   const topThree = standings.slice(0, 3);
+
+  const syncMatchScoreToCloud = (matchId: string) => {
+    const snap = tournamentStore.getState();
+    const target = snap.matches.find((m) => m.id === matchId);
+    if (!snap.cloudId || !target) return;
+
+    tournamentStore.setSyncState('syncing', '同步比分...');
+    void cloudSubmitScore({
+      tournamentId: snap.cloudId,
+      roundIndex: Math.max(0, target.round - 1),
+      matchIndex: Math.max(0, target.court - 1),
+      scoreA: target.scoreA,
+      scoreB: target.scoreB
+    }).then((res) => {
+      if (res.offlineFallback) {
+        tournamentStore.setSyncState('local', 'H5 本地预览');
+      } else if (res.ok) {
+        tournamentStore.setSyncState('synced', '比分已同步');
+      } else {
+        tournamentStore.setSyncState('error', '比分同步失败·已存本地');
+      }
+    });
+  };
 
   const handleCopyReport = () => {
     const text = buildShareReportText(tournament, standings);
@@ -195,11 +233,46 @@ export default function MatchPage() {
     <View className='min-h-screen bg-court-bg pb-24'>
       <SafeNavBar
         title='赛程与现场录分'
-        subtitle={`已完成 ${finishedCount} / ${tournament.matches.length} 场 · ${tournament.courtCount} 片场地`}
+        subtitle={`已完成 ${finishedCount} / ${tournament.matches.length} 场 · ${tournament.pointsPerGame}分制`}
         showBack
       />
 
       <View className='px-4 pt-3 space-y-4'>
+        {/* 同步状态与模式信息条 */}
+        <View className='flex items-center justify-between px-1'>
+          <Text className='text-[12px] font-bold text-court-muted truncate mr-2'>
+            {tournament.modeLabel} · {tournament.courtCount} 片场地
+          </Text>
+          <SyncStatusBadge status={tournament.syncStatus} message={tournament.syncMessage} />
+        </View>
+
+        {/* 小队对抗总比分条 */}
+        {squadTotals && (
+          <View className='bg-white rounded-card p-3.5 border border-court-line flex items-center justify-between'>
+            <View className='text-left'>
+              <Text className='block text-[11px] font-bold text-rose-600'>红队</Text>
+              <Text className='block text-[20px] font-black text-court-ink tabular-nums'>
+                {squadTotals.winsA} 胜
+              </Text>
+              <Text className='block text-[10px] text-court-muted tabular-nums'>
+                总得分 {squadTotals.pointsA}
+              </Text>
+            </View>
+            <View className='px-3 py-1 rounded-full bg-court-bg text-[11px] font-bold text-court-muted'>
+              红蓝对抗
+            </View>
+            <View className='text-right'>
+              <Text className='block text-[11px] font-bold text-sky-700'>蓝队</Text>
+              <Text className='block text-[20px] font-black text-court-ink tabular-nums'>
+                {squadTotals.winsB} 胜
+              </Text>
+              <Text className='block text-[10px] text-court-muted tabular-nums'>
+                总得分 {squadTotals.pointsB}
+              </Text>
+            </View>
+          </View>
+        )}
+
         {/* 顶部分段切换器 */}
         <View className='grid grid-cols-2 p-1 rounded-xl bg-white border border-court-line'>
           <Text
@@ -226,9 +299,19 @@ export default function MatchPage() {
               <MatchScoreCard
                 key={m.id}
                 match={m}
-                onUpdateScore={(id, dA, dB) => tournamentStore.updateMatchScore(id, dA, dB)}
-                onQuickFinish={(id, winner) => tournamentStore.quickFinishMatch(id, winner)}
-                onFinishToggle={(id) => tournamentStore.toggleMatchFinished(id)}
+                pointsPerGame={tournament.pointsPerGame}
+                onUpdateScore={(id, dA, dB) => {
+                  tournamentStore.updateMatchScore(id, dA, dB);
+                  syncMatchScoreToCloud(id);
+                }}
+                onQuickFinish={(id, winner) => {
+                  tournamentStore.quickFinishMatch(id, winner);
+                  syncMatchScoreToCloud(id);
+                }}
+                onFinishToggle={(id) => {
+                  tournamentStore.toggleMatchFinished(id);
+                  syncMatchScoreToCloud(id);
+                }}
               />
             ))}
           </View>

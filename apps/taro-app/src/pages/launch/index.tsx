@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { View, Text, Input, Button } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
-import { tournamentStore, type MatchMode } from '@/store/tournamentStore';
+import { cloudCreateTournament } from '@/platform/cloud';
+import { MODE_LABELS, tournamentStore, type MatchMode } from '@/store/tournamentStore';
 
 const MATCH_MODES: Array<{
   key: MatchMode;
@@ -41,14 +42,32 @@ export default function LaunchPage() {
   const [preferMixedDoubles, setPreferMixedDoubles] = useState(true);
 
   const handleCreate = (mode: MatchMode) => {
+    const resolvedName = title.trim() || `${MODE_LABELS[mode]} · ${courtCount}片场`;
     tournamentStore.createDraftTournament({
-      name: title.trim() || undefined,
+      name: resolvedName,
       mode,
       courtCount,
       roundsCount: 4,
       pointsPerGame,
       preferMixedDoubles
     });
+
+    tournamentStore.setSyncState('syncing', '正在建局...');
+    void cloudCreateTournament({
+      name: resolvedName,
+      mode,
+      courts: courtCount,
+      pointsPerGame
+    }).then((res) => {
+      if (res.offlineFallback) {
+        tournamentStore.setSyncState('local', 'H5 本地预览');
+      } else if (res.ok) {
+        tournamentStore.setSyncState('synced', '云端已建局', res.data?.tournamentId);
+      } else {
+        tournamentStore.setSyncState('error', '离线建局·已存本地');
+      }
+    });
+
     Taro.navigateTo({ url: '/pages/lobby/index' });
   };
 
@@ -57,7 +76,7 @@ export default function LaunchPage() {
       <SafeNavBar title='发起球局' showBack subtitle='先选赛制开局，赛后可算 AA' />
 
       <View className='px-4 pt-4 space-y-4'>
-        {/* 快速预设：球局名称 + 场地数 */}
+        {/* 快速预设：球局名称 + 场地数 + 分制 + 混双均衡 */}
         <View className='bg-white rounded-card p-4 border border-court-line space-y-3'>
           <View>
             <Text className='block text-[12px] font-bold text-court-muted mb-1.5'>

@@ -1,9 +1,13 @@
 import type { PlayerGender } from './rosterImport';
 
+export type ScheduleMode = 'multi_rotate' | 'fixed_pair_rr' | 'squad_doubles';
+export type PlayerSquad = 'A' | 'B';
+
 export interface RosterPlayer {
   id: string;
   name: string;
   gender: PlayerGender;
+  squad?: PlayerSquad;
 }
 
 export interface DoublesMatch {
@@ -28,12 +32,20 @@ export interface PlayerStanding {
   winRate: number;
 }
 
+export interface SquadTotals {
+  winsA: number;
+  winsB: number;
+  pointsA: number;
+  pointsB: number;
+  finishedMatches: number;
+}
+
 export interface ScheduleOptions {
   preferMixedDoubles?: boolean;
 }
 
 /**
- * 确定性双打轮转排阵器：
+ * 确定性双打轮转排阵器（多人轮转 multi_rotate）：
  * - 优先均衡每个人的上场次数，尽量减少重复搭档
  * - 可选开启混双性别均衡，优先让两边男女配置对称（如 1男1女 vs 1男1女）
  */
@@ -83,7 +95,6 @@ export function generateDoublesSchedule(
       const group = roundPool.slice(c * 4, c * 4 + 4);
       if (group.length < 4) break;
 
-      // Pick the pairing among 3 possible 2v2 splits with minimal repeat-partner penalty
       const splits: Array<[[RosterPlayer, RosterPlayer], [RosterPlayer, RosterPlayer]]> = [
         [
           [group[0], group[1]],
@@ -135,6 +146,204 @@ export function generateDoublesSchedule(
   }
 
   return matches;
+}
+
+/**
+ * 固定搭档循环赛排阵器（fixed_pair_rr）：
+ * - 按名单两两成对（0&1, 2&3, ...）形成固定双打组合，全程不拆对
+ * - 使用圆桌法（Circle Method）生成无重复对阵的循环赛轮次
+ */
+export function generateFixedPairSchedule(
+  players: RosterPlayer[],
+  courtCount: number,
+  roundsCount: number
+): DoublesMatch[] {
+  const pairCount = Math.floor(players.length / 2);
+  if (pairCount < 2 || roundsCount <= 0) return [];
+
+  const pairs: Array<[RosterPlayer, RosterPlayer]> = [];
+  for (let i = 0; i < pairCount; i += 1) {
+    pairs.push([players[i * 2], players[i * 2 + 1]]);
+  }
+
+  // Circle method needs even number of slots (add null bye if odd)
+  const slots: Array<[RosterPlayer, RosterPlayer] | null> = [...pairs];
+  if (slots.length % 2 === 1) {
+    slots.push(null);
+  }
+  const n = slots.length;
+  const maxCourts = Math.max(1, Math.min(courtCount, Math.floor(pairs.length / 2)));
+
+  const matches: DoublesMatch[] = [];
+  const rotation = slots.slice(1);
+
+  for (let round = 1; round <= roundsCount; round += 1) {
+    const line = [slots[0], ...rotation];
+    let court = 1;
+    for (let i = 0; i < n / 2; i += 1) {
+      if (court > maxCourts) break;
+      const teamA = line[i];
+      const teamB = line[n - 1 - i];
+      if (!teamA || !teamB) continue;
+      matches.push({
+        id: `r${round}_c${court}`,
+        round,
+        court,
+        teamA,
+        teamB,
+        scoreA: 0,
+        scoreB: 0,
+        status: round === 1 ? 'playing' : 'pending'
+      });
+      court += 1;
+    }
+
+    // Rotate clockwise (keep index 0 fixed)
+    const last = rotation.pop();
+    if (last !== undefined) {
+      rotation.unshift(last);
+    }
+  }
+
+  return matches;
+}
+
+/**
+ * 小队双打对抗排阵器（squad_doubles）：
+ * - 红队 (squad === 'A') vs 蓝队 (squad === 'B')，未指定小队时按奇偶自动均衡分配
+ * - 每场严格保证 teamA 来自红队、teamB 来自蓝队，同时均衡队内出场次数与减少重复搭档
+ */
+export function generateSquadDoublesSchedule(
+  players: RosterPlayer[],
+  courtCount: number,
+  roundsCount: number
+): DoublesMatch[] {
+  if (players.length < 4 || roundsCount <= 0) return [];
+
+  const squadA: RosterPlayer[] = [];
+  const squadB: RosterPlayer[] = [];
+
+  players.forEach((p, idx) => {
+    const target = p.squad ?? (idx % 2 === 0 ? 'A' : 'B');
+    if (target === 'A') squadA.push({ ...p, squad: 'A' });
+    else squadB.push({ ...p, squad: 'B' });
+  });
+
+  if (squadA.length < 2 || squadB.length < 2) return [];
+
+  const maxCourts = Math.max(
+    1,
+    Math.min(courtCount, Math.floor(squadA.length / 2), Math.floor(squadB.length / 2))
+  );
+
+  const playCount = new Map<string, number>();
+  const partnerCount = new Map<string, number>();
+  for (const p of [...squadA, ...squadB]) playCount.set(p.id, 0);
+
+  const pairKey = (a: string, b: string) => (a < b ? `${a}::${b}` : `${b}::${a}`);
+
+  const pickPairsFromSquad = (
+    squad: RosterPlayer[],
+    count: number,
+    round: number
+  ): Array<[RosterPlayer, RosterPlayer]> => {
+    const sorted = [...squad].sort((a, b) => {
+      const diff = (playCount.get(a.id) || 0) - (playCount.get(b.id) || 0);
+      if (diff !== 0) return diff;
+      const idxA = (squad.indexOf(a) + round) % squad.length;
+      const idxB = (squad.indexOf(b) + round) % squad.length;
+      return idxA - idxB;
+    });
+
+    const selected = sorted.slice(0, count * 2);
+    const remaining = [...selected];
+    const result: Array<[RosterPlayer, RosterPlayer]> = [];
+
+    while (remaining.length >= 2) {
+      const first = remaining.shift()!;
+      let bestIdx = 0;
+      let bestPenalty = Infinity;
+      for (let i = 0; i < remaining.length; i += 1) {
+        const penalty = partnerCount.get(pairKey(first.id, remaining[i].id)) || 0;
+        if (penalty < bestPenalty) {
+          bestPenalty = penalty;
+          bestIdx = i;
+        }
+      }
+      const second = remaining.splice(bestIdx, 1)[0];
+      result.push([first, second]);
+    }
+    return result;
+  };
+
+  const matches: DoublesMatch[] = [];
+
+  for (let round = 1; round <= roundsCount; round += 1) {
+    const pairsA = pickPairsFromSquad(squadA, maxCourts, round);
+    const pairsB = pickPairsFromSquad(squadB, maxCourts, round);
+    const courtsThisRound = Math.min(pairsA.length, pairsB.length);
+
+    for (let c = 0; c < courtsThisRound; c += 1) {
+      const teamA = pairsA[c];
+      const teamB = pairsB[c];
+      for (const p of [...teamA, ...teamB]) {
+        playCount.set(p.id, (playCount.get(p.id) || 0) + 1);
+      }
+      const keyA = pairKey(teamA[0].id, teamA[1].id);
+      const keyB = pairKey(teamB[0].id, teamB[1].id);
+      partnerCount.set(keyA, (partnerCount.get(keyA) || 0) + 1);
+      partnerCount.set(keyB, (partnerCount.get(keyB) || 0) + 1);
+
+      matches.push({
+        id: `r${round}_c${c + 1}`,
+        round,
+        court: c + 1,
+        teamA,
+        teamB,
+        scoreA: 0,
+        scoreB: 0,
+        status: round === 1 ? 'playing' : 'pending'
+      });
+    }
+  }
+
+  return matches;
+}
+
+/** 统一赛制排阵入口 */
+export function generateModeSchedule(
+  mode: ScheduleMode,
+  players: RosterPlayer[],
+  courtCount: number,
+  roundsCount: number,
+  options: ScheduleOptions = {}
+): DoublesMatch[] {
+  if (mode === 'fixed_pair_rr') {
+    return generateFixedPairSchedule(players, courtCount, roundsCount);
+  }
+  if (mode === 'squad_doubles') {
+    return generateSquadDoublesSchedule(players, courtCount, roundsCount);
+  }
+  return generateDoublesSchedule(players, courtCount, roundsCount, options);
+}
+
+export function computeSquadTotals(matches: DoublesMatch[]): SquadTotals {
+  let winsA = 0;
+  let winsB = 0;
+  let pointsA = 0;
+  let pointsB = 0;
+  let finishedMatches = 0;
+
+  for (const m of matches) {
+    if (m.status !== 'finished') continue;
+    finishedMatches += 1;
+    pointsA += m.scoreA;
+    pointsB += m.scoreB;
+    if (m.scoreA > m.scoreB) winsA += 1;
+    else if (m.scoreB > m.scoreA) winsB += 1;
+  }
+
+  return { winsA, winsB, pointsA, pointsB, finishedMatches };
 }
 
 export function computeStandings(

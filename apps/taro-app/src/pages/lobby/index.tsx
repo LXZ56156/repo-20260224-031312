@@ -3,6 +3,7 @@ import { View, Text, Textarea, Button } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { GenderBadge } from '@/components/GenderBadge';
+import { SyncStatusBadge } from '@/components/SyncStatusBadge';
 import {
   cycleGender,
   parseRosterText,
@@ -11,13 +12,14 @@ import {
   type ParsedRosterEntry,
   type PlayerGender
 } from '@/core/rosterImport';
+import { cloudAddPlayers, cloudStartTournament } from '@/platform/cloud';
 import { tournamentStore, useActiveTournament } from '@/store/tournamentStore';
 
 export default function LobbyPage() {
   const tournament = useActiveTournament();
   const players = tournament.players;
 
-  const [importOpen, setImportOpen] = useState(true);
+  const [importOpen, setImportOpen] = useState(tournament.mode === 'multi_rotate');
   const [rawText, setRawText] = useState(
     '9. 阿豪 男\n10. 梦琪(女)\n11. 小林\n12. 思思♀'
   );
@@ -38,6 +40,16 @@ export default function LobbyPage() {
 
   const rosterSummary = useMemo(() => summarizeGender(players), [players]);
   const previewSummary = useMemo(() => summarizeGender(validEntries), [validEntries]);
+
+  const squadCounts = useMemo(() => {
+    let a = 0;
+    let b = 0;
+    for (const p of players) {
+      if ((p.squad ?? 'A') === 'A') a += 1;
+      else b += 1;
+    }
+    return { a, b };
+  }, [players]);
 
   const handleTogglePreviewGender = (entry: ParsedRosterEntry) => {
     setGenderOverrides((prev) => ({
@@ -63,13 +75,26 @@ export default function LobbyPage() {
       Taro.showToast({ title: '没有可导入的新球友', icon: 'none' });
       return;
     }
-    const added = tournamentStore.appendPlayers(
-      validEntries.map((e) => ({ name: e.name, gender: e.gender }))
-    );
+    const payloadPlayers = validEntries.map((e) => ({ name: e.name, gender: e.gender }));
+    const added = tournamentStore.appendPlayers(payloadPlayers);
     setRawText('');
     setGenderOverrides({});
     setImportOpen(false);
     Taro.showToast({ title: `已导入 ${added} 人`, icon: 'success' });
+
+    const cloudId = tournamentStore.getState().cloudId;
+    if (cloudId && added > 0) {
+      tournamentStore.setSyncState('syncing', '同步名单中...');
+      void cloudAddPlayers({ tournamentId: cloudId, players: payloadPlayers }).then((res) => {
+        if (res.offlineFallback) {
+          tournamentStore.setSyncState('local', 'H5 本地预览');
+        } else if (res.ok) {
+          tournamentStore.setSyncState('synced', '名单已同步');
+        } else {
+          tournamentStore.setSyncState('error', '名单同步失败·已存本地');
+        }
+      });
+    }
   };
 
   const handleStartMatch = () => {
@@ -78,12 +103,31 @@ export default function LobbyPage() {
       Taro.showToast({ title: res.error || '无法开赛', icon: 'none' });
       return;
     }
+
+    const cloudId = tournamentStore.getState().cloudId;
+    if (cloudId) {
+      tournamentStore.setSyncState('syncing', '同步开赛中...');
+      void cloudStartTournament({ tournamentId: cloudId }).then((cloudRes) => {
+        if (cloudRes.offlineFallback) {
+          tournamentStore.setSyncState('local', 'H5 本地预览');
+        } else if (cloudRes.ok) {
+          tournamentStore.setSyncState('synced', '云端已开赛');
+        } else {
+          tournamentStore.setSyncState('error', '开赛同步失败·已存本地');
+        }
+      });
+    }
+
     Taro.navigateTo({ url: '/pages/match/index' });
   };
 
+  const isSquadMode = tournament.mode === 'squad_doubles';
+  const isFixedPairMode = tournament.mode === 'fixed_pair_rr';
+  const pairCount = Math.floor(players.length / 2);
+
   return (
     <View className='min-h-screen bg-court-bg pb-28'>
-      <SafeNavBar title='赛事大厅' subtitle='名单管理 · 性别识别与校验' showBack />
+      <SafeNavBar title='赛事大厅' subtitle='名单管理 · 性别识别与编队' showBack />
 
       <View className='px-4 pt-4 space-y-4'>
         {/* 赛事概览卡 */}
@@ -94,12 +138,15 @@ export default function LobbyPage() {
                 {tournament.name}
               </Text>
               <Text className='block mt-1 text-[12px] text-court-muted'>
-                {tournament.modeLabel} · {tournament.courtCount} 片场地 · 满 4 人即可开赛
+                {tournament.modeLabel} · {tournament.pointsPerGame}分制 · {tournament.courtCount} 片场地
               </Text>
             </View>
-            <Text className='px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 flex-shrink-0'>
-              {tournament.status === 'running' ? '进行中' : tournament.status === 'finished' ? '已完赛' : '待开赛'}
-            </Text>
+            <View className='flex flex-col items-end gap-1.5 flex-shrink-0'>
+              <Text className='px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200'>
+                {tournament.status === 'running' ? '进行中' : tournament.status === 'finished' ? '已完赛' : '待开赛'}
+              </Text>
+              <SyncStatusBadge status={tournament.syncStatus} message={tournament.syncMessage} />
+            </View>
           </View>
 
           {/* 性别分布条 */}
@@ -120,6 +167,47 @@ export default function LobbyPage() {
             </Text>
           </View>
         </View>
+
+        {/* 小队双打模式：红蓝分队条 */}
+        {isSquadMode && (
+          <View className='bg-white rounded-card p-3.5 border border-accent-blue/30 flex items-center justify-between gap-2'>
+            <View className='flex items-center gap-2.5 min-w-0'>
+              <Text className='px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 text-[12px] font-bold whitespace-nowrap'>
+                红队 {squadCounts.a} 人
+              </Text>
+              <Text className='text-[12px] font-bold text-slate-400'>VS</Text>
+              <Text className='px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 text-[12px] font-bold whitespace-nowrap'>
+                蓝队 {squadCounts.b} 人
+              </Text>
+            </View>
+            <Text
+              onClick={() => tournamentStore.autoBalanceSquads()}
+              className='px-2.5 py-1 rounded-full bg-court-bg border border-court-line text-[11px] font-bold text-court-ink whitespace-nowrap active:opacity-70'
+            >
+              一键均衡
+            </Text>
+          </View>
+        )}
+
+        {/* 固定搭档循环模式：分组提示条 */}
+        {isFixedPairMode && (
+          <View className='bg-white rounded-card p-3.5 border border-amber-200 flex items-center justify-between gap-2'>
+            <View className='min-w-0'>
+              <Text className='block text-[13px] font-bold text-court-ink'>
+                已编成 {pairCount} 组固定搭档
+              </Text>
+              <Text className='block text-[11px] text-court-muted mt-0.5'>
+                按名单顺序两两成对，循环交手不拆对
+              </Text>
+            </View>
+            <Text
+              onClick={() => tournamentStore.rotatePairOrder()}
+              className='px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-700 whitespace-nowrap active:opacity-70'
+            >
+              轮换搭档
+            </Text>
+          </View>
+        )}
 
         {/* 群主批量导入 + 性别可视化预览 */}
         {importOpen && (
@@ -228,50 +316,75 @@ export default function LobbyPage() {
         <View className='space-y-2.5'>
           <View className='flex items-center justify-between px-1'>
             <Text className='text-[14px] font-bold text-court-ink'>参赛名单</Text>
-            <Text className='text-[11px] text-court-muted'>点性别标签可切换</Text>
+            <Text className='text-[11px] text-court-muted'>
+              {isSquadMode
+                ? '点红/蓝切换小队'
+                : isFixedPairMode
+                ? '两两相邻为固定搭档'
+                : '点性别标签可切换'}
+            </Text>
           </View>
 
           <View className='grid grid-cols-2 gap-2.5'>
-            {players.map((p, idx) => (
-              <View
-                key={p.id}
-                className='bg-white rounded-card p-3 border border-court-line flex items-center justify-between gap-2'
-              >
-                <View className='flex items-center gap-2 min-w-0 flex-1'>
-                  <View
-                    className={`w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-bold flex-shrink-0 ${
-                      p.gender === 'female'
-                        ? 'bg-rose-50 text-rose-600'
-                        : p.gender === 'male'
-                        ? 'bg-sky-50 text-sky-700'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}
-                  >
-                    {p.name.slice(0, 1)}
-                  </View>
-                  <View className='min-w-0 flex-1'>
-                    <Text className='block text-[13px] font-bold text-court-ink truncate'>
-                      {p.name}
+            {players.map((p, idx) => {
+              const pairIndex = Math.floor(idx / 2) + 1;
+              const isSquadA = (p.squad ?? 'A') === 'A';
+              return (
+                <View
+                  key={p.id}
+                  className='bg-white rounded-card p-2.5 border border-court-line space-y-2'
+                >
+                  <View className='flex items-center justify-between gap-1.5'>
+                    <View className='flex items-center gap-2 min-w-0 flex-1'>
+                      <View
+                        className={`w-7 h-7 rounded-full flex items-center justify-center text-[12px] font-bold flex-shrink-0 ${
+                          p.gender === 'female'
+                            ? 'bg-rose-50 text-rose-600'
+                            : p.gender === 'male'
+                            ? 'bg-sky-50 text-sky-700'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {p.name.slice(0, 1)}
+                      </View>
+                      <Text className='text-[13px] font-bold text-court-ink truncate flex-1'>
+                        {p.name}
+                      </Text>
+                    </View>
+                    <Text
+                      onClick={() => tournamentStore.removePlayer(p.id)}
+                      className='text-[14px] text-slate-300 px-1 flex-shrink-0 active:text-rose-500'
+                    >
+                      ×
                     </Text>
-                    <Text className='block text-[10px] text-court-muted'>#{idx + 1}</Text>
+                  </View>
+
+                  <View className='flex items-center justify-between gap-1.5 pl-0.5'>
+                    <Text className='text-[11px] font-semibold text-court-muted truncate'>
+                      {isFixedPairMode ? `搭档 ${pairIndex} 组` : `#${idx + 1}`}
+                    </Text>
+                    {isSquadMode ? (
+                      <Text
+                        onClick={() => tournamentStore.togglePlayerSquad(p.id)}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${
+                          isSquadA
+                            ? 'bg-rose-50 text-rose-600 border-rose-200'
+                            : 'bg-sky-50 text-sky-700 border-sky-200'
+                        }`}
+                      >
+                        {isSquadA ? '红队' : '蓝队'}
+                      </Text>
+                    ) : (
+                      <GenderBadge
+                        gender={p.gender}
+                        compact
+                        onClick={() => tournamentStore.togglePlayerGender(p.id)}
+                      />
+                    )}
                   </View>
                 </View>
-
-                <View className='flex items-center gap-1 flex-shrink-0'>
-                  <GenderBadge
-                    gender={p.gender}
-                    compact
-                    onClick={() => tournamentStore.togglePlayerGender(p.id)}
-                  />
-                  <Text
-                    onClick={() => tournamentStore.removePlayer(p.id)}
-                    className='text-[14px] text-slate-300 px-1 active:text-rose-500'
-                  >
-                    ×
-                  </Text>
-                </View>
-              </View>
-            ))}
+              );
+            })}
           </View>
         </View>
       </View>
@@ -283,7 +396,11 @@ export default function LobbyPage() {
             {players.length >= 4 ? `已就绪（${players.length} 人）` : `还差 ${4 - players.length} 人`}
           </Text>
           <Text className='block text-[11px] text-court-muted'>
-            自动避重搭档 · 均衡轮休
+            {isSquadMode
+              ? '红蓝对决 · 均衡上场'
+              : isFixedPairMode
+              ? '固搭循环 · 两两交手'
+              : '自动避重搭档 · 均衡轮休'}
           </Text>
         </View>
         <Button

@@ -60,6 +60,14 @@ const ROUTES = [
   { name: 'match-standings-375', hash: '#/pages/match/index', width: 375, height: 812, clickText: '实时战绩榜' },
   { name: 'aa-calc-375', hash: '#/pages/aa-calc/index', width: 375, height: 812 },
   { name: 'water-375', hash: '#/pages/water/index', width: 375, height: 812 },
+  {
+    name: 'lobby-squad-375',
+    hash: '#/pages/launch/index',
+    width: 375,
+    height: 812,
+    clickText: '发起并导名单',
+    clickIndex: 2
+  },
   { name: 'home-390', hash: '#/pages/home/index', width: 390, height: 844 }
 ];
 
@@ -84,8 +92,8 @@ async function main() {
       await page.goto(`${url}/${r.hash}`, { waitUntil: 'networkidle' });
       await page.waitForTimeout(450);
       if (r.clickText) {
-        await page.getByText(r.clickText, { exact: true }).first().click();
-        await page.waitForTimeout(300);
+        await page.getByText(r.clickText, { exact: true }).nth(r.clickIndex ?? 0).click();
+        await page.waitForTimeout(450);
       }
       const outPath = path.join(OUT_DIR, `${r.name}.png`);
       await page.screenshot({ path: outPath, fullPage: true });

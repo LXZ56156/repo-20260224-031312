@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "visual:capture": "node scripts/visual-capture.mjs"
+    "visual:capture": "node scripts/visual-capture.mjs",
+    "preview:weapp": "node scripts/preview-ci.mjs"
   },
   "dependencies": {
     "@babel/runtime": "^7.25.0",
