@@ -21,24 +21,25 @@
 | Milestone 3 | `e8b6666` | 新增零依赖 `tournamentStore.ts`（`useSyncExternalStore` + `wx.setStorageSync` / `localStorage` 持久化）串联全部页面，新增深色 `LIVE PODIUM` 战报领奖台与「复制战报发群」，完成 9 态视觉验收并修复 `aa-calc` 375px 标题换行 |
 | Milestone 4 | `0e38338` | 升级 `src/platform/cloud.ts` 映射线上既有云函数（`createTournament` / `addPlayers` / `startTournament` / `submitScore` / `getMyTournaments`，带幂等 `clientRequestId` 与 H5 离线降级）；新增 `11 / 15 / 21` 分制与混双性别均衡排阵；新增轻量 1 步「独立打水记账」（`waterCalc.ts` + `pages/water`） |
 | Milestone 5 | `bf4739c` | 全链路接入乐观云端同步与 `SyncStatusBadge` 状态胶囊；补齐 `fixed_pair_rr`（圆桌法固定搭档循环）与 `squad_doubles`（红蓝小队双打对抗）排阵、大厅编队 UI、赛程红蓝总比分及动态分制快捷完赛；新增带 `--confirm-preview` 安全锁的手动预览脚本 `scripts/preview-ci.mjs`；实图拦截并修复 375px 双列球友卡片姓名挤压问题 |
-| Milestone 6 | *(本次提交)* | 新增纯逻辑 `performanceStats.ts`（个人胜率、近10场走势、当前/最高连胜、黄金搭档与分享文案）与 7 步 Playwright 全链路 E2E 冒烟脚本 `scripts/e2e-smoke.mjs`（`pnpm test:e2e`）；落地 `pages/stats`（个人战绩）与 `pages/history-detail`（历史球局详情 + 一键再来一局）；首页升级 2×2 均衡入口并打通完赛自动归档；补齐核心边界测试（21/21 通过）与 13 态 375px 实图自检 |
+| Milestone 6 | `ddf0774` | 新增纯逻辑 `performanceStats.ts`（个人胜率、近10场走势、当前/最高连胜、黄金搭档与分享文案）与 7 步 Playwright 全链路 E2E 冒烟脚本 `scripts/e2e-smoke.mjs`（`pnpm test:e2e`）；落地 `pages/stats`（个人战绩）与 `pages/history-detail`（历史球局详情 + 一键再来一局）；首页升级 2×2 均衡入口并打通完赛自动归档；补齐核心边界测试（21/21 通过）与 13 态 375px 实图自检 |
+| Milestone 7 | *(本次提交)* | 375px 视觉微雕与高频实战功能增强：赛程页新增「全部 / 待录分 / 第N轮」极速筛选条、完赛归档直达横幅、现场「+ 加赛一轮」与「归档本场」；打水记账页接入按球局 ID 持久化与「清空」按钮并修复 375px 副标题孤行换行；大厅页修复导入提示单字孤行换行；新增 `tournamentStore` 状态机单测（22/22 通过）并扩展 E2E 覆盖待录分筛选与加赛流程 |
 
-## 3. 验证状态（截至 Milestone 6）
+## 3. 验证状态（截至 Milestone 7）
 
 ### 已通过
 - **类型检查**（`pnpm typecheck`）：0 错误。
-- **单元测试**（`pnpm test`）：7 个测试文件、**21/21** 用例通过（`aaCalc`、`rosterImport`、`rotation`、`waterCalc`、`tournamentStore`、`performanceStats`、`edgeCases`）。
-- **Playwright 全链路 E2E 冒烟**（`pnpm test:e2e`）：**7/7** 链路全部通过且 0 控制台/页面报错（首页多态 → 15分制发起 → 接龙导入改性别开赛 → 录分/实时战绩榜/复制战报 → AA 算账 → 打水记账 → 个人战绩/历史详情/一键再来一局）。
-- **微信小程序编译**（`pnpm build:weapp`）：7.20s 通过，139 模块，8 个业务页面 + `custom-wrapper` 产物齐全（`app-origin.wxss` 16.03 kB）。
-- **H5 视觉验收构建**（`pnpm build:h5`）：55.27s 通过。
-- **Playwright 视觉自检**（`pnpm visual:capture`）：13 态截图全部生成且 0 报错（新增 `stats-375`、`history-detail-375`），`home-375` / `stats-375` / `history-detail-375` 均经多模态实图复核无挤压溢出。
+- **单元测试**（`pnpm test`）：7 个测试文件、**22/22** 用例通过（`aaCalc`、`rosterImport`、`rotation`、`waterCalc`、`tournamentStore`、`performanceStats`、`edgeCases`）。
+- **Playwright 全链路 E2E 冒烟**（`pnpm test:e2e`）：**7/7** 链路全部通过且 0 控制台/页面报错（含「待录分」筛选与「+ 加赛一轮」断言）。
+- **微信小程序编译**（`pnpm build:weapp`）：9.11s 通过，139 模块，8 个业务页面 + `custom-wrapper` 产物齐全。
+- **H5 视觉验收构建**（`pnpm build:h5`）：56.99s 通过。
+- **Playwright 视觉自检**（`pnpm visual:capture`）：13 态截图全部生成且 0 报错，`lobby-import-375` / `match-score-375` / `water-375` 均经多模态实图复核并完成 375px 孤行微调。
 
 ### 未验证（按验收边界刻意保留）
 - 未运行 `scripts/preview-ci.mjs --confirm-preview` 生成微信真机预览码。
 - 未在微信开发者工具或真机扫码实测真实 CloudBase 云函数联调与 Weapp 真机字体/渲染一致性。
 
-## 4. 下一步建议（Milestone 6）
+## 4. 下一步建议（Milestone 8 / 用户验收）
 
-1. **端到端交互冒烟测试（Playwright E2E）**：自动跑通「发起球局 → 接龙导入改性别 → 开赛录分 → 战绩榜复制战报 → 赛后 AA 算账」完整链路，防回归。
-2. **个人战绩统计页 & 历史球局详情**：对接线上 `getMyPerformanceStats` 与 `getMyTournaments`，补齐首页点击历史球局进入对应态与个人胜率/连胜面板。
-3. **用户视觉验收与真机首检**：待用户有空时，先看 H5 浏览器交互与 `.visual-qa/` 截图微调细节，再经用户当轮授权后执行 `pnpm build:weapp && node scripts/preview-ci.mjs --confirm-preview` 进行真机最终核验。
+1. **用户 H5 视觉与交互验收**：启动 `pnpm dev:h5` 或直接查阅 `.visual-qa/` 13 态 375px/390px 截图，重点核对个人战绩页、历史球局详情、赛程筛选与大局体验。
+2. **真机首检（需用户当轮明确授权）**：经用户确认后，执行 `pnpm build:weapp && node scripts/preview-ci.mjs --confirm-preview` 生成微信体验预览码，真机核验 CloudBase 云函数联调、胶囊安全区与字体渲染一致性。
+3. **可选后续增强**：球局内「中途换人/退赛重排」、分享战报海报 Canvas 导出、以及接入真实 `saveUserProfile` / `getUserProfile` 头像昵称绑定。

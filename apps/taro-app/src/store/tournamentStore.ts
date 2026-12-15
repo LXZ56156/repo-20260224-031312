@@ -548,6 +548,46 @@ export const tournamentStore = {
         updatedAt: Date.now()
       };
     });
+  },
+
+  addExtraRound(): { ok: boolean; added: number; error?: string } {
+    if (state.players.length < 4) {
+      return { ok: false, added: 0, error: '至少需要 4 人才能加赛' };
+    }
+    let added = 0;
+    setState((prev) => {
+      const nextRoundNum =
+        prev.matches.reduce((maxR, m) => Math.max(maxR, m.round), 0) + 1;
+      const fresh = generateModeSchedule(
+        prev.mode,
+        prev.players,
+        prev.courtCount,
+        1,
+        { preferMixedDoubles: prev.preferMixedDoubles }
+      ).map((m, idx) => ({
+        ...m,
+        id: `m_r${nextRoundNum}_c${idx + 1}_${Date.now()}`,
+        round: nextRoundNum
+      }));
+      added = fresh.length;
+      if (fresh.length === 0) return prev;
+      return {
+        ...prev,
+        roundsCount: Math.max(prev.roundsCount, nextRoundNum),
+        status: 'running',
+        matches: [...prev.matches, ...fresh],
+        updatedAt: Date.now()
+      };
+    });
+    return { ok: added > 0, added };
+  },
+
+  finishTournamentNow(): void {
+    setState((prev) => ({
+      ...prev,
+      status: 'finished',
+      updatedAt: Date.now()
+    }));
   }
 };
 

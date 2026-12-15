@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View, Text, Button } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
@@ -17,16 +17,34 @@ export default function WaterPage() {
     [tournament.players]
   );
 
-  const [entries, setEntries] = useState<WaterEntry[]>(() => [
-    {
-      id: 'w_init_1',
-      winners: players.slice(0, 2).map((p) => p.id),
-      losers: players.slice(2, 4).map((p) => p.id),
-      stake: 1,
-      note: '首局热身',
-      createdAt: Date.now() - 600000
+  const storageKey = `badminton_v7_water_${tournament.id}`;
+
+  const [entries, setEntries] = useState<WaterEntry[]>(() => {
+    try {
+      const saved = Taro.getStorageSync(storageKey);
+      if (Array.isArray(saved)) return saved as WaterEntry[];
+    } catch {
+      // ignore
     }
-  ]);
+    return [
+      {
+        id: 'w_init_1',
+        winners: players.slice(0, 2).map((p) => p.id),
+        losers: players.slice(2, 4).map((p) => p.id),
+        stake: 1,
+        note: '首局热身',
+        createdAt: Date.now() - 600000
+      }
+    ];
+  });
+
+  useEffect(() => {
+    try {
+      Taro.setStorageSync(storageKey, entries);
+    } catch {
+      // ignore
+    }
+  }, [storageKey, entries]);
 
   const [winners, setWinners] = useState<string[]>(() =>
     players.slice(0, 2).map((p) => p.id)
@@ -80,6 +98,12 @@ export default function WaterPage() {
     Taro.showToast({ title: '已撤销上一笔', icon: 'none' });
   };
 
+  const handleReset = () => {
+    if (entries.length === 0) return;
+    setEntries([]);
+    Taro.showToast({ title: '已清空当前水账', icon: 'none' });
+  };
+
   const handleCopy = () => {
     const text = buildWaterSettlementText(tournament.name, '瓶水', balances, entries.length);
     Taro.setClipboardData({
@@ -101,15 +125,25 @@ export default function WaterPage() {
                 当前水账（共 {entries.length} 笔）
               </Text>
               <Text className='block text-[11px] text-court-muted mt-0.5'>
-                娱乐记账，胜负人数对称时严格零和
+                娱乐记账，对称记局严格零和
               </Text>
             </View>
-            <Text
-              onClick={handleCopy}
-              className='px-3 py-1.5 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold border border-brand-100 flex-shrink-0'
-            >
-              复制结算
-            </Text>
+            <View className='flex items-center gap-1.5 flex-shrink-0'>
+              {entries.length > 0 && (
+                <Text
+                  onClick={handleReset}
+                  className='px-2.5 py-1.5 rounded-full bg-slate-100 text-court-muted text-[11px] font-bold active:opacity-70'
+                >
+                  清空
+                </Text>
+              )}
+              <Text
+                onClick={handleCopy}
+                className='px-3 py-1.5 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold border border-brand-100 active:opacity-70'
+              >
+                复制结算
+              </Text>
+            </View>
           </View>
 
           <View className='grid grid-cols-2 gap-2'>

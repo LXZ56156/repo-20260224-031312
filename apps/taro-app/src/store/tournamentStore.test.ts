@@ -42,4 +42,34 @@ describe('v7 tournamentStore (cross-page state & share report)', () => {
     expect(report).toContain('已完赛 2/2 场');
     expect(report).toContain('🥇');
   });
+
+  it('支持加赛一轮、手动归档完赛与历史球局一键再来一局', () => {
+    const beforeCount = tournamentStore.getState().matches.length;
+    const extra = tournamentStore.addExtraRound();
+    expect(extra.ok).toBe(true);
+    expect(extra.added).toBeGreaterThan(0);
+    expect(tournamentStore.getState().matches.length).toBe(beforeCount + extra.added);
+
+    tournamentStore.finishTournamentNow();
+    const finished = tournamentStore.getState();
+    expect(finished.status).toBe('finished');
+
+    tournamentStore.cloneTournamentAsDraft({
+      id: finished.id,
+      name: finished.name,
+      mode: finished.mode,
+      modeLabel: finished.modeLabel,
+      courtCount: finished.courtCount,
+      pointsPerGame: finished.pointsPerGame,
+      finishedAt: Date.now(),
+      updatedAtLabel: '刚刚',
+      players: finished.players,
+      matches: finished.matches
+    });
+    const cloned = tournamentStore.getState();
+    expect(cloned.status).toBe('draft');
+    expect(cloned.name).toContain('再来一局');
+    expect(cloned.players.length).toBe(finished.players.length);
+    expect(cloned.matches.length).toBe(0);
+  });
 });

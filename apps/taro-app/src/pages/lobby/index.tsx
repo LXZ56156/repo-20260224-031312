@@ -218,7 +218,7 @@ export default function LobbyPage() {
                   群主粘贴接龙 · 性别可视化导入
                 </Text>
                 <Text className='block text-[11px] text-court-muted mt-0.5'>
-                  自动识别 男/女/♂/♀，点击下方标签可一键改性别
+                  自动识别 男/女/♂/♀，点下方标签一键改性别
                 </Text>
               </View>
               <Text

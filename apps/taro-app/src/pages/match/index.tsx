@@ -184,6 +184,21 @@ function MatchScoreCard({
 export default function MatchPage() {
   const tournament = useActiveTournament();
   const [tab, setTab] = useState<'schedule' | 'standings'>('schedule');
+  const [roundFilter, setRoundFilter] = useState<'all' | 'pending' | number>('all');
+
+  const roundNumbers = useMemo(() => {
+    const set = new Set<number>();
+    tournament.matches.forEach((m) => set.add(m.round));
+    return Array.from(set).sort((a, b) => a - b);
+  }, [tournament.matches]);
+
+  const visibleMatches = useMemo(() => {
+    if (roundFilter === 'all') return tournament.matches;
+    if (roundFilter === 'pending') {
+      return tournament.matches.filter((m) => m.status !== 'finished');
+    }
+    return tournament.matches.filter((m) => m.round === roundFilter);
+  }, [tournament.matches, roundFilter]);
 
   const standings = useMemo(
     () => computeStandings(tournament.players, tournament.matches),
@@ -295,7 +310,80 @@ export default function MatchPage() {
 
         {tab === 'schedule' ? (
           <View className='space-y-3'>
-            {tournament.matches.map((m) => (
+            {/* 完赛归档横幅 */}
+            {tournament.status === 'finished' && (
+              <View className='bg-slate-900 text-white rounded-card p-3.5 flex items-center justify-between gap-2'>
+                <View className='min-w-0 flex-1'>
+                  <Text className='block text-[13px] font-extrabold text-emerald-400'>
+                    本场已归档至历史战绩
+                  </Text>
+                  <Text className='block text-[11px] text-slate-300 mt-0.5'>
+                    可随时查看完赛领奖台或发起再来一局
+                  </Text>
+                </View>
+                <Text
+                  onClick={() =>
+                    Taro.navigateTo({
+                      url: `/pages/history-detail/index?id=${encodeURIComponent(tournament.id)}`
+                    })
+                  }
+                  className='px-3 py-1.5 rounded-lg bg-brand-600 text-white text-[12px] font-bold flex-shrink-0'
+                >
+                  看档案
+                </Text>
+              </View>
+            )}
+
+            {/* 轮次与待录分极速筛选条 */}
+            {tournament.matches.length > 0 && (
+              <View className='flex flex-wrap items-center gap-1.5'>
+                <Text
+                  onClick={() => setRoundFilter('all')}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                    roundFilter === 'all'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-court-muted border-court-line'
+                  }`}
+                >
+                  全部 ({tournament.matches.length})
+                </Text>
+                <Text
+                  onClick={() => setRoundFilter('pending')}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                    roundFilter === 'pending'
+                      ? 'bg-brand-600 text-white border-brand-600'
+                      : 'bg-white text-court-muted border-court-line'
+                  }`}
+                >
+                  待录分 ({tournament.matches.length - finishedCount})
+                </Text>
+                {roundNumbers.map((r) => (
+                  <Text
+                    key={r}
+                    onClick={() => setRoundFilter(r)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                      roundFilter === r
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-court-muted border-court-line'
+                    }`}
+                  >
+                    第{r}轮
+                  </Text>
+                ))}
+              </View>
+            )}
+
+            {visibleMatches.length === 0 ? (
+              <View className='bg-white rounded-card p-6 border border-court-line text-center'>
+                <Text className='block text-[14px] font-bold text-court-ink'>
+                  {roundFilter === 'pending' ? '当前全部场次均已完赛 🎉' : '暂无对局'}
+                </Text>
+                <Text className='block mt-1 text-[12px] text-court-muted'>
+                  可以点击下方「加赛一轮」继续打，或切换到实时战绩榜发群
+                </Text>
+              </View>
+            ) : (
+              visibleMatches.map((m) => (
               <MatchScoreCard
                 key={m.id}
                 match={m}
@@ -313,7 +401,37 @@ export default function MatchPage() {
                   syncMatchScoreToCloud(id);
                 }}
               />
-            ))}
+            ))
+            )}
+
+            {/* 现场扩展操作：加赛一轮 / 归档本场 */}
+            <View className='flex items-center gap-2.5 pt-1'>
+              <Button
+                className='flex-1 h-[40px] leading-[40px] rounded-xl bg-white text-brand-700 border border-brand-200 text-[13px] font-bold m-0'
+                onClick={() => {
+                  const res = tournamentStore.addExtraRound();
+                  if (res.ok) {
+                    setRoundFilter('all');
+                    Taro.showToast({ title: `已追加 ${res.added} 场新对局`, icon: 'none' });
+                  } else {
+                    Taro.showToast({ title: res.error || '无法加赛', icon: 'none' });
+                  }
+                }}
+              >
+                + 加赛一轮
+              </Button>
+              {tournament.status !== 'finished' && (
+                <Button
+                  className='w-[112px] h-[40px] leading-[40px] rounded-xl bg-slate-900 text-white text-[13px] font-bold m-0'
+                  onClick={() => {
+                    tournamentStore.finishTournamentNow();
+                    Taro.showToast({ title: '已归档至历史战绩', icon: 'success' });
+                  }}
+                >
+                  归档本场
+                </Button>
+              )}
+            </View>
           </View>
         ) : (
           <View className='space-y-3'>

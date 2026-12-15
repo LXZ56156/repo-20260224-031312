@@ -138,11 +138,21 @@ async function main() {
       assert(await page.getByText('实时战绩榜').isVisible(), 'Should navigate to Match page');
     });
 
-    await runStep('4. 现场录分、切换实时战绩榜与复制战报', async () => {
+    await runStep('4. 现场录分、筛选待录分、加赛一轮与战绩榜', async () => {
       const plusOne = page.getByText('+1', { exact: true }).first();
       assert(await plusOne.isVisible(), '+1 score button should be visible');
       await plusOne.click();
       await page.waitForTimeout(200);
+
+      const pendingPill = page.getByText(/^待录分 \(/).first();
+      assert(await pendingPill.isVisible(), 'Pending filter pill should be visible');
+      await pendingPill.click();
+      await page.waitForTimeout(200);
+
+      const extraRoundBtn = page.getByText('+ 加赛一轮', { exact: true });
+      assert(await extraRoundBtn.isVisible(), 'Add extra round button should be visible');
+      await extraRoundBtn.click();
+      await page.waitForTimeout(250);
 
       await page.getByText('实时战绩榜', { exact: true }).click();
       await page.waitForTimeout(300);
