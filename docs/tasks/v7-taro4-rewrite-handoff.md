@@ -26,17 +26,18 @@
 | Milestone 8 | `c7227a0` | 现场「中途换人 / 退赛替补」与「一键换搭档」：新增纯逻辑 `src/core/substitution.ts`（保护已完赛记录不可变、同场重复人员自动冲突跳过、场下替补候选计算）及 4 项单测（总计 26/26 通过）；`tournamentStore` 与 `pages/match` 接入未完赛卡片「换搭档」与可展开「替补」面板（支持「仅本场 / 全部未完赛」作用域切换）；375px 实图复核四按钮单行对齐零溢出，E2E 7/7 通过 |
 | Milestone 9 | `9e43b59` | 排阵公平度实时体检与费用 AA 场租快填：新增纯逻辑 `src/core/scheduleFairness.ts`（计算场次极差 `loadGap`、最长连打轮数 `maxConsecutiveRounds`、重复搭档对数 `repeatedPartnerCount`、公平度评级与人均场次明细）及 3 项单测（总计 29/29 通过）；`pages/match` 战绩榜接入「排阵公平度体检」卡片；`pages/aa-calc` 新增 375px 单行对齐的「场租快填」（¥120 / ¥160 / ¥200 / ¥240）快捷芯片并实图验收通过 |
 | Milestone 10 | `c2eb6be` | 球友名片云同步与高清战报长图 Canvas 导出：新增纯逻辑 `src/core/userProfile.ts`（昵称/性别/云头像规范化与安全校验，对齐既有 `saveUserProfile` 云函数）与 `src/core/posterModel.ts`（战报长图结构化数据模型）及 7 项单测（总计 36/36 通过）；新增零 `@tarojs/taro` 的 `src/store/profileStore.ts` 与 `cloudGetUserProfile` / `cloudSaveUserProfile` 桥接；`pages/stats` 接入首字头像、性别徽章与内联「我的球友名片」编辑抽屉并实图修复 375px 英文副标折行；`pages/history-detail` 接入离屏 HTML5 Canvas 高清战报长图预览与 PNG 一键下载（`src/platform/posterCanvas.ts`），E2E 7/7 覆盖名片编辑与战报图生成全链路 |
-| Milestone 11 | *(本次提交)* | 球局邀请口令与口令快速入局闭环：新增纯逻辑 `src/core/shareInvite.ts`（生成微信群可复制口令文案 `【羽球局:#<id>】` 与智能口令解析，对齐 `generateShareCode` 32 字符正则）及 4 项单测（总计 40/40 通过）；`src/platform/cloud.ts` 接入 `cloudGenerateShareCode` 与 `cloudJoinTournament` 桥接；`pages/lobby` 新增「邀请口令」一键复制芯片，`pages/home` 新增 375px 单行「口令入局」轻量条，双屏实图复核零溢出且 E2E 7/7 全通过 |
+| Milestone 11 | `a528a58` | 球局邀请口令与口令快速入局闭环：新增纯逻辑 `src/core/shareInvite.ts`（生成微信群可复制口令文案 `【羽球局:#<id>】` 与智能口令解析，对齐 `generateShareCode` 32 字符正则）及 4 项单测（总计 40/40 通过）；`src/platform/cloud.ts` 接入 `cloudGenerateShareCode` 与 `cloudJoinTournament` 桥接；`pages/lobby` 新增「邀请口令」一键复制芯片，`pages/home` 新增 375px 单行「口令入局」轻量条，双屏实图复核零溢出且 E2E 7/7 全通过 |
+| Milestone 12 | *(本次提交)* | 全仓深度审计、边界加固与压力/交互测试扩容：完成架构红线与路由死链审计（0 `@tarojs/taro` 泄漏、0 `any`/TODO/`console.log`、17 处路由跳转 100% 命中注册页面）；修复 3 处隐性边界（`waterCalc.ts` 重复/交叉成员 ID 去重零和保护、`pages/match` 连续替补后 `selectedOutId` 失效自动回退、`pages/lobby` 性别栏 24 人大局 `flex-wrap` 防挤压）；新增 `profileStore.test.ts` 与 `stressInvariants.test.ts`（24 人 4 场地 6 轮零冲突压测 + 1~24 人分摊分币守恒校验，总计 14 文件 **45/45** 通过）；Playwright E2E 扩容至 **8/8**（新增 AA 场租快填实时总价联动与首页口令入局端到端流），并完成 13 态全量视觉巡检 |
 
-## 3. 验证状态（截至 Milestone 11）
+## 3. 验证状态（截至 Milestone 12）
 
 ### 已通过
 - **类型检查**（`pnpm typecheck`）：0 错误。
-- **单元测试**（`pnpm test`）：12 个测试文件、**40/40** 用例通过（`aaCalc`、`rosterImport`、`rotation`、`waterCalc`、`tournamentStore`、`performanceStats`、`substitution`、`scheduleFairness`、`userProfile`、`posterModel`、`shareInvite`、`edgeCases`），`src/core/*` 与 `src/store/*` 零 `@tarojs/taro` 依赖。
-- **Playwright 全链路 E2E 冒烟**（`pnpm test:e2e`）：**7/7** 链路全部通过且 0 控制台/页面报错（覆盖口令入局、邀请口令、名片编辑、生成战报图、换搭档、待录分筛选与加赛一轮）。
-- **微信小程序编译**（`pnpm build:weapp`）：9.27s 通过，146 模块，8 个业务页面 + `custom-wrapper` 产物齐全。
-- **H5 视觉验收构建**（`pnpm build:h5`）：55.52s 通过，675 模块。
-- **Playwright 视觉自检**（`pnpm visual:capture`）：13 态截图全部生成且 0 报错，`home-375` 与 `lobby-import-375` 经多模态实图复核对齐零溢出。
+- **单元测试**（`pnpm test`）：14 个测试文件、**45/45** 用例通过（新增 `profileStore` 与 `stressInvariants` 24 人大规模轮转及分币守恒压测），`src/core/*` 与 `src/store/*` 零 `@tarojs/taro` 依赖。
+- **Playwright 全链路 E2E 测试**（`pnpm test:e2e`）：**8/8** 链路全部通过且 0 控制台/页面报错（含 AA 场租快填 `¥240 -> ¥330.00` 联动与首页口令 `【羽球局:#mock_sat_01】` 入局实测）。
+- **微信小程序编译**（`pnpm build:weapp`）：10.49s 通过，146 模块，8 个业务页面 + `custom-wrapper` 产物齐全。
+- **H5 视觉验收构建**（`pnpm build:h5`）：1m 8s 通过，675 模块。
+- **Playwright 视觉自检**（`pnpm visual:capture`）：13 态截图全部生成且 0 报错，多模态全量巡检（常规/24人大局/空态/发起/接龙/小队/录分/战绩榜/AA/打水/个人战绩/历史详情）对齐零溢出。
 
 ### 未验证（按验收边界刻意保留）
 - 未运行 `scripts/preview-ci.mjs --confirm-preview` 生成微信真机预览码。

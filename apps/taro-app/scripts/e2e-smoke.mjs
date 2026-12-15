@@ -176,9 +176,14 @@ async function main() {
       }
     });
 
-    await runStep('5. 赛后费用 AA 计算页验证', async () => {
+    await runStep('5. 赛后费用 AA 计算页（含场租快填实时联动）', async () => {
       await gotoHash(page, url, '#/pages/aa-calc/index');
       assert(await page.getByText('费用 AA 计算').first().isVisible(), 'AA calc title visible');
+      const preset240 = page.getByText('¥240', { exact: true });
+      assert(await preset240.isVisible(), 'Court fee ¥240 preset should be visible');
+      await preset240.click();
+      await page.waitForTimeout(200);
+      assert(await page.getByText('¥330.00').isVisible(), 'Total fee should live-update to ¥330.00');
       const copyBill = page.getByText(/复制/).first();
       if (await copyBill.isVisible()) {
         await copyBill.click();
@@ -227,8 +232,19 @@ async function main() {
       assert(await page.getByText('生成排阵开赛').isVisible(), 'Rematch should land in Lobby');
     });
 
+    await runStep('8. 首页口令入局端到端流验证', async () => {
+      await gotoHash(page, url, '#/pages/home/index');
+      const inviteInput = page.locator('input[placeholder*="粘贴球局口令"]');
+      assert(await inviteInput.isVisible(), 'Invite code input should be visible');
+      await inviteInput.fill('【羽球局:#mock_sat_01】');
+      await page.waitForTimeout(150);
+      await page.getByText('口令入局', { exact: true }).click();
+      await page.waitForTimeout(450);
+      assert(await page.getByText('生成排阵开赛').isVisible(), 'Joining via invite code should land in Lobby');
+    });
+
     assert(errors.length === 0, `Runtime errors detected:\n${errors.join('\n')}`);
-    console.log('\nALL 7 E2E SMOKE STEPS PASSED WITH 0 ERRORS.');
+    console.log('\nALL 8 E2E SMOKE STEPS PASSED WITH 0 ERRORS.');
   } catch (err) {
     const failPath = path.join(OUT_DIR, 'e2e-failure.png');
     await page.screenshot({ path: failPath, fullPage: true }).catch(() => {});

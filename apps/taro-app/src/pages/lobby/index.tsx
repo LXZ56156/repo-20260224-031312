@@ -172,7 +172,7 @@ export default function LobbyPage() {
           </View>
 
           {/* 性别分布条 */}
-          <View className='mt-3.5 pt-3 border-t border-court-line flex items-center justify-between'>
+          <View className='mt-3.5 pt-3 border-t border-court-line flex flex-wrap items-center justify-between gap-y-2'>
             <View className='flex items-center gap-2 text-[12px]'>
               <Text className='font-bold text-court-ink'>已报名 {rosterSummary.total} 人</Text>
               <Text className='text-sky-700 font-semibold'>♂ {rosterSummary.male}</Text>

@@ -35,15 +35,19 @@ export function computeWaterBalances(
   }
 
   for (const e of entries) {
-    const stake = Math.max(1, Math.floor(e.stake || 1));
-    for (const id of e.winners) {
+    const stake = Math.max(1, Math.floor(Number.isFinite(e.stake) ? e.stake : 1));
+    const winnerSet = new Set(e.winners);
+    const loserSet = new Set(e.losers);
+    for (const id of winnerSet) {
+      if (loserSet.has(id)) continue;
       const row = map.get(id);
       if (row) {
         row.netBottles += stake;
         row.wins += 1;
       }
     }
-    for (const id of e.losers) {
+    for (const id of loserSet) {
+      if (winnerSet.has(id)) continue;
       const row = map.get(id);
       if (row) {
         row.netBottles -= stake;

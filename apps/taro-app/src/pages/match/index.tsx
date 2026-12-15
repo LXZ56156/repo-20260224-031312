@@ -76,7 +76,9 @@ function MatchScoreCard({
     [allPlayers, match]
   );
   const onCourtPlayers = [match.teamA[0], match.teamA[1], match.teamB[0], match.teamB[1]];
-  const activeOutId = selectedOutId || onCourtPlayers[0]?.id || '';
+  const activeOutId = onCourtPlayers.some((p) => p.id === selectedOutId)
+    ? selectedOutId
+    : (onCourtPlayers[0]?.id || '');
 
   return (
     <CustomWrapper>
