@@ -6,6 +6,7 @@
 
 | 任务 | 首先读 | 触发时再读 |
 |---|---|---|
+| v7 Taro 4 双端重构 / 视觉验收 | [v7 重构交接](tasks/v7-taro4-rewrite-handoff.md)、[Taro 工程指南](../apps/taro-app/README.md) | 历史原生待修仍查 [待修与未验摘要](tasks/paused-plan-status.md) |
 | 客户端行为/错误 | 对应业务规格；[错误规范](specs/user-facing-errors.md) | 跨模块边界看 [架构](context/architecture.md) |
 | UI 实现/验收 | [日常循环](tools/agent-development-workflow.md)、[完整验收](tools/weapp-ui-acceptance.md) | 参数/来源维护看 [截图参考](tools/weapp-ui-screenshot-workflow.md) |
 | 截图或编译故障 | [故障手册](tools/weapp-ui-troubleshooting.md#按失败阶段恢复)的对应阶段 | 首次建立会话、签名/设备变化再读其链接正文 |
