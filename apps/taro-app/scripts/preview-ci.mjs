@@ -53,13 +53,15 @@ async function main() {
 
   loadDotEnv(path.join(REPO_ROOT, '.env.local'));
   loadDotEnv(path.join(APP_ROOT, '.env.local'));
+  loadDotEnv(path.resolve(REPO_ROOT, '../../main/.env.local'));
 
-  const appid = process.env.MP_APPID;
-  const privateKeyPath = process.env.MP_PRIVATE_KEY_PATH;
+  const appid = process.env.MP_APPID || process.env.WX_APPID;
+  const privateKeyPath = process.env.MP_PRIVATE_KEY_PATH || process.env.WX_PRIVATE_KEY_PATH;
+  const robot = Number(process.env.MP_ROBOT || 1);
 
   if (!appid || !privateKeyPath) {
     console.error(
-      '[preview-ci] 缺少 MP_APPID 或 MP_PRIVATE_KEY_PATH，请在仓库根目录 .env.local 中配置。'
+      '[preview-ci] 缺少 WX_APPID/MP_APPID 或 WX_PRIVATE_KEY_PATH/MP_PRIVATE_KEY_PATH，请检查 .env.local 配置。'
     );
     process.exit(1);
   }
@@ -71,11 +73,22 @@ async function main() {
 
   const require = createRequire(import.meta.url);
   let ci;
-  try {
-    ci = require('miniprogram-ci');
-  } catch {
-    const rootRequire = createRequire(path.join(REPO_ROOT, 'package.json'));
-    ci = rootRequire('miniprogram-ci');
+  const candidatePkgs = [
+    null,
+    path.join(REPO_ROOT, 'package.json'),
+    path.resolve(REPO_ROOT, '../../main/package.json')
+  ];
+  for (const pkgPath of candidatePkgs) {
+    try {
+      ci = pkgPath ? createRequire(pkgPath)('miniprogram-ci') : require('miniprogram-ci');
+      break;
+    } catch {
+      // try next candidate
+    }
+  }
+  if (!ci) {
+    console.error('[preview-ci] 未找到 miniprogram-ci 依赖，请先安装 miniprogram-ci。');
+    process.exit(1);
   }
 
   fs.mkdirSync(path.dirname(QR_OUTPUT), { recursive: true });
@@ -91,6 +104,7 @@ async function main() {
   await ci.preview({
     project,
     desc: 'v7 Taro 4 真机视觉验收预览',
+    robot,
     setting: {
       es6: false,
       minify: true

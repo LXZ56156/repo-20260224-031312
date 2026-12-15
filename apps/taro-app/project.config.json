@@ -3,7 +3,7 @@
   "cloudfunctionRoot": "../../cloudfunctions/",
   "projectname": "badminton-miniapp-v7-taro4",
   "description": "羽球轮转助手 v7 (Taro 4)",
-  "appid": "wx0000000000000000",
+  "appid": "wxf6f4e0b09e293521",
   "setting": {
     "urlCheck": true,
     "es6": false,
