@@ -14,8 +14,8 @@
 ```bash
 pnpm install           # 安装依赖（已通过 .npmrc 配置 shamefully-hoist）
 pnpm typecheck         # TypeScript 严格类型检查
-pnpm test              # Vitest 单元测试
-pnpm test:e2e          # Playwright 7 步全链路交互冒烟测试（需先 build:h5）
+pnpm test              # Vitest 单元测试（14 文件 / 45 用例）
+pnpm test:e2e          # Playwright 8 步全链路交互 E2E 测试（需先 build:h5）
 pnpm dev:h5            # 启动 H5 实时预览（推荐日常视觉调试）
 pnpm build:h5          # 构建 H5 生产产物（dist/h5）
 pnpm build:weapp       # 构建微信小程序产物（dist/weapp）
@@ -34,14 +34,20 @@ node scripts/preview-ci.mjs --confirm-preview
 
 ## 页面与核心模块一览
 
-- `src/pages/home`：首页球局列表（含 H5 场景切换：常规 / 24人大局 / 空态）
+### 页面（`src/pages/*`）
+- `src/pages/home`：首页球局列表（2×2 快捷入口、单行「口令入局」条，含 H5 场景切换：常规 / 24人大局 / 空态）
 - `src/pages/launch`：发起球局（场地数、11/15/21 分制、混双性别均衡、3 种赛制与轻量工具入口）
-- `src/pages/lobby`：赛事大厅（微信 `#接龙` 性别可视化导入、固搭轮换、红蓝小队一键均衡）
-- `src/pages/match`：现场赛程与录分（`<CustomWrapper>` 局部记分、红蓝对抗总分、深色 `LIVE PODIUM` 战报发群）
-- `src/pages/aa-calc`：费用 AA 计算（按分守恒、自定义权重与垫付净额）
-- `src/pages/water`：独立打水记账（1 步快记胜负瓶数、零和校验、撤销与复制结算）
-- `src/pages/stats`：个人战绩统计（时间窗口切换、胜率走势条、连胜与黄金搭档）
-- `src/pages/history-detail`：历史球局详情（`FINAL PODIUM` 领奖台、完整比分明细与一键再来一局）
-- `src/platform/cloud.ts`：双端 CloudBase 适配层（Weapp 幂等调用既有云函数，H5 自动降级本地）
+- `src/pages/lobby`：赛事大厅（微信 `#接龙` 性别可视化导入、固搭轮换、红蓝小队一键均衡、「邀请口令」一键复制）
+- `src/pages/match`：现场赛程与录分（`<CustomWrapper>` 局部记分、轮次/待录分极速筛选、换搭档与中途替补、`+ 加赛一轮` / `归档本场`、深色 `LIVE PODIUM` 领奖台与「排阵公平度体检」）
+- `src/pages/aa-calc`：费用 AA 计算（按分守恒、自定义权重、垫付净额与「场租快填」快捷芯片）
+- `src/pages/water`：独立打水记账（1 步快记胜负瓶数、按球局 ID 持久化、重复/交叉 ID 去重零和校验、撤销/清空与复制结算）
+- `src/pages/stats`：个人战绩统计（时间窗口切换、胜率走势条、连胜与黄金搭档、内联「我的球友名片」编辑与云同步）
+- `src/pages/history-detail`：历史球局详情（`FINAL PODIUM` 领奖台、完整比分明细、一键再来一局与离屏 Canvas 高清战报长图预览/下载）
+
+### 纯逻辑与双端适配层
+- `src/core/*`：零 `@tarojs/taro` 纯逻辑核心（`aaCalc` / `rosterImport` / `rotation` / `waterCalc` / `performanceStats` / `substitution` / `scheduleFairness` / `userProfile` / `posterModel` / `shareInvite`）
+- `src/store/*`：零依赖双端持久化状态仓（`tournamentStore` / `profileStore`，使用 `useSyncExternalStore` + `wx` / `localStorage` 守卫）
+- `src/platform/cloud.ts`：双端 CloudBase 适配层（Weapp 幂等调用既有云函数，覆盖球局同步、球友名片与邀请口令，H5 自动降级本地）
+- `src/platform/posterCanvas.ts`：H5 离屏 750px Canvas 高清战报长图渲染与 PNG 下载器
 
 更多阶段进度与交接细节见 [`docs/tasks/v7-taro4-rewrite-handoff.md`](../../docs/tasks/v7-taro4-rewrite-handoff.md)。
