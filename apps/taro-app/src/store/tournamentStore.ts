@@ -10,6 +10,11 @@ import {
   type RosterPlayer
 } from '@/core/rotation';
 import type { CompletedTournamentSnapshot } from '@/core/performanceStats';
+import {
+  substitutePlayerInMatches,
+  swapMatchPartners,
+  type SubstitutionScope
+} from '@/core/substitution';
 
 export type MatchMode = 'multi_rotate' | 'fixed_pair_rr' | 'squad_doubles';
 export type SyncStatus = 'local' | 'syncing' | 'synced' | 'error';
@@ -588,6 +593,49 @@ export const tournamentStore = {
       status: 'finished',
       updatedAt: Date.now()
     }));
+  },
+
+  swapMatchPartners(matchId: string): boolean {
+    let swapped = false;
+    setState((prev) => {
+      const res = swapMatchPartners(prev.matches, matchId);
+      swapped = res.swapped;
+      if (!res.swapped) return prev;
+      return {
+        ...prev,
+        matches: res.matches,
+        updatedAt: Date.now()
+      };
+    });
+    return swapped;
+  },
+
+  substitutePlayer(
+    oldPlayerId: string,
+    newPlayerId: string,
+    scope: SubstitutionScope,
+    targetMatchId?: string
+  ): { updatedCount: number; skippedCount: number } {
+    let result = { updatedCount: 0, skippedCount: 0 };
+    setState((prev) => {
+      const newPlayer = prev.players.find((p) => p.id === newPlayerId);
+      if (!newPlayer) return prev;
+      const res = substitutePlayerInMatches(
+        prev.matches,
+        oldPlayerId,
+        newPlayer,
+        scope,
+        targetMatchId
+      );
+      result = { updatedCount: res.updatedCount, skippedCount: res.skippedCount };
+      if (res.updatedCount === 0) return prev;
+      return {
+        ...prev,
+        matches: res.matches,
+        updatedAt: Date.now()
+      };
+    });
+    return result;
   }
 };
 

@@ -9,6 +9,7 @@ import {
   type DoublesMatch,
   type RosterPlayer
 } from '@/core/rotation';
+import { getBenchPlayersForMatch, type SubstitutionScope } from '@/core/substitution';
 import { cloudSubmitScore } from '@/platform/cloud';
 import {
   buildShareReportText,
@@ -34,10 +35,18 @@ function PlayerChip({ player }: { player: RosterPlayer }) {
 
 interface MatchCardProps {
   match: DoublesMatch;
+  allPlayers: RosterPlayer[];
   pointsPerGame: 11 | 15 | 21;
   onUpdateScore: (id: string, deltaA: number, deltaB: number) => void;
   onQuickFinish: (id: string, winner: 'A' | 'B') => void;
   onFinishToggle: (id: string) => void;
+  onSwapPartners: (id: string) => void;
+  onSubstitute: (
+    oldPlayerId: string,
+    newPlayerId: string,
+    scope: SubstitutionScope,
+    matchId: string
+  ) => void;
 }
 
 /**
@@ -46,15 +55,27 @@ interface MatchCardProps {
  */
 function MatchScoreCard({
   match,
+  allPlayers,
   pointsPerGame,
   onUpdateScore,
   onQuickFinish,
-  onFinishToggle
+  onFinishToggle,
+  onSwapPartners,
+  onSubstitute
 }: MatchCardProps) {
+  const [subOpen, setSubOpen] = useState(false);
+  const [selectedOutId, setSelectedOutId] = useState<string>('');
+  const [subScope, setSubScope] = useState<SubstitutionScope>('single_match');
   const isFinished = match.status === 'finished';
   const aWinning = match.scoreA > match.scoreB;
   const bWinning = match.scoreB > match.scoreA;
   const losePts = pointsPerGame === 11 ? 7 : pointsPerGame === 15 ? 11 : 15;
+  const benchPlayers = useMemo(
+    () => getBenchPlayersForMatch(allPlayers, match),
+    [allPlayers, match]
+  );
+  const onCourtPlayers = [match.teamA[0], match.teamA[1], match.teamB[0], match.teamB[1]];
+  const activeOutId = selectedOutId || onCourtPlayers[0]?.id || '';
 
   return (
     <CustomWrapper>
@@ -160,20 +181,103 @@ function MatchScoreCard({
               </View>
             </View>
 
-            <View className='flex items-center justify-between text-[11px] text-court-muted'>
+            <View className='flex items-center justify-between gap-1 text-[11px] text-court-muted'>
               <Text
                 onClick={() => onQuickFinish(match.id, 'A')}
-                className='px-2 py-0.5 rounded bg-slate-100 text-slate-600 active:opacity-70'
+                className='px-2 py-0.5 rounded bg-slate-100 text-slate-600 active:opacity-70 flex-shrink-0'
               >
                 左队 {pointsPerGame}:{losePts} 胜
               </Text>
+              <View className='flex items-center gap-1'>
+                <Text
+                  onClick={() => onSwapPartners(match.id)}
+                  className='px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-semibold active:opacity-70'
+                >
+                  换搭档
+                </Text>
+                {benchPlayers.length > 0 && (
+                  <Text
+                    onClick={() => setSubOpen((v) => !v)}
+                    className={`px-2 py-0.5 rounded font-semibold active:opacity-70 ${
+                      subOpen ? 'bg-slate-900 text-white' : 'bg-amber-50 text-amber-700'
+                    }`}
+                  >
+                    替补
+                  </Text>
+                )}
+              </View>
               <Text
                 onClick={() => onQuickFinish(match.id, 'B')}
-                className='px-2 py-0.5 rounded bg-slate-100 text-slate-600 active:opacity-70'
+                className='px-2 py-0.5 rounded bg-slate-100 text-slate-600 active:opacity-70 flex-shrink-0'
               >
                 右队 {losePts}:{pointsPerGame} 胜
               </Text>
             </View>
+
+            {/* 现场替补换人面板（展开态） */}
+            {subOpen && benchPlayers.length > 0 && (
+              <View className='mt-2 p-3 rounded-xl bg-slate-50 border border-court-line space-y-2.5'>
+                <View className='flex items-center justify-between gap-2'>
+                  <Text className='text-[11px] font-bold text-court-ink'>现场替补换人</Text>
+                  <View className='flex items-center gap-1'>
+                    {(['single_match', 'all_unfinished'] as SubstitutionScope[]).map((sc) => (
+                      <Text
+                        key={sc}
+                        onClick={() => setSubScope(sc)}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                          subScope === sc
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-white text-court-muted border border-court-line'
+                        }`}
+                      >
+                        {sc === 'single_match' ? '仅本场' : '全部未完赛'}
+                      </Text>
+                    ))}
+                  </View>
+                </View>
+
+                <View>
+                  <Text className='block text-[10px] text-court-muted mb-1'>1. 选择离场球友</Text>
+                  <View className='flex flex-wrap gap-1.5'>
+                    {onCourtPlayers.map((p) => (
+                      <Text
+                        key={p.id}
+                        onClick={() => setSelectedOutId(p.id)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                          activeOutId === p.id
+                            ? 'bg-rose-500 text-white border-rose-500'
+                            : 'bg-white text-court-ink border-court-line'
+                        }`}
+                      >
+                        {p.name}
+                      </Text>
+                    ))}
+                  </View>
+                </View>
+
+                <View>
+                  <Text className='block text-[10px] text-court-muted mb-1'>
+                    2. 点击场下球友立即上场替换
+                  </Text>
+                  <View className='flex flex-wrap gap-1.5'>
+                    {benchPlayers.map((bp) => (
+                      <Text
+                        key={bp.id}
+                        onClick={() => {
+                          if (!activeOutId) return;
+                          onSubstitute(activeOutId, bp.id, subScope, match.id);
+                          setSubOpen(false);
+                          setSelectedOutId('');
+                        }}
+                        className='px-2.5 py-1 rounded-full text-[11px] font-semibold bg-brand-50 text-brand-700 border border-brand-200 active:opacity-70'
+                      >
+                        + {bp.name}
+                      </Text>
+                    ))}
+                  </View>
+                </View>
+              </View>
+            )}
           </View>
         )}
       </View>
@@ -387,6 +491,7 @@ export default function MatchPage() {
               <MatchScoreCard
                 key={m.id}
                 match={m}
+                allPlayers={tournament.players}
                 pointsPerGame={tournament.pointsPerGame}
                 onUpdateScore={(id, dA, dB) => {
                   tournamentStore.updateMatchScore(id, dA, dB);
@@ -399,6 +504,22 @@ export default function MatchPage() {
                 onFinishToggle={(id) => {
                   tournamentStore.toggleMatchFinished(id);
                   syncMatchScoreToCloud(id);
+                }}
+                onSwapPartners={(id) => {
+                  if (tournamentStore.swapMatchPartners(id)) {
+                    Taro.showToast({ title: '已互换双方搭档', icon: 'none' });
+                  }
+                }}
+                onSubstitute={(oldId, newId, scope, matchId) => {
+                  const res = tournamentStore.substitutePlayer(oldId, newId, scope, matchId);
+                  if (res.updatedCount > 0) {
+                    const skipTip =
+                      res.skippedCount > 0 ? `（跳过 ${res.skippedCount} 场同场冲突）` : '';
+                    Taro.showToast({
+                      title: `已替补更新 ${res.updatedCount} 场${skipTip}`,
+                      icon: 'none'
+                    });
+                  }
                 }}
               />
             ))

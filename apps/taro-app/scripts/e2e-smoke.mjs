@@ -138,10 +138,15 @@ async function main() {
       assert(await page.getByText('实时战绩榜').isVisible(), 'Should navigate to Match page');
     });
 
-    await runStep('4. 现场录分、筛选待录分、加赛一轮与战绩榜', async () => {
+    await runStep('4. 现场录分、换搭档、筛选待录分、加赛一轮与战绩榜', async () => {
       const plusOne = page.getByText('+1', { exact: true }).first();
       assert(await plusOne.isVisible(), '+1 score button should be visible');
       await plusOne.click();
+      await page.waitForTimeout(200);
+
+      const swapBtn = page.getByText('换搭档', { exact: true }).first();
+      assert(await swapBtn.isVisible(), 'Swap partners button should be visible');
+      await swapBtn.click();
       await page.waitForTimeout(200);
 
       const pendingPill = page.getByText(/^待录分 \(/).first();

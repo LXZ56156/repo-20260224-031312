@@ -22,17 +22,18 @@
 | Milestone 4 | `0e38338` | 升级 `src/platform/cloud.ts` 映射线上既有云函数（`createTournament` / `addPlayers` / `startTournament` / `submitScore` / `getMyTournaments`，带幂等 `clientRequestId` 与 H5 离线降级）；新增 `11 / 15 / 21` 分制与混双性别均衡排阵；新增轻量 1 步「独立打水记账」（`waterCalc.ts` + `pages/water`） |
 | Milestone 5 | `bf4739c` | 全链路接入乐观云端同步与 `SyncStatusBadge` 状态胶囊；补齐 `fixed_pair_rr`（圆桌法固定搭档循环）与 `squad_doubles`（红蓝小队双打对抗）排阵、大厅编队 UI、赛程红蓝总比分及动态分制快捷完赛；新增带 `--confirm-preview` 安全锁的手动预览脚本 `scripts/preview-ci.mjs`；实图拦截并修复 375px 双列球友卡片姓名挤压问题 |
 | Milestone 6 | `ddf0774` | 新增纯逻辑 `performanceStats.ts`（个人胜率、近10场走势、当前/最高连胜、黄金搭档与分享文案）与 7 步 Playwright 全链路 E2E 冒烟脚本 `scripts/e2e-smoke.mjs`（`pnpm test:e2e`）；落地 `pages/stats`（个人战绩）与 `pages/history-detail`（历史球局详情 + 一键再来一局）；首页升级 2×2 均衡入口并打通完赛自动归档；补齐核心边界测试（21/21 通过）与 13 态 375px 实图自检 |
-| Milestone 7 | *(本次提交)* | 375px 视觉微雕与高频实战功能增强：赛程页新增「全部 / 待录分 / 第N轮」极速筛选条、完赛归档直达横幅、现场「+ 加赛一轮」与「归档本场」；打水记账页接入按球局 ID 持久化与「清空」按钮并修复 375px 副标题孤行换行；大厅页修复导入提示单字孤行换行；新增 `tournamentStore` 状态机单测（22/22 通过）并扩展 E2E 覆盖待录分筛选与加赛流程 |
+| Milestone 7 | `20087c1` | 375px 视觉微雕与高频实战功能增强：赛程页新增「全部 / 待录分 / 第N轮」极速筛选条、完赛归档直达横幅、现场「+ 加赛一轮」与「归档本场」；打水记账页接入按球局 ID 持久化与「清空」按钮并修复 375px 副标题孤行换行；大厅页修复导入提示单字孤行换行；新增 `tournamentStore` 状态机单测（22/22 通过）并扩展 E2E 覆盖待录分筛选与加赛流程 |
+| Milestone 8 | *(本次提交)* | 现场「中途换人 / 退赛替补」与「一键换搭档」：新增纯逻辑 `src/core/substitution.ts`（保护已完赛记录不可变、同场重复人员自动冲突跳过、场下替补候选计算）及 4 项单测（总计 26/26 通过）；`tournamentStore` 与 `pages/match` 接入未完赛卡片「换搭档」与可展开「替补」面板（支持「仅本场 / 全部未完赛」作用域切换）；375px 实图复核四按钮单行对齐零溢出，E2E 7/7 通过 |
 
-## 3. 验证状态（截至 Milestone 7）
+## 3. 验证状态（截至 Milestone 8）
 
 ### 已通过
 - **类型检查**（`pnpm typecheck`）：0 错误。
-- **单元测试**（`pnpm test`）：7 个测试文件、**22/22** 用例通过（`aaCalc`、`rosterImport`、`rotation`、`waterCalc`、`tournamentStore`、`performanceStats`、`edgeCases`）。
-- **Playwright 全链路 E2E 冒烟**（`pnpm test:e2e`）：**7/7** 链路全部通过且 0 控制台/页面报错（含「待录分」筛选与「+ 加赛一轮」断言）。
-- **微信小程序编译**（`pnpm build:weapp`）：9.11s 通过，139 模块，8 个业务页面 + `custom-wrapper` 产物齐全。
-- **H5 视觉验收构建**（`pnpm build:h5`）：56.99s 通过。
-- **Playwright 视觉自检**（`pnpm visual:capture`）：13 态截图全部生成且 0 报错，`lobby-import-375` / `match-score-375` / `water-375` 均经多模态实图复核并完成 375px 孤行微调。
+- **单元测试**（`pnpm test`）：8 个测试文件、**26/26** 用例通过（`aaCalc`、`rosterImport`、`rotation`、`waterCalc`、`tournamentStore`、`performanceStats`、`substitution`、`edgeCases`）。
+- **Playwright 全链路 E2E 冒烟**（`pnpm test:e2e`）：**7/7** 链路全部通过且 0 控制台/页面报错（含「换搭档」、「待录分」筛选与「+ 加赛一轮」断言）。
+- **微信小程序编译**（`pnpm build:weapp`）：9.51s 通过，140 模块，8 个业务页面 + `custom-wrapper` 产物齐全。
+- **H5 视觉验收构建**（`pnpm build:h5`）：66s 通过。
+- **Playwright 视觉自检**（`pnpm visual:capture`）：13 态截图全部生成且 0 报错，`match-score-375` 与 `water-375` 经多模态实图复核单行对齐零溢出。
 
 ### 未验证（按验收边界刻意保留）
 - 未运行 `scripts/preview-ci.mjs --confirm-preview` 生成微信真机预览码。
