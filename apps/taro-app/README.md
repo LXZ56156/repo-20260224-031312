@@ -13,18 +13,21 @@
 
 ```bash
 pnpm install           # 安装依赖（已通过 .npmrc 配置 shamefully-hoist）
+pnpm verify            # 一键 5 道硬门禁：arch:check + typecheck + test + test:e2e + visual:audit
+pnpm arch:check        # 架构红线静态守卫（0 @tarojs/taro 泄漏 / 0 any / 0 死路由）
 pnpm typecheck         # TypeScript 严格类型检查
-pnpm test              # Vitest 单元测试（14 文件 / 45 用例）
-pnpm test:e2e          # Playwright 8 步全链路交互 E2E 测试（需先 build:h5）
-pnpm dev:h5            # 启动 H5 实时预览（推荐日常视觉调试）
+pnpm test              # Vitest 单元测试与压力不变量（14 文件 / 45 用例）
+pnpm test:e2e          # Playwright 8 步全链路交互 E2E 测试（需先 build:h5 或传 --url）
+pnpm visual:audit      # 14 态 DOM 几何体检 + 像素 Diff + 生成 .visual-qa/review-board.html
+pnpm visual:baseline   # 将当前全态截图锁定为下一阶段基线
+pnpm dev:h5            # 启动 H5 实时预览（配合 visual-audit --url http://127.0.0.1:10086 秒级迭代）
 pnpm build:h5          # 构建 H5 生产产物（dist/h5）
 pnpm build:weapp       # 构建微信小程序产物（dist/weapp）
-pnpm visual:capture    # 构建后启动无头 Edge/Chrome 抓取 13 态 375px/390px 截图至 .visual-qa/
 ```
 
 ## 按需真机预览码（仅人工显式确认后使用）
 
-需在仓库根目录 `.env.local` 配置 `MP_APPID` 与 `MP_PRIVATE_KEY_PATH`，先完成 `pnpm build:weapp`，再显式携带安全锁参数运行：
+脚本会自动依次从 worktree 根目录、`apps/taro-app/` 及主仓 `main/.env.local` 读取 `WX_APPID`/`MP_APPID` 与 `WX_PRIVATE_KEY_PATH`/`MP_PRIVATE_KEY_PATH`（`miniprogram-ci` 亦自动兜底从主仓加载）。先完成 `pnpm build:weapp`，再显式携带安全锁参数运行：
 
 ```bash
 node scripts/preview-ci.mjs --confirm-preview
@@ -47,7 +50,7 @@ node scripts/preview-ci.mjs --confirm-preview
 ### 纯逻辑与双端适配层
 - `src/core/*`：零 `@tarojs/taro` 纯逻辑核心（`aaCalc` / `rosterImport` / `rotation` / `waterCalc` / `performanceStats` / `substitution` / `scheduleFairness` / `userProfile` / `posterModel` / `shareInvite`）
 - `src/store/*`：零依赖双端持久化状态仓（`tournamentStore` / `profileStore`，使用 `useSyncExternalStore` + `wx` / `localStorage` 守卫）
-- `src/platform/cloud.ts`：双端 CloudBase 适配层（Weapp 幂等调用既有云函数，覆盖球局同步、球友名片与邀请口令，H5 自动降级本地）
-- `src/platform/posterCanvas.ts`：H5 离屏 750px Canvas 高清战报长图渲染与 PNG 下载器
+- `src/platform/cloud.ts`：双端 CloudBase 适配层（Weapp 幂等调用既有云函数，覆盖建局、入局、加人/删人、分队、开赛、录分、归档、球友名片与邀请口令，H5 自动降级本地）
+- `src/platform/posterCanvas.ts`：双端离屏 750px Canvas 高清战报长图渲染器（H5 导出 PNG 下载 / Weapp 离屏 2D Canvas 导出并保存相册）
 
-更多阶段进度与交接细节见 [`docs/tasks/v7-taro4-rewrite-handoff.md`](../../docs/tasks/v7-taro4-rewrite-handoff.md)。
+更多权威协作规则、架构契约与阶段进度见 [`docs/README.md`](../../docs/README.md) 与 [`docs/STATUS.md`](../../docs/STATUS.md)。

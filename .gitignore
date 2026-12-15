@@ -62,9 +62,14 @@ private.*.key
 tmp/
 .ui-audit-tmp/
 
-# local docs (allow managed directories, ignore ad-hoc files)
+# local docs (allow managed docs, ignore ad-hoc files)
 docs/*
 !docs/README.md
+!docs/STATUS.md
+!docs/DESIGN_SYSTEM.md
+!docs/ARCHITECTURE.md
+!docs/ACCEPTANCE_PLAYBOOK.md
+!docs/legacy-v6/
 !docs/context/
 !docs/tasks/
 !docs/notes/
