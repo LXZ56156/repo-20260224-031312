@@ -1,5 +1,12 @@
 import Taro from '@tarojs/taro';
 import type { PlayerGender } from '@/core/rosterImport';
+import {
+  computePersonalPerformance,
+  type CompletedTournamentSnapshot,
+  type PerformanceStats,
+  type PerformanceWindow
+} from '@/core/performanceStats';
+import { tournamentStore } from '@/store/tournamentStore';
 
 export interface TournamentSummary {
   id: string;
@@ -194,4 +201,211 @@ export async function cloudSubmitScore(payload: {
   scoreB: number;
 }): Promise<CloudResult> {
   return callCloudFunction('submitScore', payload);
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function buildMockCompletedHistory(): CompletedTournamentSnapshot[] {
+  const now = Date.now();
+  const basePlayers = [
+    { id: 'p1', name: '林子轩', gender: 'male' as const, squad: 'A' as const },
+    { id: 'p2', name: '陈思琪', gender: 'female' as const, squad: 'A' as const },
+    { id: 'p3', name: '阿杰', gender: 'male' as const, squad: 'A' as const },
+    { id: 'p4', name: '小周', gender: 'female' as const, squad: 'A' as const },
+    { id: 'p5', name: '老王', gender: 'male' as const, squad: 'B' as const },
+    { id: 'p6', name: '晓敏', gender: 'female' as const, squad: 'B' as const },
+    { id: 'p7', name: '大飞', gender: 'male' as const, squad: 'B' as const },
+    { id: 'p8', name: '佳佳', gender: 'female' as const, squad: 'B' as const }
+  ];
+
+  return [
+    {
+      id: 'mock_sun_03',
+      name: '周日午后 12 人欢乐局',
+      mode: 'multi_rotate',
+      modeLabel: '多人轮转',
+      courtCount: 2,
+      pointsPerGame: 21,
+      finishedAt: now - 3 * DAY_MS,
+      updatedAtLabel: '12-08 已完赛',
+      players: basePlayers,
+      matches: [
+        {
+          id: 'h1_m1',
+          round: 1,
+          court: 1,
+          teamA: [basePlayers[0], basePlayers[1]],
+          teamB: [basePlayers[4], basePlayers[5]],
+          scoreA: 21,
+          scoreB: 16,
+          status: 'finished'
+        },
+        {
+          id: 'h1_m2',
+          round: 1,
+          court: 2,
+          teamA: [basePlayers[2], basePlayers[3]],
+          teamB: [basePlayers[6], basePlayers[7]],
+          scoreA: 19,
+          scoreB: 21,
+          status: 'finished'
+        },
+        {
+          id: 'h1_m3',
+          round: 2,
+          court: 1,
+          teamA: [basePlayers[0], basePlayers[3]],
+          teamB: [basePlayers[2], basePlayers[5]],
+          scoreA: 21,
+          scoreB: 18,
+          status: 'finished'
+        },
+        {
+          id: 'h1_m4',
+          round: 2,
+          court: 2,
+          teamA: [basePlayers[1], basePlayers[6]],
+          teamB: [basePlayers[4], basePlayers[7]],
+          scoreA: 21,
+          scoreB: 14,
+          status: 'finished'
+        },
+        {
+          id: 'h1_m5',
+          round: 3,
+          court: 1,
+          teamA: [basePlayers[0], basePlayers[1]],
+          teamB: [basePlayers[2], basePlayers[6]],
+          scoreA: 21,
+          scoreB: 19,
+          status: 'finished'
+        },
+        {
+          id: 'h1_m6',
+          round: 3,
+          court: 2,
+          teamA: [basePlayers[3], basePlayers[4]],
+          teamB: [basePlayers[5], basePlayers[7]],
+          scoreA: 17,
+          scoreB: 21,
+          status: 'finished'
+        }
+      ]
+    },
+    {
+      id: 'mock_fri_squad',
+      name: '周五晚红蓝小队双打对抗',
+      mode: 'squad_doubles',
+      modeLabel: '小队双打',
+      courtCount: 2,
+      pointsPerGame: 15,
+      finishedAt: now - 11 * DAY_MS,
+      updatedAtLabel: '12-03 已完赛',
+      players: basePlayers,
+      matches: [
+        {
+          id: 'h2_m1',
+          round: 1,
+          court: 1,
+          teamA: [basePlayers[0], basePlayers[1]],
+          teamB: [basePlayers[4], basePlayers[5]],
+          scoreA: 15,
+          scoreB: 11,
+          status: 'finished'
+        },
+        {
+          id: 'h2_m2',
+          round: 1,
+          court: 2,
+          teamA: [basePlayers[2], basePlayers[3]],
+          teamB: [basePlayers[6], basePlayers[7]],
+          scoreA: 13,
+          scoreB: 15,
+          status: 'finished'
+        },
+        {
+          id: 'h2_m3',
+          round: 2,
+          court: 1,
+          teamA: [basePlayers[0], basePlayers[2]],
+          teamB: [basePlayers[4], basePlayers[6]],
+          scoreA: 12,
+          scoreB: 15,
+          status: 'finished'
+        },
+        {
+          id: 'h2_m4',
+          round: 2,
+          court: 2,
+          teamA: [basePlayers[1], basePlayers[3]],
+          teamB: [basePlayers[5], basePlayers[7]],
+          scoreA: 15,
+          scoreB: 9,
+          status: 'finished'
+        }
+      ]
+    },
+    {
+      id: 'mock_nov_pair',
+      name: '11 月秋日固搭循环赛',
+      mode: 'fixed_pair_rr',
+      modeLabel: '固搭循环',
+      courtCount: 2,
+      pointsPerGame: 21,
+      finishedAt: now - 42 * DAY_MS,
+      updatedAtLabel: '11-02 已完赛',
+      players: basePlayers.slice(0, 6),
+      matches: [
+        {
+          id: 'h3_m1',
+          round: 1,
+          court: 1,
+          teamA: [basePlayers[0], basePlayers[1]],
+          teamB: [basePlayers[2], basePlayers[3]],
+          scoreA: 21,
+          scoreB: 15,
+          status: 'finished'
+        },
+        {
+          id: 'h3_m2',
+          round: 2,
+          court: 1,
+          teamA: [basePlayers[0], basePlayers[1]],
+          teamB: [basePlayers[4], basePlayers[5]],
+          scoreA: 18,
+          scoreB: 21,
+          status: 'finished'
+        }
+      ]
+    }
+  ];
+}
+
+export async function fetchCompletedHistory(): Promise<CompletedTournamentSnapshot[]> {
+  const local = tournamentStore.getCompletedHistory();
+  if (isH5Preview()) {
+    const mocks = buildMockCompletedHistory();
+    const seen = new Set(local.map((item) => item.id));
+    return [...local, ...mocks.filter((item) => !seen.has(item.id))];
+  }
+  return local;
+}
+
+export async function fetchCompletedTournamentById(
+  id: string
+): Promise<CompletedTournamentSnapshot | null> {
+  const all = await fetchCompletedHistory();
+  if (!id) return all[0] || null;
+  return all.find((item) => item.id === id) || all[0] || null;
+}
+
+export async function fetchMyPerformanceStats(
+  playerName: string,
+  window: PerformanceWindow = 'all'
+): Promise<PerformanceStats> {
+  const history = await fetchCompletedHistory();
+  if (!isH5Preview()) {
+    await callCloudFunction('getMyPerformanceStats', { window });
+  }
+  return computePersonalPerformance(history, playerName, window);
 }

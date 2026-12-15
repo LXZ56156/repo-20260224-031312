@@ -9,6 +9,7 @@ import {
   type PlayerStanding,
   type RosterPlayer
 } from '@/core/rotation';
+import type { CompletedTournamentSnapshot } from '@/core/performanceStats';
 
 export type MatchMode = 'multi_rotate' | 'fixed_pair_rr' | 'squad_doubles';
 export type SyncStatus = 'local' | 'syncing' | 'synced' | 'error';
@@ -38,6 +39,7 @@ export interface ActiveTournamentState {
 }
 
 const STORAGE_KEY = 'badminton_v7_active_tournament_v1';
+const HISTORY_STORAGE_KEY = 'badminton_v7_completed_history_v1';
 
 const DEFAULT_PLAYERS: RosterPlayer[] = [
   { id: 'p1', name: '林子轩', gender: 'male', squad: 'A' },
@@ -156,12 +158,71 @@ function persistState(next: ActiveTournamentState): void {
   }
 }
 
+function loadCompletedHistory(): CompletedTournamentSnapshot[] {
+  try {
+    const wxApi = getWx();
+    if (wxApi && typeof wxApi.getStorageSync === 'function') {
+      const raw = wxApi.getStorageSync(HISTORY_STORAGE_KEY);
+      if (Array.isArray(raw)) return raw as CompletedTournamentSnapshot[];
+    }
+    if (typeof globalThis.localStorage !== 'undefined') {
+      const text = globalThis.localStorage.getItem(HISTORY_STORAGE_KEY);
+      if (text) {
+        const parsed = JSON.parse(text);
+        if (Array.isArray(parsed)) return parsed as CompletedTournamentSnapshot[];
+      }
+    }
+  } catch {
+    // ignore in non-browser/test runtime
+  }
+  return [];
+}
+
+function persistCompletedHistory(items: CompletedTournamentSnapshot[]): void {
+  try {
+    const trimmed = items.slice(0, 30);
+    const wxApi = getWx();
+    if (wxApi && typeof wxApi.setStorageSync === 'function') {
+      wxApi.setStorageSync(HISTORY_STORAGE_KEY, trimmed);
+      return;
+    }
+    if (typeof globalThis.localStorage !== 'undefined') {
+      globalThis.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(trimmed));
+    }
+  } catch {
+    // ignore in test runtime
+  }
+}
+
+function recordCompletedSnapshotIfFinished(next: ActiveTournamentState): void {
+  if (next.status !== 'finished' || next.matches.length === 0) return;
+  const now = Date.now();
+  const d = new Date(now);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const snap: CompletedTournamentSnapshot = {
+    id: next.id,
+    name: next.name,
+    mode: next.mode,
+    modeLabel: next.modeLabel,
+    courtCount: next.courtCount,
+    pointsPerGame: next.pointsPerGame,
+    finishedAt: now,
+    updatedAtLabel: `${mm}-${dd} 已完赛`,
+    players: next.players,
+    matches: next.matches
+  };
+  const existing = loadCompletedHistory().filter((item) => item.id !== snap.id);
+  persistCompletedHistory([snap, ...existing]);
+}
+
 let state: ActiveTournamentState = loadInitialState();
 const listeners = new Set<() => void>();
 
 function setState(updater: (prev: ActiveTournamentState) => ActiveTournamentState): void {
   state = updater(state);
   persistState(state);
+  recordCompletedSnapshotIfFinished(state);
   listeners.forEach((fn) => fn());
 }
 
@@ -177,6 +238,88 @@ export const tournamentStore = {
 
   resetToDefault(): void {
     setState(() => createDefaultState());
+  },
+
+  getCompletedHistory(): CompletedTournamentSnapshot[] {
+    return loadCompletedHistory();
+  },
+
+  cloneTournamentAsDraft(snapshot: CompletedTournamentSnapshot): void {
+    setState(() => ({
+      id: `t_${Date.now()}`,
+      cloudId: undefined,
+      name: `${snapshot.name}（再来一局）`,
+      mode: snapshot.mode,
+      modeLabel: MODE_LABELS[snapshot.mode],
+      courtCount: Math.max(1, Math.min(4, snapshot.courtCount)),
+      roundsCount: Math.max(1, Math.min(12, Math.ceil(snapshot.matches.length / Math.max(1, snapshot.courtCount)))),
+      pointsPerGame: snapshot.pointsPerGame,
+      preferMixedDoubles: true,
+      status: 'draft',
+      syncStatus: 'local',
+      syncMessage: '本地草稿',
+      players: snapshot.players.map((p, idx) => ({
+        ...p,
+        id: `p_${Date.now()}_${idx}`,
+        squad: p.squad ?? (idx % 2 === 0 ? 'A' : 'B')
+      })),
+      matches: [],
+      updatedAt: Date.now()
+    }));
+  },
+
+  loadTournamentSummaryIntoActive(summary: {
+    id: string;
+    name: string;
+    mode: MatchMode;
+    status: 'draft' | 'running' | 'finished';
+    courtCount: number;
+    players: Array<{ id: string; name: string; gender: PlayerGender }>;
+  }): void {
+    setState((prev) => {
+      if (prev.id === summary.id && prev.players.length >= 4) {
+        return prev;
+      }
+      const roster: RosterPlayer[] =
+        summary.players.length >= 4
+          ? summary.players.map((p, idx) => ({
+              ...p,
+              squad: idx % 2 === 0 ? 'A' : 'B'
+            }))
+          : DEFAULT_PLAYERS;
+      const courtCount = Math.max(1, Math.min(4, summary.courtCount || 2));
+      const matches =
+        summary.status === 'draft'
+          ? []
+          : generateModeSchedule(summary.mode, roster, courtCount, 4, {
+              preferMixedDoubles: true
+            });
+      if (summary.status === 'running' && matches.length >= 2) {
+        matches[0].scoreA = 21;
+        matches[0].scoreB = 16;
+        matches[0].status = 'finished';
+        matches[1].scoreA = 14;
+        matches[1].scoreB = 12;
+        matches[1].status = 'playing';
+      }
+      return {
+        id: summary.id,
+        cloudId: undefined,
+        name: summary.name,
+        mode: summary.mode,
+        modeLabel: MODE_LABELS[summary.mode],
+        courtCount,
+        roundsCount: 4,
+        pointsPerGame: 21,
+        preferMixedDoubles: true,
+        status: summary.status,
+        syncStatus: 'local',
+        syncMessage: summary.status === 'draft' ? '本地草稿' : '本地记录',
+        players: roster,
+        matches,
+        updatedAt: Date.now()
+      };
+    });
   },
 
   setSyncState(syncStatus: SyncStatus, syncMessage?: string, cloudId?: string): void {

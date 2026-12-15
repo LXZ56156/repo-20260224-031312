@@ -8,6 +8,7 @@ import {
   type PreviewScenario,
   type TournamentSummary
 } from '@/platform/cloud';
+import { tournamentStore } from '@/store/tournamentStore';
 
 const STATUS_BADGE: Record<TournamentSummary['status'], { label: string; cls: string }> = {
   running: { label: '进行中', cls: 'bg-brand-50 text-brand-700 border-brand-100' },
@@ -43,8 +44,20 @@ export default function HomePage() {
   const goLobby = () => Taro.navigateTo({ url: '/pages/lobby/index' });
   const goMatch = () => Taro.navigateTo({ url: '/pages/match/index' });
   const goAACalc = () => Taro.navigateTo({ url: '/pages/aa-calc/index' });
-  const goTournament = (t: TournamentSummary) =>
-    t.status === 'draft' ? goLobby() : goMatch();
+  const goWater = () => Taro.navigateTo({ url: '/pages/water/index' });
+  const goStats = () => Taro.navigateTo({ url: '/pages/stats/index' });
+  const goTournament = (t: TournamentSummary) => {
+    if (t.status === 'finished') {
+      Taro.navigateTo({ url: `/pages/history-detail/index?id=${encodeURIComponent(t.id)}` });
+      return;
+    }
+    tournamentStore.loadTournamentSummaryIntoActive(t);
+    if (t.status === 'draft') {
+      goLobby();
+    } else {
+      goMatch();
+    }
+  };
 
   return (
     <View className='min-h-screen bg-court-bg safe-bottom'>
@@ -157,7 +170,7 @@ export default function HomePage() {
           </View>
         )}
 
-        {/* 快捷双入口 */}
+        {/* 快捷入口（2x2 均衡栅格） */}
         <View className='grid grid-cols-2 gap-3'>
           <View
             onClick={goLaunch}
@@ -168,12 +181,28 @@ export default function HomePage() {
             <Text className='block mt-1 text-[12px] text-court-muted'>多人轮转 · 固搭 · 小队</Text>
           </View>
           <View
+            onClick={goStats}
+            className='bg-white rounded-card p-4 border border-court-line active:opacity-80'
+          >
+            <Text className='block text-[11px] font-bold text-emerald-600'>战绩与档案</Text>
+            <Text className='block mt-1 text-[16px] font-bold text-court-ink'>我的战绩</Text>
+            <Text className='block mt-1 text-[12px] text-court-muted'>胜率走势 · 黄金搭档</Text>
+          </View>
+          <View
             onClick={goAACalc}
             className='bg-white rounded-card p-4 border border-court-line active:opacity-80'
           >
             <Text className='block text-[11px] font-bold text-accent-blue'>赛后轻量工具</Text>
             <Text className='block mt-1 text-[16px] font-bold text-court-ink'>费用 AA 计算</Text>
             <Text className='block mt-1 text-[12px] text-court-muted'>按分守恒 · 一键发群</Text>
+          </View>
+          <View
+            onClick={goWater}
+            className='bg-white rounded-card p-4 border border-court-line active:opacity-80'
+          >
+            <Text className='block text-[11px] font-bold text-amber-600'>1 步轻量工具</Text>
+            <Text className='block mt-1 text-[16px] font-bold text-court-ink'>打水记账</Text>
+            <Text className='block mt-1 text-[12px] text-court-muted'>零和校验 · 胜负瓶数</Text>
           </View>
         </View>
 

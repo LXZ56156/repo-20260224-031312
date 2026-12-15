@@ -60,6 +60,8 @@ const ROUTES = [
   { name: 'match-standings-375', hash: '#/pages/match/index', width: 375, height: 812, clickText: '实时战绩榜' },
   { name: 'aa-calc-375', hash: '#/pages/aa-calc/index', width: 375, height: 812 },
   { name: 'water-375', hash: '#/pages/water/index', width: 375, height: 812 },
+  { name: 'stats-375', hash: '#/pages/stats/index', width: 375, height: 812 },
+  { name: 'history-detail-375', hash: '#/pages/history-detail/index?id=mock_sun_03', width: 375, height: 812 },
   {
     name: 'lobby-squad-375',
     hash: '#/pages/launch/index',

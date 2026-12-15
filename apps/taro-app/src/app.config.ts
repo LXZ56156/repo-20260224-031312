@@ -5,7 +5,9 @@ export default defineAppConfig({
     'pages/lobby/index',
     'pages/match/index',
     'pages/aa-calc/index',
-    'pages/water/index'
+    'pages/water/index',
+    'pages/stats/index',
+    'pages/history-detail/index'
   ],
   window: {
     navigationStyle: 'custom',
