@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, Button } from '@tarojs/components';
+import { View, Text } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
+import {
+  AppButton,
+  SectionHeader,
+  SurfaceCard
+} from '@/components/ui';
 import {
   buildWaterSettlementText,
   computeWaterBalances,
@@ -118,10 +123,10 @@ export default function WaterPage() {
 
       <View className='px-4 pt-4 space-y-4'>
         {/* 净胜瓶数总览 */}
-        <View className='bg-white rounded-hero p-4 border border-court-line shadow-sm space-y-3'>
+        <SurfaceCard variant='elevated' className='p-4 space-y-3'>
           <View className='flex items-center justify-between gap-2'>
             <View>
-              <Text className='block text-[15px] font-extrabold text-court-ink'>
+              <Text className='block text-[15px] font-extrabold text-court-ink tabular-nums'>
                 当前水账（共 {entries.length} 笔）
               </Text>
               <Text className='block text-[11px] text-court-muted mt-0.5'>
@@ -132,14 +137,14 @@ export default function WaterPage() {
               {entries.length > 0 && (
                 <Text
                   onClick={handleReset}
-                  className='px-2.5 py-1.5 rounded-full bg-slate-100 text-court-muted text-[11px] font-bold active:opacity-70'
+                  className='px-2.5 py-1.5 rounded-full bg-court-soft text-court-muted text-[11px] font-bold whitespace-nowrap active:opacity-70'
                 >
                   清空
                 </Text>
               )}
               <Text
                 onClick={handleCopy}
-                className='px-3 py-1.5 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold border border-brand-100 active:opacity-70'
+                className='px-3 py-1.5 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold border border-brand-100 whitespace-nowrap active:opacity-70'
               >
                 复制结算
               </Text>
@@ -150,16 +155,16 @@ export default function WaterPage() {
             {balances.map((row) => (
               <View
                 key={row.id}
-                className='px-3 py-2.5 rounded-xl bg-court-bg flex items-center justify-between gap-2'
+                className='px-3 py-2.5 rounded-control bg-court-soft border border-court-line/80 flex items-center justify-between gap-2'
               >
-                <Text className='text-[13px] font-bold text-court-ink truncate'>{row.name}</Text>
+                <Text className='text-[13px] font-extrabold text-court-ink truncate'>{row.name}</Text>
                 <Text
-                  className={`text-[14px] font-black tabular-nums flex-shrink-0 ${
+                  className={`text-[14px] font-black tabular-nums flex-shrink-0 whitespace-nowrap ${
                     row.netBottles > 0
                       ? 'text-brand-600'
                       : row.netBottles < 0
-                      ? 'text-rose-500'
-                      : 'text-slate-400'
+                      ? 'text-accent-rose'
+                      : 'text-court-muted'
                   }`}
                 >
                   {row.netBottles > 0 ? `+${row.netBottles}` : row.netBottles} 瓶
@@ -167,21 +172,21 @@ export default function WaterPage() {
               </View>
             ))}
           </View>
-        </View>
+        </SurfaceCard>
 
         {/* 极速记一笔 */}
-        <View className='bg-white rounded-card p-4 border border-brand-100 space-y-3'>
+        <SurfaceCard className='p-4 border-brand-100 space-y-3.5'>
           <View className='flex items-center justify-between'>
-            <Text className='text-[15px] font-bold text-court-ink'>快记一局</Text>
+            <Text className='text-[15px] font-extrabold text-court-ink'>快记一局</Text>
             <View className='flex items-center gap-1.5'>
               {[1, 2, 3].map((n) => (
                 <Text
                   key={n}
                   onClick={() => setStake(n)}
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold border tabular-nums whitespace-nowrap ${
                     stake === n
                       ? 'bg-brand-600 text-white border-brand-600'
-                      : 'bg-court-bg text-court-muted border-court-line'
+                      : 'bg-court-soft text-court-muted border-court-line'
                   }`}
                 >
                   {n}瓶
@@ -191,7 +196,7 @@ export default function WaterPage() {
           </View>
 
           <View className='space-y-2'>
-            <Text className='block text-[11px] font-bold text-brand-700'>
+            <Text className='block text-[11px] font-bold text-brand-700 tabular-nums'>
               胜方（+{stake}瓶，最多选 2 人）
             </Text>
             <View className='flex flex-wrap gap-1.5'>
@@ -201,13 +206,13 @@ export default function WaterPage() {
                   <Text
                     key={`w_${p.id}`}
                     onClick={() => togglePick(p.id, 'winner')}
-                    className={`px-3 py-1.5 rounded-full text-[12px] font-semibold border ${
+                    className={`px-3 py-1.5 rounded-full text-[12px] font-bold border whitespace-nowrap ${
                       active
-                        ? 'bg-brand-600 text-white border-brand-600'
-                        : 'bg-court-bg text-court-ink border-court-line'
+                        ? 'bg-brand-600 text-white border-brand-600 shadow-card'
+                        : 'bg-court-soft text-court-ink border-court-line'
                     }`}
                   >
-                    {p.name}
+                    {active ? `✓ ${p.name}` : p.name}
                   </Text>
                 );
               })}
@@ -215,7 +220,7 @@ export default function WaterPage() {
           </View>
 
           <View className='space-y-2'>
-            <Text className='block text-[11px] font-bold text-rose-600'>
+            <Text className='block text-[11px] font-bold text-accent-rose tabular-nums'>
               负方（-{stake}瓶，最多选 2 人）
             </Text>
             <View className='flex flex-wrap gap-1.5'>
@@ -225,59 +230,63 @@ export default function WaterPage() {
                   <Text
                     key={`l_${p.id}`}
                     onClick={() => togglePick(p.id, 'loser')}
-                    className={`px-3 py-1.5 rounded-full text-[12px] font-semibold border ${
+                    className={`px-3 py-1.5 rounded-full text-[12px] font-bold border whitespace-nowrap ${
                       active
-                        ? 'bg-rose-500 text-white border-rose-500'
-                        : 'bg-court-bg text-court-ink border-court-line'
+                        ? 'bg-accent-rose text-white border-accent-rose shadow-card'
+                        : 'bg-court-soft text-court-ink border-court-line'
                     }`}
                   >
-                    {p.name}
+                    {active ? `✕ ${p.name}` : p.name}
                   </Text>
                 );
               })}
             </View>
           </View>
 
-          <View className='flex items-center gap-2 pt-1'>
-            <Button
+          <View className='flex items-center gap-2.5 pt-1'>
+            <AppButton
+              size='md'
+              primaryCta
+              className='flex-1'
               onClick={handleRecord}
-              className='flex-1 h-[42px] leading-[42px] rounded-xl bg-brand-600 text-white text-[14px] font-bold m-0'
             >
               记一笔（±{stake} 瓶）
-            </Button>
+            </AppButton>
             {entries.length > 0 && (
-              <Button
+              <AppButton
+                variant='ghost'
+                size='md'
+                className='w-[84px]'
                 onClick={handleUndo}
-                className='w-[84px] h-[42px] leading-[42px] rounded-xl bg-slate-100 text-slate-700 text-[13px] font-bold m-0'
               >
                 撤销
-              </Button>
+              </AppButton>
             )}
           </View>
-        </View>
+        </SurfaceCard>
 
         {/* 流水记录 */}
         {entries.length > 0 && (
-          <View className='space-y-2'>
-            <Text className='block text-[13px] font-bold text-court-ink px-1'>最近流水</Text>
+          <View className='space-y-2.5'>
+            <SectionHeader title='最近流水' kicker='LEDGER HISTORY' />
             {entries.slice(0, 6).map((e, idx) => (
-              <View
+              <SurfaceCard
                 key={e.id}
-                className='bg-white rounded-card px-4 py-3 border border-court-line flex items-center justify-between gap-2'
+                className='px-4 py-3 flex items-center justify-between gap-2'
               >
                 <View className='min-w-0 flex-1'>
-                  <Text className='block text-[13px] font-bold text-court-ink truncate'>
+                  <Text className='block text-[13px] font-extrabold text-court-ink truncate'>
                     {e.winners.map((id) => nameById.get(id) || id).join(' / ')} 胜{' '}
                     {e.losers.map((id) => nameById.get(id) || id).join(' / ')}
                   </Text>
-                  <Text className='block text-[11px] text-court-muted mt-0.5'>
+                  <Text className='block text-[11px] text-court-muted mt-0.5 tabular-nums'>
                     第 {entries.length - idx} 笔{e.note ? ` · ${e.note}` : ''}
                   </Text>
                 </View>
-                <Text className='px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 text-[12px] font-bold flex-shrink-0'>
+                <Text className='px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 text-[12px] font-extrabold flex-shrink-0 tabular-nums whitespace-nowrap'>
                   ±{e.stake} 瓶
                 </Text>
-              </View>
+              </SurfaceCard>
             ))}
           </View>
         )}

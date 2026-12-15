@@ -15,6 +15,6 @@ export default defineAppConfig({
     navigationBarBackgroundColor: '#ffffff',
     navigationBarTitleText: '羽球轮转助手',
     navigationBarTextStyle: 'black',
-    backgroundColor: '#F3F6F8'
+    backgroundColor: '#F5F6F3'
   }
 });
