@@ -12,7 +12,8 @@ import {
   type ParsedRosterEntry,
   type PlayerGender
 } from '@/core/rosterImport';
-import { cloudAddPlayers, cloudStartTournament } from '@/platform/cloud';
+import { buildInviteMessage } from '@/core/shareInvite';
+import { cloudAddPlayers, cloudGenerateShareCode, cloudStartTournament } from '@/platform/cloud';
 import { tournamentStore, useActiveTournament } from '@/store/tournamentStore';
 
 export default function LobbyPage() {
@@ -97,6 +98,27 @@ export default function LobbyPage() {
     }
   };
 
+  const handleCopyInvite = () => {
+    const shareId = tournament.cloudId || tournament.id;
+    const msg = buildInviteMessage({
+      tournamentId: shareId,
+      name: tournament.name,
+      modeLabel: tournament.modeLabel,
+      pointsPerGame: tournament.pointsPerGame,
+      playerCount: players.length,
+      courtCount: tournament.courtCount
+    });
+    if (tournament.cloudId) {
+      void cloudGenerateShareCode(tournament.cloudId);
+    }
+    Taro.setClipboardData({
+      data: msg,
+      success: () => {
+        Taro.showToast({ title: '邀请口令已复制，发微信群即可入局', icon: 'none' });
+      }
+    });
+  };
+
   const handleStartMatch = () => {
     const res = tournamentStore.startTournament();
     if (!res.ok) {
@@ -159,12 +181,20 @@ export default function LobbyPage() {
                 <Text className='text-amber-700 font-semibold'>? {rosterSummary.unknown}</Text>
               )}
             </View>
-            <Text
-              onClick={() => setImportOpen((v) => !v)}
-              className='text-[12px] font-bold text-brand-600 active:opacity-70'
-            >
-              {importOpen ? '收起导入' : '+ 批量导入'}
-            </Text>
+            <View className='flex items-center gap-2 flex-shrink-0'>
+              <Text
+                onClick={handleCopyInvite}
+                className='px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold border border-brand-100 active:opacity-70'
+              >
+                邀请口令
+              </Text>
+              <Text
+                onClick={() => setImportOpen((v) => !v)}
+                className='text-[12px] font-bold text-brand-600 active:opacity-70'
+              >
+                {importOpen ? '收起导入' : '+ 批量导入'}
+              </Text>
+            </View>
           </View>
         </View>
 

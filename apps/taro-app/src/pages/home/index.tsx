@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
-import { View, Text, Button } from '@tarojs/components';
+import { View, Text, Button, Input } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
+import { parseInviteCode } from '@/core/shareInvite';
 import {
+  cloudJoinTournament,
   fetchMyTournaments,
   isH5Preview,
   type PreviewScenario,
   type TournamentSummary
 } from '@/platform/cloud';
+import { useUserProfile } from '@/store/profileStore';
 import { tournamentStore } from '@/store/tournamentStore';
 
 const STATUS_BADGE: Record<TournamentSummary['status'], { label: string; cls: string }> = {
@@ -17,9 +20,12 @@ const STATUS_BADGE: Record<TournamentSummary['status'], { label: string; cls: st
 };
 
 export default function HomePage() {
+  const userProfile = useUserProfile();
   const [scenario, setScenario] = useState<PreviewScenario>('active');
   const [items, setItems] = useState<TournamentSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [inviteInput, setInviteInput] = useState('');
+  const [joining, setJoining] = useState(false);
   const h5 = isH5Preview();
 
   useEffect(() => {
@@ -56,6 +62,39 @@ export default function HomePage() {
       goLobby();
     } else {
       goMatch();
+    }
+  };
+
+  const handleJoinByCode = async () => {
+    if (joining) return;
+    const parsed = parseInviteCode(inviteInput);
+    if (!parsed.ok || !parsed.tournamentId) {
+      Taro.showToast({ title: parsed.error || '请输入有效球局口令', icon: 'none' });
+      return;
+    }
+    setJoining(true);
+    try {
+      const res = await cloudJoinTournament({
+        tournamentId: parsed.tournamentId,
+        nickName: userProfile.nickName || '球友',
+        gender: userProfile.gender,
+        avatar: userProfile.avatar
+      });
+      if (!res.ok) {
+        Taro.showToast({ title: res.error || '加入球局失败', icon: 'none' });
+        return;
+      }
+      setInviteInput('');
+      if (res.data?.tournament) {
+        tournamentStore.loadTournamentSummaryIntoActive(res.data.tournament);
+        Taro.showToast({ title: `已加入「${res.data.tournament.name}」`, icon: 'none' });
+        goLobby();
+      } else {
+        Taro.showToast({ title: '已加入球局', icon: 'success' });
+        goLobby();
+      }
+    } finally {
+      setJoining(false);
     }
   };
 
@@ -204,6 +243,22 @@ export default function HomePage() {
             <Text className='block mt-1 text-[16px] font-bold text-court-ink'>打水记账</Text>
             <Text className='block mt-1 text-[12px] text-court-muted'>零和校验 · 胜负瓶数</Text>
           </View>
+        </View>
+
+        {/* 口令入局轻量条 */}
+        <View className='bg-white rounded-card p-3 border border-court-line flex items-center gap-2'>
+          <Input
+            value={inviteInput}
+            onInput={(e) => setInviteInput(e.detail.value)}
+            placeholder='粘贴球局口令或房间号快速加入'
+            className='flex-1 min-w-0 h-[36px] px-3 rounded-xl bg-slate-50 text-[12px] text-court-ink'
+          />
+          <Text
+            onClick={handleJoinByCode}
+            className='px-3.5 h-[36px] leading-[36px] rounded-xl bg-slate-900 text-white text-[12px] font-bold flex-shrink-0 active:opacity-80'
+          >
+            {joining ? '加入中...' : '口令入局'}
+          </Text>
         </View>
 
         {/* 最近球局 */}

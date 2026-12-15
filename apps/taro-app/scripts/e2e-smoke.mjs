@@ -103,6 +103,7 @@ async function main() {
       await page.getByText('常规', { exact: true }).click();
       await page.waitForTimeout(250);
       assert(await page.getByText('我的战绩').isVisible(), 'Stats quick card should be visible');
+      assert(await page.getByText('口令入局', { exact: true }).isVisible(), 'Invite code join bar should be visible');
     });
 
     await runStep('2. 发起球局（15分制·多人轮转）', async () => {
@@ -116,7 +117,12 @@ async function main() {
       assert(await page.getByText('生成排阵开赛').isVisible(), 'Should navigate to Lobby');
     });
 
-    await runStep('3. 接龙示例导入、性别切换与开赛', async () => {
+    await runStep('3. 接龙示例导入、邀请口令、性别切换与开赛', async () => {
+      const inviteBtn = page.getByText('邀请口令', { exact: true });
+      assert(await inviteBtn.isVisible(), 'Invite code copy button should be visible in Lobby');
+      await inviteBtn.click();
+      await page.waitForTimeout(150);
+
       const sampleBtn = page.getByText('填示例', { exact: true });
       if (await sampleBtn.isVisible()) {
         await sampleBtn.click();

@@ -435,3 +435,38 @@ export async function cloudSaveUserProfile(payload: {
     avatar: payload.avatar || ''
   });
 }
+
+export async function cloudGenerateShareCode(
+  tournamentId: string,
+  envVersion: 'release' | 'trial' | 'develop' = 'release'
+): Promise<CloudResult<{ fileID?: string; shareCodeUrl?: string }>> {
+  if (isH5Preview()) {
+    return { ok: true, offlineFallback: true, data: {} };
+  }
+  return callCloudFunction('generateShareCode', { tournamentId, envVersion });
+}
+
+export async function cloudJoinTournament(payload: {
+  tournamentId: string;
+  nickName: string;
+  gender: 'male' | 'female' | 'unknown';
+  avatar?: string;
+  squadChoice?: 'A' | 'B';
+}): Promise<CloudResult<{ tournament?: TournamentSummary }>> {
+  if (isH5Preview()) {
+    const all = [...MOCK_SCENARIOS.active, ...MOCK_SCENARIOS.large];
+    const matched = all.find((t) => t.id === payload.tournamentId) || MOCK_SCENARIOS.active[0];
+    return {
+      ok: true,
+      offlineFallback: true,
+      data: { tournament: matched }
+    };
+  }
+  return callCloudFunction('joinTournament', {
+    tournamentId: payload.tournamentId,
+    nickName: payload.nickName,
+    gender: payload.gender,
+    avatar: payload.avatar || '',
+    ...(payload.squadChoice ? { squadChoice: payload.squadChoice } : {})
+  });
+}
