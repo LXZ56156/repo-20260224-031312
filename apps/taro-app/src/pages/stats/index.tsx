@@ -1,30 +1,45 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, Button } from '@tarojs/components';
+import { View, Text, Button, Input } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
+import { GenderBadge } from '@/components/GenderBadge';
 import {
   computePersonalPerformance,
   formatPerformanceShareText,
   type CompletedTournamentSnapshot,
   type PerformanceWindow
 } from '@/core/performanceStats';
-import { fetchCompletedHistory } from '@/platform/cloud';
+import { getProfileInitials, type ProfileGender } from '@/core/userProfile';
+import { cloudGetUserProfile, cloudSaveUserProfile, fetchCompletedHistory } from '@/platform/cloud';
+import { profileStore, useUserProfile } from '@/store/profileStore';
 
 export default function StatsPage() {
+  const userProfile = useUserProfile();
   const [windowType, setWindowType] = useState<PerformanceWindow>('all');
   const [history, setHistory] = useState<CompletedTournamentSnapshot[]>([]);
-  const [selectedPlayer, setSelectedPlayer] = useState<string>('林子轩');
+  const [selectedPlayer, setSelectedPlayer] = useState<string>(userProfile.nickName || '林子轩');
   const [loading, setLoading] = useState(true);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [draftName, setDraftName] = useState(userProfile.nickName);
+  const [draftGender, setDraftGender] = useState<'male' | 'female'>(
+    userProfile.gender === 'female' ? 'female' : 'male'
+  );
+  const [savingProfile, setSavingProfile] = useState(false);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    fetchCompletedHistory()
-      .then((list) => {
+    Promise.all([fetchCompletedHistory(), cloudGetUserProfile()])
+      .then(([list, remoteRes]) => {
         if (!alive) return;
         setHistory(list);
-        const firstPlayer = list[0]?.players[0]?.name;
-        if (firstPlayer) setSelectedPlayer((prev) => prev || firstPlayer);
+        if (remoteRes.ok && remoteRes.data?.profile?.nickName) {
+          profileStore.hydrateFromCloud(remoteRes.data.profile);
+          setSelectedPlayer(remoteRes.data.profile.nickName);
+        } else {
+          const firstPlayer = list[0]?.players[0]?.name;
+          if (firstPlayer) setSelectedPlayer((prev) => prev || firstPlayer);
+        }
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -33,6 +48,40 @@ export default function StatsPage() {
       alive = false;
     };
   }, []);
+
+  const handleOpenProfileEditor = () => {
+    setDraftName(userProfile.nickName);
+    setDraftGender(userProfile.gender === 'female' ? 'female' : 'male');
+    setEditingProfile((prev) => !prev);
+  };
+
+  const handleSaveProfile = async () => {
+    if (savingProfile) return;
+    const localRes = profileStore.saveLocalProfile({
+      nickName: draftName,
+      gender: draftGender as ProfileGender
+    });
+    if (!localRes.ok || !localRes.profile) {
+      Taro.showToast({ title: localRes.error || '请检查昵称与性别', icon: 'none' });
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      const cloudRes = await cloudSaveUserProfile({
+        nickName: localRes.profile.nickName,
+        gender: draftGender,
+        avatar: localRes.profile.avatar
+      });
+      setSelectedPlayer(localRes.profile.nickName);
+      setEditingProfile(false);
+      Taro.showToast({
+        title: cloudRes.offlineFallback ? '名片已保存（本地）' : '名片已同步至云端',
+        icon: 'none'
+      });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const playerCandidates = useMemo(() => {
     const names = new Set<string>();
@@ -120,18 +169,79 @@ export default function StatsPage() {
         {/* 深色 Hero 战绩卡 */}
         <View className='bg-slate-900 text-white rounded-hero p-5 shadow-sm'>
           <View className='flex items-center justify-between gap-2'>
-            <View className='min-w-0 flex-1'>
-              <Text className='block text-[11px] font-bold tracking-wider text-brand-400 uppercase'>
-                PLAYER PERFORMANCE
+            <View className='flex items-center gap-2.5 min-w-0 flex-1'>
+              <View className='w-[38px] h-[38px] rounded-full bg-brand-600/30 border border-brand-400/50 flex items-center justify-center flex-shrink-0'>
+                <Text className='text-[15px] font-black text-brand-300'>
+                  {getProfileInitials(selectedPlayer || userProfile.nickName)}
+                </Text>
+              </View>
+              <View className='min-w-0 flex-1'>
+                <Text className='block text-[10px] font-bold tracking-wider text-brand-400 uppercase whitespace-nowrap'>
+                  PLAYER STATS
+                </Text>
+                <View className='flex items-center gap-1.5 mt-0.5'>
+                  <Text className='text-[17px] font-extrabold truncate'>
+                    {selectedPlayer || '我的战绩'}
+                  </Text>
+                  {selectedPlayer === userProfile.nickName && userProfile.gender !== 'unknown' && (
+                    <GenderBadge gender={userProfile.gender} compact />
+                  )}
+                </View>
+              </View>
+            </View>
+            <View className='flex items-center gap-1.5 flex-shrink-0'>
+              <Text className='px-2 py-1 rounded-full text-[11px] font-bold bg-white/10 text-emerald-300'>
+                {streakBadge}
               </Text>
-              <Text className='block mt-0.5 text-[18px] font-extrabold truncate'>
-                {selectedPlayer || '我的战绩'}
+              <Text
+                onClick={handleOpenProfileEditor}
+                className='px-2 py-1 rounded-full text-[11px] font-semibold bg-white/10 text-slate-200 active:opacity-80'
+              >
+                {editingProfile ? '收起' : '名片'}
               </Text>
             </View>
-            <Text className='px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/10 text-emerald-300 flex-shrink-0'>
-              {streakBadge}
-            </Text>
           </View>
+
+          {editingProfile && (
+            <View className='mt-3.5 p-3 rounded-xl bg-white/10 border border-white/10 space-y-2.5'>
+              <View className='flex items-center justify-between'>
+                <Text className='text-[12px] font-bold text-white'>我的球友名片</Text>
+                <Text className='text-[11px] text-slate-300'>同步用于混双均衡排阵</Text>
+              </View>
+              <Input
+                value={draftName}
+                maxlength={20}
+                onInput={(e) => setDraftName(e.detail.value)}
+                placeholder='输入球友昵称'
+                className='h-[36px] px-3 rounded-lg bg-slate-800 text-white text-[13px]'
+              />
+              <View className='flex items-center justify-between gap-2'>
+                <View className='flex items-center gap-2'>
+                  {(['male', 'female'] as const).map((g) => (
+                    <Text
+                      key={g}
+                      onClick={() => setDraftGender(g)}
+                      className={`px-3 py-1.5 rounded-lg text-[12px] font-bold ${
+                        draftGender === g
+                          ? g === 'male'
+                            ? 'bg-sky-500 text-white'
+                            : 'bg-rose-500 text-white'
+                          : 'bg-slate-800 text-slate-300'
+                      }`}
+                    >
+                      {g === 'male' ? '♂ 男生' : '♀ 女生'}
+                    </Text>
+                  ))}
+                </View>
+                <Text
+                  onClick={handleSaveProfile}
+                  className='px-3.5 py-1.5 rounded-lg text-[12px] font-bold bg-brand-500 text-slate-950 active:opacity-80'
+                >
+                  {savingProfile ? '保存中...' : '保存名片'}
+                </Text>
+              </View>
+            </View>
+          )}
 
           <View className='mt-4 flex items-end justify-between gap-3'>
             <View>

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, Button } from '@tarojs/components';
+import { View, Text, Button, Image } from '@tarojs/components';
 import Taro, { useRouter } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { GenderBadge } from '@/components/GenderBadge';
 import type { CompletedTournamentSnapshot } from '@/core/performanceStats';
+import { buildTournamentPosterData } from '@/core/posterModel';
 import { computeSquadTotals, computeStandings } from '@/core/rotation';
 import { fetchCompletedTournamentById } from '@/platform/cloud';
+import { renderTournamentPosterPng, triggerH5PosterDownload } from '@/platform/posterCanvas';
 import { buildShareReportText, tournamentStore } from '@/store/tournamentStore';
 
 export default function HistoryDetailPage() {
@@ -13,6 +15,7 @@ export default function HistoryDetailPage() {
   const rawId = router.params?.id ? decodeURIComponent(router.params.id) : '';
   const [snap, setSnap] = useState<CompletedTournamentSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
+  const [posterUrl, setPosterUrl] = useState<string>('');
 
   useEffect(() => {
     let alive = true;
@@ -72,6 +75,33 @@ export default function HistoryDetailPage() {
         Taro.showToast({ title: '战报已复制，去微信群发榜吧', icon: 'none' });
       }
     });
+  };
+
+  const handleGeneratePoster = () => {
+    if (!snap) return;
+    const posterData = buildTournamentPosterData({
+      name: snap.name,
+      modeLabel: snap.modeLabel,
+      pointsPerGame: snap.pointsPerGame,
+      courtCount: snap.courtCount,
+      finishedMatches: snap.matches.length,
+      totalMatches: snap.matches.length,
+      standings,
+      squadTotals,
+      updatedAtLabel: snap.updatedAtLabel
+    });
+    const res = renderTournamentPosterPng(posterData);
+    if (!res.ok || !res.dataUrl) {
+      Taro.showToast({ title: res.reason || '生成战报图失败', icon: 'none' });
+      return;
+    }
+    setPosterUrl(res.dataUrl);
+  };
+
+  const handleDownloadPoster = () => {
+    if (!posterUrl || !snap) return;
+    triggerH5PosterDownload(posterUrl, `${snap.name}-战报.png`);
+    Taro.showToast({ title: '战报长图已开始下载', icon: 'none' });
   };
 
   return (
@@ -142,9 +172,17 @@ export default function HistoryDetailPage() {
             {/* 深色 FINAL PODIUM */}
             {standings.length >= 3 && (
               <View className='bg-slate-900 text-white rounded-hero p-4'>
-                <Text className='block text-[11px] font-bold tracking-wider text-brand-400 uppercase mb-3'>
-                  FINAL PODIUM · 完赛领奖台
-                </Text>
+                <View className='flex items-center justify-between gap-2 mb-3'>
+                  <Text className='text-[11px] font-bold tracking-wider text-brand-400 uppercase'>
+                    FINAL PODIUM · 完赛领奖台
+                  </Text>
+                  <Text
+                    onClick={handleGeneratePoster}
+                    className='px-2.5 py-1 rounded-full bg-brand-600 text-white text-[11px] font-bold active:opacity-80 flex-shrink-0'
+                  >
+                    生成战报图
+                  </Text>
+                </View>
                 <View className='grid grid-cols-3 gap-2'>
                   {[standings[1], standings[0], standings[2]].map((row, idx) => {
                     const rank = idx === 1 ? 1 : idx === 0 ? 2 : 3;
@@ -280,6 +318,45 @@ export default function HistoryDetailPage() {
           </>
         )}
       </View>
+
+      {posterUrl && (
+        <View
+          onClick={() => setPosterUrl('')}
+          className='fixed inset-0 z-50 bg-slate-950/75 flex flex-col items-center justify-center p-5'
+        >
+          <View
+            onClick={(e) => e.stopPropagation()}
+            className='w-full max-w-[340px] bg-white rounded-hero p-3.5 space-y-3 shadow-xl'
+          >
+            <View className='flex items-center justify-between'>
+              <Text className='text-[14px] font-extrabold text-court-ink'>高清战报长图预览</Text>
+              <Text
+                onClick={() => setPosterUrl('')}
+                className='text-[12px] font-semibold text-court-muted px-2 py-0.5'
+              >
+                关闭
+              </Text>
+            </View>
+            <View className='max-h-[62vh] overflow-y-auto rounded-xl border border-court-line'>
+              <Image src={posterUrl} mode='widthFix' className='w-full block' />
+            </View>
+            <View className='flex items-center gap-2.5'>
+              <Button
+                className='flex-1 h-[40px] leading-[40px] rounded-xl bg-brand-600 text-white text-[13px] font-bold m-0'
+                onClick={handleDownloadPoster}
+              >
+                保存 PNG 战报图
+              </Button>
+              <Button
+                className='w-[96px] h-[40px] leading-[40px] rounded-xl bg-slate-100 text-court-ink text-[13px] font-bold m-0'
+                onClick={() => setPosterUrl('')}
+              >
+                完成
+              </Button>
+            </View>
+          </View>
+        </View>
+      )}
     </View>
   );
 }

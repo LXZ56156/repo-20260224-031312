@@ -190,10 +190,16 @@ async function main() {
       assert(await page.getByText('撤销', { exact: true }).isVisible(), 'Undo button should appear');
     });
 
-    await runStep('7. 个人战绩页与历史球局详情（含一键再来一局）', async () => {
+    await runStep('7. 个人战绩页（名片编辑）与历史球局详情（含战报图与一键再来一局）', async () => {
       await gotoHash(page, url, '#/pages/stats/index');
-      assert(await page.getByText('PLAYER PERFORMANCE').isVisible(), 'Stats hero card visible');
+      assert(await page.getByText('PLAYER STATS').isVisible(), 'Stats hero card visible');
       assert(await page.getByText('黄金搭档', { exact: true }).isVisible(), 'Partner synergy card visible');
+
+      await page.getByText('名片', { exact: true }).click();
+      await page.waitForTimeout(200);
+      assert(await page.getByText('我的球友名片', { exact: true }).isVisible(), 'Profile editor should open');
+      await page.getByText('收起', { exact: true }).click();
+      await page.waitForTimeout(150);
 
       await page.getByText('近 30 天', { exact: true }).click();
       await page.waitForTimeout(200);
@@ -203,6 +209,12 @@ async function main() {
       await page.getByText('详情 →').first().click();
       await page.waitForTimeout(400);
       assert(await page.getByText(/FINAL PODIUM/).isVisible(), 'History detail podium visible');
+
+      await page.getByText('生成战报图', { exact: true }).click();
+      await page.waitForTimeout(300);
+      assert(await page.getByText('高清战报长图预览', { exact: true }).isVisible(), 'Poster modal should open');
+      await page.getByText('完成', { exact: true }).click();
+      await page.waitForTimeout(150);
 
       await page.getByText('一键再来一局', { exact: true }).click();
       await page.waitForTimeout(400);

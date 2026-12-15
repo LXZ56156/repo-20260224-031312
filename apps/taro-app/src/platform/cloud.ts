@@ -409,3 +409,29 @@ export async function fetchMyPerformanceStats(
   }
   return computePersonalPerformance(history, playerName, window);
 }
+
+export interface RemoteUserProfile {
+  nickName: string;
+  gender: 'male' | 'female' | 'unknown';
+  avatar: string;
+}
+
+export async function cloudGetUserProfile(): Promise<CloudResult<{ profile: RemoteUserProfile | null }>> {
+  if (isH5Preview()) {
+    return { ok: true, offlineFallback: true, data: { profile: null } };
+  }
+  return callCloudFunction<{ profile: RemoteUserProfile | null }>('getUserProfile', {});
+}
+
+export async function cloudSaveUserProfile(payload: {
+  nickName: string;
+  gender: 'male' | 'female';
+  avatar?: string;
+}): Promise<CloudResult<{ profileId?: string; syncedTournamentCount?: number }>> {
+  return callCloudFunction('saveUserProfile', {
+    nickName: payload.nickName,
+    nickname: payload.nickName,
+    gender: payload.gender,
+    avatar: payload.avatar || ''
+  });
+}
