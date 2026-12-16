@@ -137,14 +137,14 @@ export default function WaterPage() {
               {entries.length > 0 && (
                 <Text
                   onClick={handleReset}
-                  className='px-2.5 py-1.5 rounded-full bg-court-soft text-court-muted text-[11px] font-bold whitespace-nowrap active:opacity-70'
+                  className='px-2.5 py-1 rounded-full bg-white text-court-muted border border-court-line text-[11px] font-bold whitespace-nowrap active:opacity-70'
                 >
                   清空
                 </Text>
               )}
               <Text
                 onClick={handleCopy}
-                className='px-3 py-1.5 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold border border-brand-100 whitespace-nowrap active:opacity-70'
+                className='px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold border border-brand-200 whitespace-nowrap active:opacity-70'
               >
                 复制结算
               </Text>
@@ -155,7 +155,7 @@ export default function WaterPage() {
             {balances.map((row) => (
               <View
                 key={row.id}
-                className='px-3 py-2.5 rounded-control bg-court-soft border border-court-line/80 flex items-center justify-between gap-2'
+                className='px-3 py-2.5 rounded-control bg-white/95 border border-court-line flex items-center justify-between gap-2'
               >
                 <Text className='text-[13px] font-extrabold text-court-ink truncate'>{row.name}</Text>
                 <Text
@@ -199,14 +199,14 @@ export default function WaterPage() {
             <Text className='block text-[11px] font-bold text-brand-700 tabular-nums'>
               胜方（+{stake}瓶，最多选 2 人）
             </Text>
-            <View className='flex flex-wrap gap-1.5'>
+            <View className='grid grid-cols-4 gap-1.5'>
               {players.map((p) => {
                 const active = winners.includes(p.id);
                 return (
                   <Text
                     key={`w_${p.id}`}
                     onClick={() => togglePick(p.id, 'winner')}
-                    className={`px-3 py-1.5 rounded-full text-[12px] font-bold border whitespace-nowrap transition-all duration-150 active:scale-95 ${
+                    className={`px-1.5 py-1.5 text-center rounded-full text-[12px] font-bold border truncate transition-all duration-150 active:scale-95 ${
                       active
                         ? 'bg-brand-500 text-white border-brand-500 shadow-card'
                         : 'bg-court-soft text-court-ink border-court-line'
@@ -223,14 +223,14 @@ export default function WaterPage() {
             <Text className='block text-[11px] font-bold text-accent-rose tabular-nums'>
               负方（-{stake}瓶，最多选 2 人）
             </Text>
-            <View className='flex flex-wrap gap-1.5'>
+            <View className='grid grid-cols-4 gap-1.5'>
               {players.map((p) => {
                 const active = losers.includes(p.id);
                 return (
                   <Text
                     key={`l_${p.id}`}
                     onClick={() => togglePick(p.id, 'loser')}
-                    className={`px-3 py-1.5 rounded-full text-[12px] font-bold border whitespace-nowrap transition-all duration-150 active:scale-95 ${
+                    className={`px-1.5 py-1.5 text-center rounded-full text-[12px] font-bold border truncate transition-all duration-150 active:scale-95 ${
                       active
                         ? 'bg-accent-rose text-white border-accent-rose shadow-card'
                         : 'bg-court-soft text-court-ink border-court-line'

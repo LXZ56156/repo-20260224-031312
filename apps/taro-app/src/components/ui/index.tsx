@@ -25,9 +25,9 @@ const BTN_VARIANT: Record<ButtonVariant, string> = {
 };
 
 const BTN_SIZE: Record<ButtonSize, string> = {
-  sm: 'h-[38px] leading-[36px] px-3.5 text-[13px] rounded-control',
-  md: 'h-[44px] leading-[42px] px-4 text-[14px] rounded-control',
-  lg: 'h-[48px] leading-[46px] px-5 text-[15px] rounded-2xl'
+  sm: 'h-[38px] px-3.5 text-[13px] rounded-control',
+  md: 'h-[44px] px-4 text-[14px] rounded-control',
+  lg: 'h-[48px] px-5 text-[15px] rounded-2xl'
 };
 
 export function AppButton({
@@ -46,7 +46,7 @@ export function AppButton({
       disabled={disabled}
       onClick={disabled ? undefined : onClick}
       className={`app-btn ${BTN_VARIANT[variant]} ${BTN_SIZE[size]} ${
-        block ? 'w-full' : ''
+        block ? 'app-btn-block' : ''
       } ${disabled ? 'app-btn-disabled' : ''} ${className}`}
     >
       {children}
@@ -157,32 +157,34 @@ export function SegmentTabs<T extends string>({
   const count = Math.max(1, options.length);
 
   return (
-    <View className='relative p-1 rounded-2xl bg-slate-200/65 border border-court-line/70 flex items-center'>
-      <View
-        className='seg-indicator absolute top-1 bottom-1 left-1 rounded-xl bg-white shadow-card border border-court-line/60 pointer-events-none'
-        style={{
-          width: `calc((100% - 8px) / ${count})`,
-          transform: `translateX(${activeIdx * 100}%)`
-        }}
-      />
-      {options.map((opt) => {
-        const active = opt.key === value;
-        return (
-          <View
-            key={opt.key}
-            onClick={() => onChange(opt.key)}
-            className='relative z-10 flex-1 h-[38px] rounded-xl flex items-center justify-center'
-          >
-            <Text
-              className={`text-[13px] whitespace-nowrap transition-colors duration-150 ${
-                active ? 'font-extrabold text-brand-700' : 'font-semibold text-court-muted'
-              }`}
+    <View className='p-1 rounded-2xl bg-slate-200/70 border border-court-line'>
+      <View className='relative flex items-center'>
+        <View
+          className='seg-indicator absolute top-0 bottom-0 left-0 rounded-xl bg-white shadow-card border border-court-line/70 pointer-events-none'
+          style={{
+            width: `${100 / count}%`,
+            transform: `translateX(${activeIdx * 100}%)`
+          }}
+        />
+        {options.map((opt) => {
+          const active = opt.key === value;
+          return (
+            <View
+              key={opt.key}
+              onClick={() => onChange(opt.key)}
+              className='relative z-10 flex-1 h-[38px] rounded-xl flex items-center justify-center'
             >
-              {opt.label}
-            </Text>
-          </View>
-        );
-      })}
+              <Text
+                className={`text-[13px] whitespace-nowrap transition-colors duration-150 ${
+                  active ? 'font-extrabold text-brand-700' : 'font-semibold text-court-muted'
+                }`}
+              >
+                {opt.label}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -196,16 +198,9 @@ export function ToggleSwitch({ checked, onChange }: ToggleSwitchProps) {
   return (
     <View
       onClick={() => onChange(!checked)}
-      className={`w-[48px] h-[28px] rounded-full p-0.5 transition-colors duration-200 flex items-center flex-shrink-0 ${
-        checked ? 'bg-brand-500' : 'bg-slate-300'
-      }`}
+      className={`toggle-track ${checked ? 'bg-brand-500' : 'bg-slate-300'}`}
     >
-      <View
-        className='w-[24px] h-[24px] rounded-full bg-white shadow-card transition-transform duration-200'
-        style={{
-          transform: checked ? 'translateX(20px)' : 'translateX(0px)'
-        }}
-      />
+      <View className={`toggle-thumb ${checked ? 'toggle-thumb-on' : ''}`} />
     </View>
   );
 }

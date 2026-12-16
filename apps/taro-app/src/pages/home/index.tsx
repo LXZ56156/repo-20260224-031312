@@ -220,7 +220,7 @@ export default function HomePage() {
                   {activeMatch.finishedMatches} / {activeMatch.totalMatches} 场 ({progressPct}%)
                 </Text>
               </View>
-              <View className='h-2 rounded-full bg-slate-100 overflow-hidden'>
+              <View className='h-2 rounded-full bg-slate-200/75 overflow-hidden'>
                 <View
                   className='h-full rounded-full hero-progress-fill'
                   style={{ width: `${progressPct}%` }}
@@ -262,14 +262,14 @@ export default function HomePage() {
         <View className='space-y-2.5 reveal reveal-2'>
           <SectionHeader title='场边快捷入口' />
           <View className='grid grid-cols-2 gap-2.5'>
-            <SurfaceCard onClick={goLaunch} className='p-3.5'>
+            <SurfaceCard onClick={goLaunch} className='p-3'>
               <View className='flex items-center justify-between'>
-                <View className='w-9 h-9 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center'>
+                <View className='w-9 h-9 rounded-xl bg-brand-50 border border-brand-200/80 flex items-center justify-center'>
                   <Text className='text-[16px] font-black text-brand-600'>＋</Text>
                 </View>
-                <Text className='text-[15px] font-bold text-slate-300'>›</Text>
+                <Text className='text-[15px] font-bold text-slate-400'>›</Text>
               </View>
-              <Text className='block mt-2.5 text-[15px] font-extrabold text-court-ink whitespace-nowrap'>
+              <Text className='block mt-2 text-[15px] font-extrabold text-court-ink whitespace-nowrap'>
                 发起新比赛
               </Text>
               <Text className='block mt-0.5 text-[11px] text-court-muted whitespace-nowrap'>
@@ -277,14 +277,14 @@ export default function HomePage() {
               </Text>
             </SurfaceCard>
 
-            <SurfaceCard onClick={goStats} className='p-3.5'>
+            <SurfaceCard onClick={goStats} className='p-3'>
               <View className='flex items-center justify-between'>
-                <View className='w-9 h-9 rounded-xl bg-amber-50 border border-amber-200/80 flex items-center justify-center'>
+                <View className='w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center'>
                   <Text className='text-[15px] font-black text-accent-gold'>★</Text>
                 </View>
-                <Text className='text-[15px] font-bold text-slate-300'>›</Text>
+                <Text className='text-[15px] font-bold text-slate-400'>›</Text>
               </View>
-              <Text className='block mt-2.5 text-[15px] font-extrabold text-court-ink whitespace-nowrap'>
+              <Text className='block mt-2 text-[15px] font-extrabold text-court-ink whitespace-nowrap'>
                 我的战绩
               </Text>
               <Text className='block mt-0.5 text-[11px] text-court-muted whitespace-nowrap'>
@@ -292,14 +292,14 @@ export default function HomePage() {
               </Text>
             </SurfaceCard>
 
-            <SurfaceCard onClick={goAACalc} className='p-3.5'>
+            <SurfaceCard onClick={goAACalc} className='p-3'>
               <View className='flex items-center justify-between'>
-                <View className='w-9 h-9 rounded-xl bg-accent-blueSoft border border-blue-200/80 flex items-center justify-center'>
+                <View className='w-9 h-9 rounded-xl bg-accent-blueSoft border border-blue-200 flex items-center justify-center'>
                   <Text className='text-[14px] font-black text-accent-blue'>¥</Text>
                 </View>
-                <Text className='text-[15px] font-bold text-slate-300'>›</Text>
+                <Text className='text-[15px] font-bold text-slate-400'>›</Text>
               </View>
-              <Text className='block mt-2.5 text-[15px] font-extrabold text-court-ink whitespace-nowrap'>
+              <Text className='block mt-2 text-[15px] font-extrabold text-court-ink whitespace-nowrap'>
                 费用 AA 计算
               </Text>
               <Text className='block mt-0.5 text-[11px] text-court-muted whitespace-nowrap'>
@@ -307,14 +307,14 @@ export default function HomePage() {
               </Text>
             </SurfaceCard>
 
-            <SurfaceCard onClick={goWater} className='p-3.5'>
+            <SurfaceCard onClick={goWater} className='p-3'>
               <View className='flex items-center justify-between'>
-                <View className='w-9 h-9 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center'>
+                <View className='w-9 h-9 rounded-xl bg-brand-50 border border-brand-200/80 flex items-center justify-center'>
                   <Text className='text-[14px] font-black text-brand-600'>水</Text>
                 </View>
-                <Text className='text-[15px] font-bold text-slate-300'>›</Text>
+                <Text className='text-[15px] font-bold text-slate-400'>›</Text>
               </View>
-              <Text className='block mt-2.5 text-[15px] font-extrabold text-court-ink whitespace-nowrap'>
+              <Text className='block mt-2 text-[15px] font-extrabold text-court-ink whitespace-nowrap'>
                 打水记账
               </Text>
               <Text className='block mt-0.5 text-[11px] text-court-muted whitespace-nowrap'>
@@ -330,11 +330,11 @@ export default function HomePage() {
             value={inviteInput}
             onInput={(e) => setInviteInput(e.detail.value)}
             placeholder='粘贴球局口令或房间号快速加入'
-            className='flex-1 min-w-0 h-[40px] px-3 rounded-control bg-court-soft border border-court-line/70 text-[12px] text-court-ink'
+            className='flex-1 min-w-0 h-[40px] px-3 rounded-control bg-court-soft border border-court-line text-[12px] text-court-ink'
           />
           <Text
             onClick={handleJoinByCode}
-            className='px-4 h-[40px] leading-[40px] rounded-control bg-brand-500 text-white text-[12px] font-bold flex-shrink-0 whitespace-nowrap shadow-card active:scale-95 transition-transform'
+            className='app-btn-primary px-4 h-[40px] leading-[40px] rounded-control text-[12px] font-bold flex-shrink-0 whitespace-nowrap active:scale-95 transition-transform'
           >
             {joining ? '加入中...' : '口令入局'}
           </Text>

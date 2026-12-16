@@ -91,14 +91,14 @@ export default function LaunchPage() {
             />
           </View>
 
-          <View className='flex items-center justify-between pt-1'>
-            <Text className='text-[13px] font-bold text-court-ink'>场地数量</Text>
-            <View className='flex items-center gap-1.5'>
+          <View className='flex items-center justify-between gap-3 pt-1'>
+            <Text className='text-[13px] font-bold text-court-ink flex-shrink-0'>场地数量</Text>
+            <View className='grid grid-cols-4 gap-1.5 w-[216px]'>
               {[1, 2, 3, 4].map((c) => (
                 <Text
                   key={c}
                   onClick={() => setCourtCount(c)}
-                  className={`px-3 py-1.5 rounded-full text-[12px] font-bold border tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
+                  className={`py-1.5 text-center rounded-full text-[12px] font-bold border tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
                     courtCount === c
                       ? 'bg-brand-500 text-white border-brand-500 shadow-card'
                       : 'bg-court-soft text-court-muted border-court-line'
@@ -110,14 +110,14 @@ export default function LaunchPage() {
             </View>
           </View>
 
-          <View className='flex items-center justify-between pt-1'>
-            <Text className='text-[13px] font-bold text-court-ink'>每局分制</Text>
-            <View className='flex items-center gap-1.5'>
+          <View className='flex items-center justify-between gap-3 pt-1'>
+            <Text className='text-[13px] font-bold text-court-ink flex-shrink-0'>每局分制</Text>
+            <View className='grid grid-cols-3 gap-1.5 w-[216px]'>
               {([11, 15, 21] as const).map((pts) => (
                 <Text
                   key={pts}
                   onClick={() => setPointsPerGame(pts)}
-                  className={`px-3 py-1.5 rounded-full text-[12px] font-bold border tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
+                  className={`py-1.5 text-center rounded-full text-[12px] font-bold border tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
                     pointsPerGame === pts
                       ? 'bg-brand-500 text-white border-brand-500 shadow-card'
                       : 'bg-court-soft text-court-muted border-court-line'

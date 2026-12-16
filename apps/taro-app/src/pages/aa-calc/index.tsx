@@ -125,32 +125,39 @@ export default function AACalcPage() {
             ].map((f) => (
               <View key={f.label}>
                 <Text className='block text-[11px] font-semibold text-court-muted mb-1'>{f.label}</Text>
-                <Input
-                  type='digit'
-                  value={f.val}
-                  placeholder='0.00'
-                  onInput={(e) => f.set(e.detail.value)}
-                  className='h-[42px] px-2.5 rounded-control bg-court-soft border border-court-line text-[15px] font-extrabold text-court-ink tabular-nums'
-                />
+                <View className='flex items-center h-[42px] px-2.5 rounded-control bg-court-soft border border-court-line'>
+                  <Text className='text-[12px] font-bold text-court-muted mr-1 flex-shrink-0'>¥</Text>
+                  <Input
+                    type='digit'
+                    value={f.val}
+                    placeholder='0.00'
+                    onInput={(e) => f.set(e.detail.value)}
+                    className='flex-1 min-w-0 h-full text-[15px] font-extrabold text-court-ink tabular-nums'
+                  />
+                </View>
               </View>
             ))}
           </View>
 
-          <View className='mt-3.5 pt-3 border-t border-court-line/70 flex flex-wrap items-center gap-1.5'>
-            <Text className='text-[11px] font-semibold text-court-muted mr-0.5'>场租快填</Text>
-            {['120', '160', '200', '240'].map((v) => (
-              <Text
-                key={`c_${v}`}
-                onClick={() => setCourtFee(v)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
-                  courtFee === v
-                    ? 'bg-brand-500 text-white border-brand-500 shadow-card'
-                    : 'bg-court-soft text-court-muted border-court-line'
-                }`}
-              >
-                ¥{v}
-              </Text>
-            ))}
+          <View className='mt-3.5 pt-3 border-t border-court-line/80 flex items-center gap-2'>
+            <Text className='text-[11px] font-semibold text-court-muted flex-shrink-0 whitespace-nowrap'>
+              场租快填
+            </Text>
+            <View className='grid grid-cols-4 gap-1.5 flex-1'>
+              {['120', '160', '200', '240'].map((v) => (
+                <Text
+                  key={`c_${v}`}
+                  onClick={() => setCourtFee(v)}
+                  className={`py-1 text-center rounded-full text-[11px] font-bold border tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
+                    courtFee === v
+                      ? 'bg-brand-500 text-white border-brand-500 shadow-card'
+                      : 'bg-court-soft text-court-muted border-court-line'
+                  }`}
+                >
+                  ¥{v}
+                </Text>
+              ))}
+            </View>
           </View>
         </SurfaceCard>
 

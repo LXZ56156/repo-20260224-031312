@@ -11,6 +11,40 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* 补齐 preflight: false 下的双端基础盒模型与边框样式（修复全站 border 隐形与 Weapp 宽度溢出） */
+page,
+view,
+text,
+scroll-view,
+input,
+textarea,
+button,
+image,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+.border {
+  border-style: solid;
+}
+
+.border-t {
+  border-top-style: solid;
+}
+
+.border-b {
+  border-bottom-style: solid;
+}
+
+.border-l {
+  border-left-style: solid;
+}
+
+.border-r {
+  border-right-style: solid;
+}
+
 /* 去除小程序与 H5 button 默认边框干扰 */
 button::after {
   border: none;
@@ -19,6 +53,18 @@ button::after {
 textarea {
   resize: none;
   background: transparent;
+}
+
+/* 修复 Taro H5 <Input> 内部 weui-input 文字偏上，与左侧 ¥ / 右侧按钮严格垂直居中 */
+taro-input-core {
+  display: flex;
+  align-items: center;
+}
+
+taro-input-core .weui-input {
+  width: 100%;
+  height: 100%;
+  line-height: normal;
 }
 
 .tabular-nums {
@@ -96,6 +142,11 @@ textarea {
    ============================================================ */
 .app-btn {
   margin: 0 !important;
+  width: auto;
+  min-width: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  line-height: 1;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -107,6 +158,37 @@ textarea {
   border-style: solid;
   border-width: 1px;
   transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), filter 120ms ease, box-shadow 160ms ease, background-color 140ms ease;
+}
+
+.app-btn-block {
+  width: 100% !important;
+  display: flex;
+}
+
+/* 双端一致 ToggleSwitch（同管线 pxtransform，杜绝 Weapp 大屏滑块位移偏差） */
+.toggle-track {
+  width: 48px;
+  height: 28px;
+  padding: 2px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: background-color 200ms ease;
+}
+
+.toggle-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background-color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+  transition: transform 200ms cubic-bezier(0.34, 1.4, 0.64, 1);
+  transform: translateX(0);
+}
+
+.toggle-thumb-on {
+  transform: translateX(20px);
 }
 
 .app-btn:active {

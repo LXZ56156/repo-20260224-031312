@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, Input } from '@tarojs/components';
+import { View, Text, Input, ScrollView } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { GenderBadge } from '@/components/GenderBadge';
@@ -147,23 +147,32 @@ export default function StatsPage() {
         />
 
         {playerCandidates.length > 1 && (
-          <View className='flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5'>
-            <Text className='text-[11px] font-bold text-court-muted mr-0.5 flex-shrink-0 whitespace-nowrap'>
+          <View className='flex items-center gap-2'>
+            <Text className='text-[11px] font-bold text-court-muted flex-shrink-0 whitespace-nowrap'>
               视角
             </Text>
-            {playerCandidates.slice(0, 6).map((name) => (
-              <Text
-                key={name}
-                onClick={() => setSelectedPlayer(name)}
-                className={`px-3 py-1.5 rounded-full text-[11px] font-bold border whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
-                  selectedPlayer === name
-                    ? 'bg-brand-500 text-white border-brand-500 shadow-card'
-                    : 'bg-white text-court-muted border-court-line'
-                }`}
-              >
-                {name}
-              </Text>
-            ))}
+            <ScrollView
+              scrollX
+              enableFlex
+              showScrollbar={false}
+              className='flex-1 min-w-0 whitespace-nowrap no-scrollbar'
+            >
+              <View className='inline-flex items-center gap-1.5 pr-4 pb-0.5'>
+                {playerCandidates.slice(0, 6).map((name) => (
+                  <Text
+                    key={name}
+                    onClick={() => setSelectedPlayer(name)}
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold border whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
+                      selectedPlayer === name
+                        ? 'bg-brand-500 text-white border-brand-500 shadow-card'
+                        : 'bg-white text-court-muted border-court-line'
+                    }`}
+                  >
+                    {name}
+                  </Text>
+                ))}
+              </View>
+            </ScrollView>
           </View>
         )}
 
@@ -171,7 +180,7 @@ export default function StatsPage() {
         <SurfaceCard variant='hero' className='p-5 reveal reveal-1'>
           <View className='flex items-center justify-between gap-2.5'>
             <View className='flex items-center gap-3 min-w-0 flex-1'>
-              <View className='w-[44px] h-[44px] rounded-full bg-brand-50 border border-brand-200 flex items-center justify-center flex-shrink-0 shadow-card'>
+              <View className='w-[44px] h-[44px] rounded-full bg-white border border-brand-200 flex items-center justify-center flex-shrink-0 shadow-card'>
                 <Text className='text-[16px] font-black text-brand-700'>
                   {getProfileInitials(selectedPlayer || userProfile.nickName)}
                 </Text>
@@ -281,7 +290,7 @@ export default function StatsPage() {
                     ? 'bg-brand-500 text-white'
                     : res === false
                     ? 'bg-rose-400 text-white'
-                    : 'bg-slate-200/70 text-slate-400';
+                    : 'bg-white/85 text-slate-400 border border-court-line';
                 return (
                   <View
                     key={idx}

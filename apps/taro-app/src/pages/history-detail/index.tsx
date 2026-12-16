@@ -218,17 +218,17 @@ export default function HistoryDetailPage() {
                     生成战报图
                   </Text>
                 </View>
-                <View className='grid grid-cols-3 gap-2'>
+                <View className='grid grid-cols-3 gap-2 items-end pt-1'>
                   {[standings[1], standings[0], standings[2]].map((row, idx) => {
                     const rank = idx === 1 ? 1 : idx === 0 ? 2 : 3;
                     const diff = row.pointDiff > 0 ? `+${row.pointDiff}` : `${row.pointDiff}`;
                     return (
                       <View
                         key={row.player.id}
-                        className={`rounded-control p-2.5 text-center border ${
+                        className={`rounded-control text-center border ${
                           rank === 1
-                            ? 'bg-white border-amber-300 shadow-card'
-                            : 'bg-white/90 border-court-line'
+                            ? 'bg-white border-amber-300 shadow-card px-2.5 py-3.5'
+                            : 'bg-white/95 border-court-line px-2 py-2.5'
                         }`}
                       >
                         <View
@@ -245,8 +245,15 @@ export default function HistoryDetailPage() {
                         <Text className='block mt-1.5 text-[13px] font-extrabold text-court-ink truncate'>
                           {row.player.name}
                         </Text>
-                        <Text className='block mt-0.5 text-[11px] text-court-muted tabular-nums'>
-                          {row.wins}胜{row.losses}负 ({diff})
+                        <Text className='block mt-0.5 text-[11px] font-semibold text-court-body tabular-nums whitespace-nowrap'>
+                          {row.wins}胜{row.losses}负
+                        </Text>
+                        <Text
+                          className={`block text-[11px] font-extrabold tabular-nums whitespace-nowrap ${
+                            row.pointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
+                          }`}
+                        >
+                          {diff} 净胜
                         </Text>
                       </View>
                     );
