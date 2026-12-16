@@ -21,10 +21,11 @@ src/
 │   ├── cloud.ts            # CloudBase 幂等桥接（H5 自动降级本地 mock，Weapp 调用真实云函数）
 │   └── posterCanvas.ts     # 双端离屏 750px 高清战报长图渲染（H5 PNG 下载 / Weapp 离屏 2D Canvas 保存相册）
 ├── components/     # 跨端共享组件
-│   ├── ui/                 # 8 大 Design System 原语库
+│   ├── ui/                 # 9 大 Design System 原语库（含 ToggleSwitch 与滑动 SegmentTabs）
 │   ├── SafeNavBar.tsx      # 双端胶囊安全区导航栏（Weapp 动态读取系统胶囊，H5 1:1 模拟）
 │   ├── GenderBadge.tsx     # 性别徽章（颜色 + 符号双编码）
-│   └── SyncStatusBadge.tsx # 乐观云同步状态胶囊
+│   └── SyncStatusBadge.tsx # 乐观云同步状态胶囊（含呼吸灯）
+├── app.css         # 主分支玉绿表面类、跨端 .app-btn-* 按钮样式与 GPU 合成微动效系统
 └── pages/          # 8 个业务页面（home / launch / lobby / match / aa-calc / water / stats / history-detail）
 ```
 
