@@ -78,45 +78,45 @@ export default function AACalcPage() {
       <SafeNavBar title='费用 AA 计算' showBack subtitle='整数“分”精确守恒 · 不代收款' />
 
       <View className='px-4 pt-4 space-y-4'>
-        {/* Dark Court Pine 账单总览 Hero */}
-        <SurfaceCard variant='hero-dark' className='p-5'>
+        {/* 轻专业玉绿账单总览 Hero */}
+        <SurfaceCard variant='hero' className='p-5 reveal reveal-1'>
           <View className='flex items-end justify-between gap-3'>
             <View>
-              <Text className='block text-[11px] font-bold tracking-[0.12em] text-brand-100 uppercase'>
-                TOTAL BILL · {result.ok ? result.memberCount : anonymousCount} 人
+              <Text className='block text-[12px] font-bold text-brand-700'>
+                本场总费用 · {result.ok ? result.memberCount : anonymousCount} 人
               </Text>
-              <Text className='block mt-1.5 text-[34px] font-black text-white leading-none tabular-nums'>
+              <Text className='block mt-1.5 text-[34px] font-black text-court-ink leading-none tabular-nums'>
                 ¥{result.ok ? result.totalText : '0.00'}
               </Text>
             </View>
-            <View className='px-3.5 py-2 rounded-2xl bg-white/12 border border-white/15 text-right'>
-              <Text className='block text-[10px] text-brand-100'>人均约</Text>
-              <Text className='block mt-0.5 text-[18px] font-black text-amber-300 tabular-nums'>
+            <View className='px-3.5 py-2 rounded-2xl bg-white/95 border border-brand-200/80 shadow-card text-right'>
+              <Text className='block text-[10px] font-semibold text-court-muted'>人均约</Text>
+              <Text className='block mt-0.5 text-[18px] font-black text-brand-600 tabular-nums'>
                 ¥{result.ok ? result.perPersonApproxText : '0.00'}
               </Text>
             </View>
           </View>
 
           {result.ok && result.payerName && (
-            <View className='mt-3.5 px-3 py-2 rounded-control bg-white/10 border border-white/15 text-brand-50 text-[12px] font-semibold tabular-nums'>
+            <View className='mt-3.5 px-3 py-2 rounded-control bg-white/90 border border-brand-100 text-brand-700 text-[12px] font-semibold tabular-nums'>
               垫付人：{result.payerName}（净应收 ¥{result.payerReceivableText}）
             </View>
           )}
 
           {!result.ok && (
-            <View className='mt-3.5 px-3 py-2 rounded-control bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[12px] font-semibold'>
+            <View className='mt-3.5 px-3 py-2 rounded-control bg-rose-50 border border-rose-200 text-rose-600 text-[12px] font-semibold'>
               {result.error}
             </View>
           )}
 
-          <Text className='block mt-3 text-[11px] text-brand-100/80'>
+          <Text className='block mt-3 text-[11px] text-court-muted'>
             {result.ok ? result.remainderRuleText : '仅作费用分摊提示，不含代收款'}
           </Text>
         </SurfaceCard>
 
         {/* 费用输入 */}
-        <SurfaceCard className='p-4'>
-          <SectionHeader title='费用明细（元）' kicker='EXPENSES' className='mb-3 !px-0' />
+        <SurfaceCard className='p-4 reveal reveal-2'>
+          <SectionHeader title='费用明细（元）' className='mb-3 !px-0' />
           <View className='grid grid-cols-3 gap-2.5'>
             {[
               { label: '场租', val: courtFee, set: setCourtFee },
@@ -142,9 +142,9 @@ export default function AACalcPage() {
               <Text
                 key={`c_${v}`}
                 onClick={() => setCourtFee(v)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border tabular-nums whitespace-nowrap ${
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
                   courtFee === v
-                    ? 'bg-brand-600 text-white border-brand-600'
+                    ? 'bg-brand-500 text-white border-brand-500 shadow-card'
                     : 'bg-court-soft text-court-muted border-court-line'
                 }`}
               >

@@ -147,15 +147,17 @@ export default function StatsPage() {
         />
 
         {playerCandidates.length > 1 && (
-          <View className='flex flex-wrap items-center gap-1.5'>
-            <Text className='text-[11px] font-bold text-court-muted mr-1'>统计视角</Text>
+          <View className='flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5'>
+            <Text className='text-[11px] font-bold text-court-muted mr-0.5 flex-shrink-0 whitespace-nowrap'>
+              视角
+            </Text>
             {playerCandidates.slice(0, 6).map((name) => (
               <Text
                 key={name}
                 onClick={() => setSelectedPlayer(name)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-full text-[11px] font-bold border whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
                   selectedPlayer === name
-                    ? 'bg-court-ink text-white border-court-ink'
+                    ? 'bg-brand-500 text-white border-brand-500 shadow-card'
                     : 'bg-white text-court-muted border-court-line'
                 }`}
               >
@@ -165,54 +167,49 @@ export default function StatsPage() {
           </View>
         )}
 
-        {/* Dark Court Pine Hero 战绩卡 */}
-        <SurfaceCard variant='hero-dark' className='p-5'>
-          <View className='flex items-center justify-between gap-2'>
-            <View className='flex items-center gap-2.5 min-w-0 flex-1'>
-              <View className='w-[40px] h-[40px] rounded-full bg-white/15 border border-white/25 flex items-center justify-center flex-shrink-0'>
-                <Text className='text-[15px] font-black text-amber-300'>
+        {/* 轻专业玉绿个人战绩 Hero 卡（修复姓名截断，信息层次清晰） */}
+        <SurfaceCard variant='hero' className='p-5 reveal reveal-1'>
+          <View className='flex items-center justify-between gap-2.5'>
+            <View className='flex items-center gap-3 min-w-0 flex-1'>
+              <View className='w-[44px] h-[44px] rounded-full bg-brand-50 border border-brand-200 flex items-center justify-center flex-shrink-0 shadow-card'>
+                <Text className='text-[16px] font-black text-brand-700'>
                   {getProfileInitials(selectedPlayer || userProfile.nickName)}
                 </Text>
               </View>
               <View className='min-w-0 flex-1'>
-                <Text className='block text-[10px] font-bold tracking-[0.14em] text-amber-300 uppercase whitespace-nowrap'>
-                  PLAYER STATS
-                </Text>
-                <View className='flex items-center gap-1.5 mt-0.5'>
-                  <Text className='text-[17px] font-extrabold text-white truncate'>
+                <View className='flex items-center gap-1.5'>
+                  <Text className='text-[18px] font-extrabold text-court-ink truncate'>
                     {selectedPlayer || '我的战绩'}
                   </Text>
                   {selectedPlayer === userProfile.nickName && userProfile.gender !== 'unknown' && (
                     <GenderBadge gender={userProfile.gender} compact />
                   )}
                 </View>
+                <Text className='inline-block mt-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/80 text-[10px] font-bold'>
+                  {streakBadge}
+                </Text>
               </View>
             </View>
-            <View className='flex items-center gap-1.5 flex-shrink-0'>
-              <Text className='px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/12 text-amber-300 whitespace-nowrap'>
-                {streakBadge}
-              </Text>
-              <Text
-                onClick={handleOpenProfileEditor}
-                className='px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/12 text-white border border-white/20 whitespace-nowrap active:opacity-80'
-              >
-                {editingProfile ? '收起' : '名片'}
-              </Text>
-            </View>
+            <Text
+              onClick={handleOpenProfileEditor}
+              className='px-3 py-1.5 rounded-full text-[11px] font-bold bg-white text-brand-700 border border-brand-200 shadow-card whitespace-nowrap flex-shrink-0 active:scale-95 transition-transform'
+            >
+              {editingProfile ? '收起' : '名片'}
+            </Text>
           </View>
 
           {editingProfile && (
-            <View className='mt-3.5 p-3 rounded-control bg-black/25 border border-white/15 space-y-2.5'>
+            <View className='sheet-up mt-3.5 p-3 rounded-control bg-white border border-brand-200/80 space-y-2.5 shadow-card'>
               <View className='flex items-center justify-between'>
-                <Text className='text-[12px] font-bold text-white'>我的球友名片</Text>
-                <Text className='text-[11px] text-brand-100/80'>同步用于混双均衡排阵</Text>
+                <Text className='text-[12px] font-bold text-court-ink'>我的球友名片</Text>
+                <Text className='text-[11px] text-court-muted'>同步用于混双均衡排阵</Text>
               </View>
               <Input
                 value={draftName}
                 maxlength={20}
                 onInput={(e) => setDraftName(e.detail.value)}
                 placeholder='输入球友昵称'
-                className='h-[38px] px-3 rounded-lg bg-white/12 text-white text-[13px]'
+                className='h-[38px] px-3 rounded-lg bg-court-soft border border-court-line text-court-ink text-[13px]'
               />
               <View className='flex items-center justify-between gap-2'>
                 <View className='flex items-center gap-2'>
@@ -220,12 +217,12 @@ export default function StatsPage() {
                     <Text
                       key={g}
                       onClick={() => setDraftGender(g)}
-                      className={`px-3 py-1.5 rounded-lg text-[12px] font-bold whitespace-nowrap ${
+                      className={`px-3 py-1.5 rounded-lg text-[12px] font-bold whitespace-nowrap transition-colors ${
                         draftGender === g
                           ? g === 'male'
                             ? 'bg-accent-blue text-white'
                             : 'bg-accent-rose text-white'
-                          : 'bg-white/10 text-brand-100'
+                          : 'bg-court-soft text-court-muted border border-court-line'
                       }`}
                     >
                       {g === 'male' ? '♂ 男生' : '♀ 女生'}
@@ -234,7 +231,7 @@ export default function StatsPage() {
                 </View>
                 <Text
                   onClick={handleSaveProfile}
-                  className='px-3.5 py-1.5 rounded-lg text-[12px] font-extrabold bg-accent-amber text-court-ink whitespace-nowrap active:opacity-80'
+                  className='app-btn-primary px-3.5 py-1.5 rounded-lg text-[12px] font-bold whitespace-nowrap active:scale-95 transition-transform'
                 >
                   {savingProfile ? '保存中...' : '保存名片'}
                 </Text>
@@ -242,25 +239,25 @@ export default function StatsPage() {
             </View>
           )}
 
-          <View className='mt-5 flex items-end justify-between gap-3'>
+          <View className='mt-4 p-3.5 rounded-control bg-white/90 border border-court-line/80 flex items-end justify-between gap-3'>
             <View>
-              <Text className='block text-[11px] text-brand-100/80'>综合胜率</Text>
-              <Text className='block text-[38px] leading-none font-black text-white tabular-nums mt-1'>
+              <Text className='block text-[11px] font-semibold text-court-muted'>综合胜率</Text>
+              <Text className='block text-[36px] leading-none font-black text-brand-600 tabular-nums mt-1'>
                 {winPct}%
               </Text>
             </View>
             <View className='flex items-center gap-4 text-right'>
               <View>
-                <Text className='block text-[11px] text-brand-100/80'>胜 / 负</Text>
-                <Text className='block text-[16px] font-extrabold text-white tabular-nums mt-0.5'>
+                <Text className='block text-[11px] text-court-muted'>胜 / 负</Text>
+                <Text className='block text-[16px] font-extrabold text-court-ink tabular-nums mt-0.5'>
                   {stats.wins}胜 {stats.losses}负
                 </Text>
               </View>
               <View>
-                <Text className='block text-[11px] text-brand-100/80'>总净胜分</Text>
+                <Text className='block text-[11px] text-court-muted'>总净胜分</Text>
                 <Text
                   className={`block text-[16px] font-extrabold tabular-nums mt-0.5 ${
-                    stats.pointDiff >= 0 ? 'text-amber-300' : 'text-rose-300'
+                    stats.pointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
                   }`}
                 >
                   {diffLabel}
@@ -269,10 +266,10 @@ export default function StatsPage() {
             </View>
           </View>
 
-          <View className='mt-5 pt-4 border-t border-white/15'>
-            <View className='flex items-center justify-between text-[11px] text-brand-100/80 mb-2'>
+          <View className='mt-3.5 pt-3 border-t border-brand-100'>
+            <View className='flex items-center justify-between text-[11px] text-court-muted mb-2'>
               <Text>近 10 场走势（新 → 旧）</Text>
-              <Text className='tabular-nums text-white font-bold'>
+              <Text className='tabular-nums text-court-ink font-bold'>
                 {stats.last10.wins}胜 {stats.last10.losses}负
               </Text>
             </View>
@@ -281,10 +278,10 @@ export default function StatsPage() {
                 const res = stats.last10.results[idx];
                 const cls =
                   res === true
-                    ? 'bg-accent-amber text-court-ink'
+                    ? 'bg-brand-500 text-white'
                     : res === false
                     ? 'bg-rose-400 text-white'
-                    : 'bg-white/10 text-white/40';
+                    : 'bg-slate-200/70 text-slate-400';
                 return (
                   <View
                     key={idx}

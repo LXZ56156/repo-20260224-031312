@@ -123,7 +123,7 @@ export default function WaterPage() {
 
       <View className='px-4 pt-4 space-y-4'>
         {/* 净胜瓶数总览 */}
-        <SurfaceCard variant='elevated' className='p-4 space-y-3'>
+        <SurfaceCard variant='hero' className='p-4 space-y-3 reveal reveal-1'>
           <View className='flex items-center justify-between gap-2'>
             <View>
               <Text className='block text-[15px] font-extrabold text-court-ink tabular-nums'>
@@ -175,7 +175,7 @@ export default function WaterPage() {
         </SurfaceCard>
 
         {/* 极速记一笔 */}
-        <SurfaceCard className='p-4 border-brand-100 space-y-3.5'>
+        <SurfaceCard className='p-4 space-y-3.5 reveal reveal-2'>
           <View className='flex items-center justify-between'>
             <Text className='text-[15px] font-extrabold text-court-ink'>快记一局</Text>
             <View className='flex items-center gap-1.5'>
@@ -183,9 +183,9 @@ export default function WaterPage() {
                 <Text
                   key={n}
                   onClick={() => setStake(n)}
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold border tabular-nums whitespace-nowrap ${
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold border tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
                     stake === n
-                      ? 'bg-brand-600 text-white border-brand-600'
+                      ? 'bg-brand-500 text-white border-brand-500 shadow-card'
                       : 'bg-court-soft text-court-muted border-court-line'
                   }`}
                 >
@@ -206,9 +206,9 @@ export default function WaterPage() {
                   <Text
                     key={`w_${p.id}`}
                     onClick={() => togglePick(p.id, 'winner')}
-                    className={`px-3 py-1.5 rounded-full text-[12px] font-bold border whitespace-nowrap ${
+                    className={`px-3 py-1.5 rounded-full text-[12px] font-bold border whitespace-nowrap transition-all duration-150 active:scale-95 ${
                       active
-                        ? 'bg-brand-600 text-white border-brand-600 shadow-card'
+                        ? 'bg-brand-500 text-white border-brand-500 shadow-card'
                         : 'bg-court-soft text-court-ink border-court-line'
                     }`}
                   >
@@ -230,7 +230,7 @@ export default function WaterPage() {
                   <Text
                     key={`l_${p.id}`}
                     onClick={() => togglePick(p.id, 'loser')}
-                    className={`px-3 py-1.5 rounded-full text-[12px] font-bold border whitespace-nowrap ${
+                    className={`px-3 py-1.5 rounded-full text-[12px] font-bold border whitespace-nowrap transition-all duration-150 active:scale-95 ${
                       active
                         ? 'bg-accent-rose text-white border-accent-rose shadow-card'
                         : 'bg-court-soft text-court-ink border-court-line'
@@ -267,8 +267,8 @@ export default function WaterPage() {
 
         {/* 流水记录 */}
         {entries.length > 0 && (
-          <View className='space-y-2.5'>
-            <SectionHeader title='最近流水' kicker='LEDGER HISTORY' />
+          <View className='space-y-2.5 reveal reveal-3'>
+            <SectionHeader title='最近流水' />
             {entries.slice(0, 6).map((e, idx) => (
               <SurfaceCard
                 key={e.id}

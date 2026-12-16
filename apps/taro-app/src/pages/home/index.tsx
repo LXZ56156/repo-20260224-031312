@@ -19,21 +19,18 @@ import {
 import { useUserProfile } from '@/store/profileStore';
 import { tournamentStore } from '@/store/tournamentStore';
 
-const STATUS_BADGE: Record<TournamentSummary['status'], { label: string; cls: string; darkCls: string }> = {
+const STATUS_BADGE: Record<TournamentSummary['status'], { label: string; cls: string }> = {
   running: {
     label: '进行中',
-    cls: 'bg-brand-50 text-brand-700 border-brand-100',
-    darkCls: 'bg-accent-amber/20 text-amber-300 border-amber-400/40'
+    cls: 'bg-brand-50 text-brand-700 border-brand-200'
   },
   draft: {
     label: '待开赛',
-    cls: 'bg-amber-50 text-amber-700 border-amber-200',
-    darkCls: 'bg-white/15 text-amber-200 border-white/25'
+    cls: 'bg-amber-50 text-amber-700 border-amber-200'
   },
   finished: {
     label: '已完赛',
-    cls: 'bg-court-soft text-court-muted border-court-line',
-    darkCls: 'bg-white/15 text-brand-100 border-white/25'
+    cls: 'bg-court-soft text-court-muted border-court-line'
   }
 };
 
@@ -154,15 +151,17 @@ export default function HomePage() {
       <View className='px-4 pt-3.5 space-y-4'>
         {/* H5 折叠演示态切换器（默认隐藏，保持真实用户首屏纯净） */}
         {h5 && scenarioOpen && (
-          <View className='flex items-center justify-between px-3 py-2 rounded-control bg-court-ink text-white'>
-            <Text className='text-[11px] text-slate-300 font-semibold'>H5 预览态</Text>
+          <View className='sheet-up flex items-center justify-between px-3 py-2 rounded-control bg-white border border-brand-200 shadow-card'>
+            <Text className='text-[11px] text-court-muted font-semibold'>H5 预览态</Text>
             <View className='flex items-center gap-1.5'>
               {(['active', 'large', 'empty'] as PreviewScenario[]).map((key) => (
                 <Text
                   key={key}
                   onClick={() => setScenario(key)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${
-                    scenario === key ? 'bg-brand-500 text-white' : 'bg-white/10 text-slate-300'
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors ${
+                    scenario === key
+                      ? 'bg-brand-500 text-white shadow-card'
+                      : 'bg-court-soft text-court-muted border border-court-line'
                   }`}
                 >
                   {key === 'active' ? '常规' : key === 'large' ? '24人大局' : '空态'}
@@ -172,78 +171,86 @@ export default function HomePage() {
           </View>
         )}
 
-        {/* 主任务 Dark Court Pine Hero 卡 */}
+        {/* 主任务 轻专业玉绿 Hero 卡（承袭 main 亮色通透质感） */}
         {loading ? (
           <SurfaceCard className='p-5'>
             <Text className='text-[14px] text-court-muted'>正在加载球局...</Text>
           </SurfaceCard>
         ) : activeMatch ? (
-          <SurfaceCard variant='hero-dark' className='p-5 relative overflow-hidden'>
+          <SurfaceCard variant='hero' className='p-4 relative overflow-hidden reveal reveal-1'>
             <View className='flex items-center justify-between gap-2'>
-              <View className='flex items-center gap-1.5'>
-                <View className='w-2 h-2 rounded-full bg-accent-amber' />
-                <Text className='text-[11px] font-bold tracking-[0.12em] text-brand-100 uppercase'>
-                  当前焦点球局
-                </Text>
+              <View className='flex items-center gap-2'>
+                <View
+                  className={`w-2 h-2 rounded-full ${
+                    activeMatch.status === 'running' ? 'bg-brand-500 live-dot' : 'bg-amber-400'
+                  }`}
+                />
+                <Text className='text-[12px] font-bold text-brand-700'>当前焦点球局</Text>
               </View>
               <Text
                 className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap ${
-                  STATUS_BADGE[activeMatch.status].darkCls
+                  STATUS_BADGE[activeMatch.status].cls
                 }`}
               >
                 {STATUS_BADGE[activeMatch.status].label}
               </Text>
             </View>
 
-            <Text className='block mt-2.5 text-[21px] font-extrabold text-white leading-snug tracking-tight'>
+            <Text className='block mt-2 text-[20px] font-extrabold text-court-ink leading-snug tracking-tight'>
               {activeMatch.name}
             </Text>
 
-            <View className='mt-2.5 flex flex-wrap items-center gap-2 text-[12px] text-brand-100/90 tabular-nums'>
-              <Text className='px-2 py-0.5 rounded-md bg-white/10'>{activeMatch.modeLabel}</Text>
-              <Text className='px-2 py-0.5 rounded-md bg-white/10'>{activeMatch.playerCount} 人</Text>
-              <Text className='px-2 py-0.5 rounded-md bg-white/10'>{activeMatch.courtCount} 片场地</Text>
+            <View className='mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-court-body tabular-nums'>
+              <Text className='px-2.5 py-0.5 rounded-full bg-white/90 border border-court-line'>
+                {activeMatch.modeLabel}
+              </Text>
+              <Text className='px-2.5 py-0.5 rounded-full bg-white/90 border border-court-line'>
+                {activeMatch.playerCount} 人
+              </Text>
+              <Text className='px-2.5 py-0.5 rounded-full bg-white/90 border border-court-line'>
+                {activeMatch.courtCount} 片场地
+              </Text>
             </View>
 
-            {/* 进度条 */}
-            <View className='mt-4 pt-3.5 border-t border-white/10'>
-              <View className='flex items-center justify-between text-[12px] mb-1.5'>
-                <Text className='text-brand-100/80'>对局进度</Text>
-                <Text className='font-extrabold text-white tabular-nums'>
+            {/* 内嵌任务进度条（承袭 main hero-task-strip 层次） */}
+            <View className='mt-3.5 p-3 rounded-control bg-white/90 border border-court-line/75'>
+              <View className='flex items-center justify-between text-[12px] mb-2'>
+                <Text className='text-court-muted font-medium'>对局进度</Text>
+                <Text className='font-extrabold text-brand-700 tabular-nums'>
                   {activeMatch.finishedMatches} / {activeMatch.totalMatches} 场 ({progressPct}%)
                 </Text>
               </View>
-              <View className='h-2 rounded-full bg-white/15 overflow-hidden'>
+              <View className='h-2 rounded-full bg-slate-100 overflow-hidden'>
                 <View
-                  className='h-full rounded-full bg-accent-amber'
+                  className='h-full rounded-full hero-progress-fill'
                   style={{ width: `${progressPct}%` }}
                 />
               </View>
-            </View>
 
-            <View className='mt-5 flex items-center gap-2.5'>
-              <AppButton
-                variant='gold'
-                size='md'
-                primaryCta
-                className='flex-1'
-                onClick={() => goTournament(activeMatch)}
-              >
-                {activeMatch.status === 'draft' ? '进入大厅导名单' : '进入赛程与录分'}
-              </AppButton>
-              <AppButton
-                variant='ghost'
-                size='md'
-                className='w-[96px] !bg-white/12 !text-white !border-white/20'
-                onClick={goLobby}
-              >
-                名单大厅
-              </AppButton>
+              <View className='mt-3.5 flex items-center gap-2.5'>
+                <AppButton
+                  variant='primary'
+                  size='md'
+                  primaryCta
+                  className='flex-1'
+                  onClick={() => goTournament(activeMatch)}
+                >
+                  {activeMatch.status === 'draft' ? '进入大厅导名单' : '进入赛程与录分'}
+                </AppButton>
+                <AppButton
+                  variant='secondary'
+                  size='md'
+                  className='w-[96px] flex-shrink-0'
+                  onClick={goLobby}
+                >
+                  名单大厅
+                </AppButton>
+              </View>
             </View>
           </SurfaceCard>
         ) : (
           <EmptyState
-            badge='COURT READY'
+            badge='随时开局'
             title='30 秒排好一场双打轮转'
             description='支持粘贴微信接龙、自动避重排阵、现场单手录分与赛后精确 AA 算账'
             actionLabel='快速发起第一场球'
@@ -252,46 +259,82 @@ export default function HomePage() {
         )}
 
         {/* 快捷功能 2x2 均衡栅格 */}
-        <View className='space-y-2.5'>
-          <SectionHeader title='场边快捷入口' kicker='QUICK ACTIONS' />
-          <View className='grid grid-cols-2 gap-3'>
-            <SurfaceCard onClick={goLaunch} className='p-4 relative overflow-hidden'>
-              <View className='w-8 h-1 rounded-full bg-brand-600 mb-2.5' />
-              <Text className='block text-[16px] font-extrabold text-court-ink'>发起新比赛</Text>
-              <Text className='block mt-1 text-[12px] text-court-muted'>多人轮转 · 固搭 · 小队</Text>
+        <View className='space-y-2.5 reveal reveal-2'>
+          <SectionHeader title='场边快捷入口' />
+          <View className='grid grid-cols-2 gap-2.5'>
+            <SurfaceCard onClick={goLaunch} className='p-3.5'>
+              <View className='flex items-center justify-between'>
+                <View className='w-9 h-9 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center'>
+                  <Text className='text-[16px] font-black text-brand-600'>＋</Text>
+                </View>
+                <Text className='text-[15px] font-bold text-slate-300'>›</Text>
+              </View>
+              <Text className='block mt-2.5 text-[15px] font-extrabold text-court-ink whitespace-nowrap'>
+                发起新比赛
+              </Text>
+              <Text className='block mt-0.5 text-[11px] text-court-muted whitespace-nowrap'>
+                轮转 · 固搭 · 小队
+              </Text>
             </SurfaceCard>
 
-            <SurfaceCard onClick={goStats} className='p-4 relative overflow-hidden'>
-              <View className='w-8 h-1 rounded-full bg-accent-amber mb-2.5' />
-              <Text className='block text-[16px] font-extrabold text-court-ink'>我的战绩</Text>
-              <Text className='block mt-1 text-[12px] text-court-muted'>胜率走势 · 黄金搭档</Text>
+            <SurfaceCard onClick={goStats} className='p-3.5'>
+              <View className='flex items-center justify-between'>
+                <View className='w-9 h-9 rounded-xl bg-amber-50 border border-amber-200/80 flex items-center justify-center'>
+                  <Text className='text-[15px] font-black text-accent-gold'>★</Text>
+                </View>
+                <Text className='text-[15px] font-bold text-slate-300'>›</Text>
+              </View>
+              <Text className='block mt-2.5 text-[15px] font-extrabold text-court-ink whitespace-nowrap'>
+                我的战绩
+              </Text>
+              <Text className='block mt-0.5 text-[11px] text-court-muted whitespace-nowrap'>
+                胜率 · 黄金搭档
+              </Text>
             </SurfaceCard>
 
-            <SurfaceCard onClick={goAACalc} className='p-4 relative overflow-hidden'>
-              <View className='w-8 h-1 rounded-full bg-accent-blue mb-2.5' />
-              <Text className='block text-[16px] font-extrabold text-court-ink'>费用 AA 计算</Text>
-              <Text className='block mt-1 text-[12px] text-court-muted'>按分守恒 · 一键发群</Text>
+            <SurfaceCard onClick={goAACalc} className='p-3.5'>
+              <View className='flex items-center justify-between'>
+                <View className='w-9 h-9 rounded-xl bg-accent-blueSoft border border-blue-200/80 flex items-center justify-center'>
+                  <Text className='text-[14px] font-black text-accent-blue'>¥</Text>
+                </View>
+                <Text className='text-[15px] font-bold text-slate-300'>›</Text>
+              </View>
+              <Text className='block mt-2.5 text-[15px] font-extrabold text-court-ink whitespace-nowrap'>
+                费用 AA 计算
+              </Text>
+              <Text className='block mt-0.5 text-[11px] text-court-muted whitespace-nowrap'>
+                按分守恒 · 发群
+              </Text>
             </SurfaceCard>
 
-            <SurfaceCard onClick={goWater} className='p-4 relative overflow-hidden'>
-              <View className='w-8 h-1 rounded-full bg-brand-500 mb-2.5' />
-              <Text className='block text-[16px] font-extrabold text-court-ink'>打水记账</Text>
-              <Text className='block mt-1 text-[12px] text-court-muted'>零和校验 · 胜负瓶数</Text>
+            <SurfaceCard onClick={goWater} className='p-3.5'>
+              <View className='flex items-center justify-between'>
+                <View className='w-9 h-9 rounded-xl bg-brand-50 border border-brand-100 flex items-center justify-center'>
+                  <Text className='text-[14px] font-black text-brand-600'>水</Text>
+                </View>
+                <Text className='text-[15px] font-bold text-slate-300'>›</Text>
+              </View>
+              <Text className='block mt-2.5 text-[15px] font-extrabold text-court-ink whitespace-nowrap'>
+                打水记账
+              </Text>
+              <Text className='block mt-0.5 text-[11px] text-court-muted whitespace-nowrap'>
+                零和 · 胜负瓶数
+              </Text>
             </SurfaceCard>
           </View>
         </View>
 
         {/* 口令入局轻量条 */}
-        <SurfaceCard className='p-3 flex items-center gap-2'>
+        <SurfaceCard className='p-2.5 flex items-center gap-2 reveal reveal-3'>
           <Input
             value={inviteInput}
             onInput={(e) => setInviteInput(e.detail.value)}
             placeholder='粘贴球局口令或房间号快速加入'
-            className='flex-1 min-w-0 h-[40px] px-3 rounded-control bg-court-soft text-[12px] text-court-ink'
+            className='flex-1 min-w-0 h-[40px] px-3 rounded-control bg-court-soft border border-court-line/70 text-[12px] text-court-ink'
           />
           <Text
             onClick={handleJoinByCode}
-            className='px-4 h-[40px] leading-[40px] rounded-control bg-court-ink text-white text-[12px] font-bold flex-shrink-0 whitespace-nowrap active:opacity-80'
+            className='px-4 h-[40px] leading-[40px] rounded-control bg-brand-500 text-white text-[12px] font-bold flex-shrink-0 whitespace-nowrap shadow-card active:scale-95 transition-transform'
           >
             {joining ? '加入中...' : '口令入局'}
           </Text>
@@ -299,12 +342,11 @@ export default function HomePage() {
 
         {/* 最近球局 */}
         {recentList.length > 0 && (
-          <View className='space-y-2.5'>
+          <View className='space-y-2.5 reveal reveal-4'>
             <SectionHeader
               title='最近球局'
-              kicker='RECENT MATCHES'
               right={
-                <Text className='text-[12px] font-semibold text-court-muted tabular-nums'>
+                <Text className='px-2.5 py-0.5 rounded-full bg-white border border-court-line text-[11px] font-semibold text-court-muted tabular-nums'>
                   共 {items.length} 场
                 </Text>
               }
@@ -313,7 +355,7 @@ export default function HomePage() {
               <SurfaceCard
                 key={t.id}
                 onClick={() => goTournament(t)}
-                className='p-4 flex items-center justify-between gap-3'
+                className='p-3.5 flex items-center justify-between gap-3'
               >
                 <View className='min-w-0 flex-1'>
                   <Text className='block text-[15px] font-extrabold text-court-ink truncate'>

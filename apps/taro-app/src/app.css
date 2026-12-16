@@ -4,8 +4,8 @@
 
 page,
 body {
-  background-color: #F5F6F3;
-  color: #0E1726;
+  background-color: #F3F6F8;
+  color: #0F172A;
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', 'Microsoft YaHei', sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -33,6 +33,220 @@ textarea {
   padding-bottom: calc(env(safe-area-inset-bottom) + 12px);
 }
 
-.court-hero-bg {
-  background: linear-gradient(145deg, #073B30 0%, #0B5D4B 58%, #0E7C61 100%);
+/* 隐藏横向滚动条（轮次筛选、选手筛选条） */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ============================================================
+   承袭 main (6.1.2-702625a) 轻专业赛事中控台核心视觉表面
+   ============================================================ */
+.hero-jade-surface {
+  background:
+    radial-gradient(circle at 88% 12%, rgba(24, 179, 104, 0.16) 0%, rgba(24, 179, 104, 0.04) 32%, transparent 58%),
+    linear-gradient(180deg, rgba(241, 252, 245, 0.99) 0%, rgba(255, 255, 255, 0.99) 56%, #FFFFFF 100%);
+  border: 1px solid rgba(24, 179, 104, 0.18);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.055), 0 2px 6px rgba(24, 179, 104, 0.06);
+}
+
+.card-jade-surface {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.99) 0%, rgba(250, 253, 251, 0.99) 100%);
+  border: 1px solid rgba(15, 23, 42, 0.075);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.045), 0 1px 4px rgba(15, 23, 42, 0.025);
+}
+
+.card-elevated-surface {
+  background: linear-gradient(180deg, rgba(246, 253, 248, 0.99) 0%, #FFFFFF 100%);
+  border: 1px solid rgba(24, 179, 104, 0.24);
+  box-shadow: 0 8px 22px rgba(24, 179, 104, 0.12), 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.hero-progress-fill {
+  background: linear-gradient(90deg, #18B368 0%, #29C77A 100%);
+  transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 承袭 main 的领奖台金/银/铜徽章 */
+.rank-badge-1 {
+  background: linear-gradient(135deg, #F7D974 0%, #EAB308 100%);
+  color: #FFFFFF;
+  box-shadow: 0 4px 10px rgba(245, 158, 11, 0.24);
+}
+
+.rank-badge-2 {
+  background: linear-gradient(135deg, #C7D2E1 0%, #94A3B8 100%);
+  color: #FFFFFF;
+  box-shadow: 0 4px 10px rgba(100, 116, 139, 0.2);
+}
+
+.rank-badge-3 {
+  background: linear-gradient(135deg, #F0B171 0%, #D97706 100%);
+  color: #FFFFFF;
+  box-shadow: 0 4px 10px rgba(217, 119, 6, 0.2);
+}
+
+/* ============================================================
+   跨端按钮基础样式（彻底规避 Taro H5 taro-button-core 默认样式冲突）
+   ============================================================ */
+.app-btn {
+  margin: 0 !important;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-style: solid;
+  border-width: 1px;
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), filter 120ms ease, box-shadow 160ms ease, background-color 140ms ease;
+}
+
+.app-btn:active {
+  transform: scale(0.976);
+  filter: brightness(0.96);
+}
+
+.app-btn-primary {
+  background: linear-gradient(135deg, #21B96F 0%, #0E8F55 100%) !important;
+  color: #FFFFFF !important;
+  border-color: transparent !important;
+  box-shadow: 0 6px 16px rgba(24, 179, 104, 0.24);
+}
+
+.app-btn-secondary {
+  background: #F1FCF5 !important;
+  color: #0A6F43 !important;
+  border-color: rgba(24, 179, 104, 0.22) !important;
+}
+
+.app-btn-ghost {
+  background: #FFFFFF !important;
+  color: #334155 !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+}
+
+.app-btn-dark {
+  background: #0F172A !important;
+  color: #FFFFFF !important;
+  border-color: transparent !important;
+}
+
+.app-btn-gold {
+  background: linear-gradient(135deg, #FBBF24 0%, #F59E0B 100%) !important;
+  color: #0F172A !important;
+  border-color: transparent !important;
+  box-shadow: 0 6px 14px rgba(245, 158, 11, 0.22);
+}
+
+.app-btn-danger {
+  background: #FEF2F2 !important;
+  color: #DC2626 !important;
+  border-color: #FECACA !important;
+}
+
+.app-btn-disabled {
+  opacity: 0.55;
+  pointer-events: none;
+  box-shadow: none !important;
+}
+
+/* ============================================================
+   v7 细腻动效与微交互系统（全双端 GPU 合成加速）
+   ============================================================ */
+@keyframes riseIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reveal {
+  animation: riseIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.reveal-1 { animation-delay: 25ms; }
+.reveal-2 { animation-delay: 65ms; }
+.reveal-3 { animation-delay: 105ms; }
+.reveal-4 { animation-delay: 145ms; }
+.reveal-5 { animation-delay: 185ms; }
+
+@keyframes scoreBump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+
+.score-bump {
+  animation: scoreBump 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes livePulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(24, 179, 104, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(24, 179, 104, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(24, 179, 104, 0);
+  }
+}
+
+.live-dot {
+  animation: livePulse 2s ease-out infinite;
+}
+
+@keyframes sheetUp {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.sheet-up {
+  animation: sheetUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tap-card {
+  transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms ease, border-color 160ms ease;
+}
+
+.tap-card:active {
+  transform: scale(0.986);
+}
+
+.seg-indicator {
+  transition: transform 240ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .score-bump,
+  .live-dot,
+  .sheet-up {
+    animation: none !important;
+  }
+  .app-btn,
+  .tap-card,
+  .seg-indicator,
+  .hero-progress-fill {
+    transition: none !important;
+  }
 }

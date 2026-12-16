@@ -201,16 +201,19 @@ export default function HistoryDetailPage() {
               )}
             </SurfaceCard>
 
-            {/* Dark Court Pine FINAL PODIUM */}
+            {/* 轻专业玉绿完赛领奖台 */}
             {standings.length >= 3 && (
-              <SurfaceCard variant='hero-dark' className='p-4'>
+              <SurfaceCard variant='hero' className='p-4 reveal reveal-1'>
                 <View className='flex items-center justify-between gap-2 mb-3'>
-                  <Text className='text-[10px] font-bold tracking-[0.14em] text-amber-300 uppercase'>
-                    FINAL PODIUM · 完赛领奖台
-                  </Text>
+                  <View className='flex items-center gap-2'>
+                    <View className='w-1 h-4 rounded-full bg-brand-500' />
+                    <Text className='text-[14px] font-extrabold text-court-ink'>
+                      完赛领奖台
+                    </Text>
+                  </View>
                   <Text
                     onClick={handleGeneratePoster}
-                    className='px-3 py-1 rounded-full bg-accent-amber text-court-ink text-[11px] font-extrabold active:opacity-85 flex-shrink-0 whitespace-nowrap'
+                    className='app-btn-primary px-3 py-1 rounded-full text-[11px] font-bold active:scale-95 transition-transform flex-shrink-0 whitespace-nowrap'
                   >
                     生成战报图
                   </Text>
@@ -218,22 +221,31 @@ export default function HistoryDetailPage() {
                 <View className='grid grid-cols-3 gap-2'>
                   {[standings[1], standings[0], standings[2]].map((row, idx) => {
                     const rank = idx === 1 ? 1 : idx === 0 ? 2 : 3;
-                    const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : '🥉';
                     const diff = row.pointDiff > 0 ? `+${row.pointDiff}` : `${row.pointDiff}`;
                     return (
                       <View
                         key={row.player.id}
                         className={`rounded-control p-2.5 text-center border ${
                           rank === 1
-                            ? 'bg-accent-amber/15 border-amber-400/40'
-                            : 'bg-white/10 border-white/15'
+                            ? 'bg-white border-amber-300 shadow-card'
+                            : 'bg-white/90 border-court-line'
                         }`}
                       >
-                        <Text className='block text-[16px]'>{medal}</Text>
-                        <Text className='block mt-1 text-[13px] font-extrabold text-white truncate'>
+                        <View
+                          className={`w-6 h-6 mx-auto rounded-full flex items-center justify-center text-[11px] font-extrabold ${
+                            rank === 1
+                              ? 'rank-badge-1'
+                              : rank === 2
+                              ? 'rank-badge-2'
+                              : 'rank-badge-3'
+                          }`}
+                        >
+                          <Text>{rank}</Text>
+                        </View>
+                        <Text className='block mt-1.5 text-[13px] font-extrabold text-court-ink truncate'>
                           {row.player.name}
                         </Text>
-                        <Text className='block mt-0.5 text-[11px] text-brand-100 tabular-nums'>
+                        <Text className='block mt-0.5 text-[11px] text-court-muted tabular-nums'>
                           {row.wins}胜{row.losses}负 ({diff})
                         </Text>
                       </View>
@@ -244,8 +256,8 @@ export default function HistoryDetailPage() {
             )}
 
             {/* 完整战绩榜 */}
-            <SurfaceCard className='p-4 space-y-2.5'>
-              <SectionHeader title='完整战绩榜' kicker='STANDINGS' className='!px-0' />
+            <SurfaceCard className='p-4 space-y-2.5 reveal reveal-2'>
+              <SectionHeader title='完整战绩榜' className='!px-0' />
               {standings.map((row, idx) => {
                 const diff = row.pointDiff > 0 ? `+${row.pointDiff}` : `${row.pointDiff}`;
                 return (
@@ -254,9 +266,23 @@ export default function HistoryDetailPage() {
                     className='flex items-center justify-between gap-2 py-2 border-b border-court-line/70 last:border-b-0'
                   >
                     <View className='flex items-center gap-2 min-w-0 flex-1'>
-                      <Text className='w-[20px] text-[12px] font-black text-court-muted tabular-nums flex-shrink-0'>
-                        {idx + 1}
-                      </Text>
+                      {idx < 3 ? (
+                        <View
+                          className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold flex-shrink-0 ${
+                            idx === 0
+                              ? 'rank-badge-1'
+                              : idx === 1
+                              ? 'rank-badge-2'
+                              : 'rank-badge-3'
+                          }`}
+                        >
+                          <Text>{idx + 1}</Text>
+                        </View>
+                      ) : (
+                        <Text className='w-5 text-center text-[12px] font-bold text-court-muted tabular-nums flex-shrink-0'>
+                          {idx + 1}
+                        </Text>
+                      )}
                       <Text className='text-[14px] font-extrabold text-court-ink truncate'>
                         {row.player.name}
                       </Text>
@@ -280,8 +306,8 @@ export default function HistoryDetailPage() {
             </SurfaceCard>
 
             {/* 赛程比分明细 */}
-            <SurfaceCard className='p-4 space-y-2.5'>
-              <SectionHeader title='赛程比分明细' kicker='MATCH LOG' className='!px-0' />
+            <SurfaceCard className='p-4 space-y-2.5 reveal reveal-3'>
+              <SectionHeader title='赛程比分明细' className='!px-0' />
               {snap.matches.map((m) => {
                 const aWin = m.scoreA > m.scoreB;
                 const bWin = m.scoreB > m.scoreA;
@@ -368,7 +394,7 @@ export default function HistoryDetailPage() {
         >
           <View
             onClick={(e) => e.stopPropagation()}
-            className='w-full max-w-[340px] bg-white rounded-hero p-3.5 space-y-3 shadow-elevated'
+            className='sheet-up w-full max-w-[340px] bg-white rounded-hero p-3.5 space-y-3 shadow-elevated'
           >
             <View className='flex items-center justify-between'>
               <Text className='text-[14px] font-extrabold text-court-ink'>高清战报长图预览</Text>

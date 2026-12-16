@@ -187,7 +187,7 @@ async function main() {
 
       await page.getByText('实时战绩榜', { exact: true }).click();
       await page.waitForTimeout(300);
-      assert(await page.getByText(/LIVE PODIUM/).isVisible(), 'LIVE PODIUM should be visible');
+      assert(await page.getByText('实时领奖台').isVisible(), 'Live podium should be visible');
 
       const copyBtn = page.getByText('复制战报发群', { exact: true });
       if (await copyBtn.isVisible()) {
@@ -223,7 +223,7 @@ async function main() {
 
     await runStep('7. 个人战绩页（名片编辑）与历史球局详情（含战报图与一键再来一局）', async () => {
       await gotoHash(page, url, '#/pages/stats/index');
-      assert(await page.getByText('PLAYER STATS').isVisible(), 'Stats hero card visible');
+      assert(await page.getByText('综合胜率').isVisible(), 'Stats hero card visible');
       assert(await page.getByText('黄金搭档', { exact: true }).isVisible(), 'Partner synergy card visible');
 
       await page.getByText('名片', { exact: true }).click();
@@ -239,7 +239,7 @@ async function main() {
 
       await page.getByText('详情 →').first().click();
       await page.waitForTimeout(400);
-      assert(await page.getByText(/FINAL PODIUM/).isVisible(), 'History detail podium visible');
+      assert(await page.getByText('完赛领奖台').isVisible(), 'History detail podium visible');
 
       await page.getByText('生成战报图', { exact: true }).click();
       await page.waitForTimeout(300);

@@ -293,7 +293,7 @@ export default function LobbyPage() {
 
         {/* 群主批量导入 */}
         {importOpen && (
-          <SurfaceCard variant='tinted' className='p-4 space-y-3'>
+          <SurfaceCard variant='tinted' className='p-4 space-y-3 sheet-up'>
             <View className='flex items-center justify-between gap-2'>
               <View className='min-w-0'>
                 <Text className='block text-[15px] font-extrabold text-court-ink'>
@@ -389,10 +389,9 @@ export default function LobbyPage() {
         )}
 
         {/* 参赛名单 */}
-        <View className='space-y-2.5'>
+        <View className='space-y-2.5 reveal reveal-2'>
           <SectionHeader
             title='参赛名单'
-            kicker='ROSTER'
             right={
               <Text className='text-[11px] text-court-muted'>
                 {isSquadMode
@@ -409,7 +408,7 @@ export default function LobbyPage() {
               const pairIndex = Math.floor(idx / 2) + 1;
               const isSquadA = (p.squad ?? 'A') === 'A';
               return (
-                <SurfaceCard key={p.id} className='p-2.5 space-y-2'>
+                <SurfaceCard key={p.id} className='p-3 space-y-2.5'>
                   <View className='flex items-center justify-between gap-1.5'>
                     <View className='flex items-center gap-2 min-w-0 flex-1'>
                       <PlayerAvatar name={p.name} gender={p.gender} size='sm' />
@@ -417,25 +416,25 @@ export default function LobbyPage() {
                         {p.name}
                       </Text>
                     </View>
-                    <Text
+                    <View
                       onClick={() => handleRemovePlayer(p.id)}
-                      className='text-[14px] text-slate-300 px-1 flex-shrink-0 active:text-accent-rose'
+                      className='w-6 h-6 rounded-full bg-court-soft flex items-center justify-center flex-shrink-0 active:bg-rose-50 active:text-accent-rose transition-colors'
                     >
-                      ×
-                    </Text>
+                      <Text className='text-[13px] text-slate-400 leading-none'>×</Text>
+                    </View>
                   </View>
 
-                  <View className='flex items-center justify-between gap-1.5 pl-0.5'>
+                  <View className='flex items-center justify-between gap-1.5'>
                     <Text className='text-[11px] font-semibold text-court-muted tabular-nums truncate'>
                       {isFixedPairMode ? `搭档 ${pairIndex} 组` : `#${idx + 1}`}
                     </Text>
                     {isSquadMode ? (
                       <Text
                         onClick={() => handleTogglePlayerSquad(p.id, isSquadA ? 'B' : 'A')}
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap active:scale-95 transition-transform ${
                           isSquadA
                             ? 'bg-rose-50 text-accent-rose border-rose-200'
-                            : 'bg-blue-50 text-accent-blue border-blue-200'
+                            : 'bg-accent-blueSoft text-accent-blue border-blue-200'
                         }`}
                       >
                         {isSquadA ? '红队' : '蓝队'}

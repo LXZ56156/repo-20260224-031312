@@ -41,8 +41,8 @@ function getWeappNavMetrics(): NavMetrics {
 }
 
 /**
- * 跨端安全导航栏（Court Editorial Sport）：
- * - 微信小程序端：动态读取系统 statusBarHeight 与右上角原生胶囊几何位置，精准适配灵动岛/刘海屏/全面屏。
+ * 跨端安全导航栏（承袭主分支清爽白色顶部栏风格）：
+ * - 微信小程序端：动态读取系统 statusBarHeight 与右上角原生胶囊几何位置，精准适配灵动岛/刘海屏。
  * - H5 浏览器预览端：绘制 1:1 真实尺寸（87×32px）微信胶囊占位框，确保视觉验收零遮挡。
  */
 export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: SafeNavBarProps) {
@@ -59,7 +59,7 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
   };
 
   return (
-    <View className='sticky top-0 z-30 bg-court-bg/95 backdrop-blur-md border-b border-court-line/80'>
+    <View className='sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-court-line/80'>
       <View
         style={{ height: `${metrics.statusBarHeight}px` }}
         className='flex items-center justify-between px-4 text-[11px] text-court-muted select-none'
@@ -84,7 +84,7 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
         >
           {showBack && (
             <View
-              className='w-9 h-9 -ml-1 rounded-full bg-white border border-court-line flex items-center justify-center shadow-card active:scale-95 transition-transform flex-shrink-0'
+              className='w-8 h-8 -ml-1 rounded-full bg-court-soft border border-court-line/80 flex items-center justify-center active:scale-90 transition-transform flex-shrink-0'
               onClick={handleBack}
             >
               <Text className='text-[18px] font-bold text-court-ink leading-none -mt-0.5'>‹</Text>
@@ -106,11 +106,11 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
         {h5 && (
           <View
             aria-label='WeChat Capsule Placeholder'
-            className='w-[87px] h-[32px] rounded-full border border-court-line bg-white/90 flex items-center justify-around px-2 flex-shrink-0 select-none shadow-card'
+            className='w-[87px] h-[32px] rounded-full border border-court-line bg-white/95 flex items-center justify-around px-2 flex-shrink-0 select-none'
           >
-            <Text className='text-[12px] font-bold text-court-ink/70 tracking-widest'>•••</Text>
+            <Text className='text-[12px] font-bold text-court-ink/75 tracking-widest'>•••</Text>
             <View className='w-[1px] h-3.5 bg-court-line' />
-            <Text className='text-[12px] text-court-ink/70'>◎</Text>
+            <Text className='text-[12px] text-court-ink/75'>◎</Text>
           </View>
         )}
       </View>

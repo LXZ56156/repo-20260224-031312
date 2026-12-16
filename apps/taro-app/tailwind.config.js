@@ -7,40 +7,46 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        // 严格承袭 main (6.1.2-702625a) 轻专业赛事中控台 · 赛事玉绿体系
         brand: {
-          50: '#E8F5F0',
-          100: '#C5E8DC',
-          200: '#93D6BF',
-          500: '#149B7A',
-          600: '#0E7C61',
-          700: '#0B5D4B',
-          800: '#094A3C',
-          900: '#073B30'
+          50: '#F1FCF5',
+          100: '#DDF7E8',
+          200: '#B5EED0',
+          500: '#18B368',
+          600: '#0E8F55',
+          700: '#0A6F43',
+          800: '#085836',
+          900: '#06442B'
         },
         court: {
-          bg: '#F5F6F3',
+          bg: '#F3F6F8',
           surface: '#FFFFFF',
-          soft: '#F0F2EE',
-          ink: '#0E1726',
-          muted: '#5A6577',
-          line: '#E4E7E2'
+          soft: '#F7FAFC',
+          mint: '#F7FBF8',
+          ink: '#0F172A',
+          body: '#334155',
+          muted: '#64748B',
+          line: '#E2E8F0'
         },
         accent: {
           gold: '#D97706',
           amber: '#F59E0B',
-          blue: '#2563EB',
+          blue: '#4F7BFF',
+          blueSoft: '#EAF0FF',
+          lime: '#B7F36B',
           rose: '#E11D48'
         }
       },
       borderRadius: {
-        hero: '22px',
+        hero: '20px',
         card: '16px',
         control: '12px'
       },
       boxShadow: {
-        card: '0 2px 10px rgba(14, 23, 38, 0.04)',
-        elevated: '0 10px 28px rgba(7, 59, 48, 0.12)',
-        sticky: '0 -6px 20px rgba(14, 23, 38, 0.06)'
+        card: '0 4px 14px rgba(15, 23, 42, 0.045), 0 1px 4px rgba(15, 23, 42, 0.025)',
+        elevated: '0 8px 24px rgba(24, 179, 104, 0.14), 0 2px 6px rgba(15, 23, 42, 0.04)',
+        jade: '0 6px 18px rgba(24, 179, 104, 0.22)',
+        sticky: '0 -4px 18px rgba(15, 23, 42, 0.06)'
       }
     }
   },

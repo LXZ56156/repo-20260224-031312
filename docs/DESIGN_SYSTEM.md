@@ -1,44 +1,49 @@
-# 羽球轮转助手 v7 视觉与交互设计系统（Court Editorial Sport）
+# 羽球轮转助手 v7 视觉与交互设计系统（轻专业赛事中控台 · 赛事玉绿）
 
 ## 1. 审美定位
-以**「现代专业羽球馆 · 轻编辑运动美学」**取代通用后台模板风：高辨识度深松羽球绿作为品牌锚点，温润暖灰白画布提升球馆强光/出汗场景下的可读性，克制使用琥珀金作为冠军与焦点强调色，以明度对比 + 1px 极细描边 + 轻弥散阴影建立层次。
+严格承袭线上 `main` 分支（`6.1.2-702625a`）深受认可的**「轻专业赛事中控台 · 赛事玉绿」**清爽亮色视觉体系，并在其之上全面升级排版均衡度、组件触感与微动效：
+- **亮色通透质感**：纯白浮层卡片 + `#F3F6F8` 清爽冷浅灰画布 + 赛事玉绿径向柔光 Hero（`.hero-jade-surface`），彻底摒弃沉闷暗绿与泛黄底色，保证室内球馆强光与运动出汗场景下的极高可读性。
+- **克制高效信息层级**：去除无意义英文装饰 Kicker，以玉绿竖条、轻柔描边与层次阴影组织信息，核心数据一律等宽数字对齐。
 
 ## 2. 核心设计 Token（`apps/taro-app/tailwind.config.js`）
-- **品牌羽球绿（`brand` / Court Pine）**：
-  - `brand-50`: `#E8F5F0`（浅底徽章/柔和高亮）
-  - `brand-100`: `#C5E8DC`（柔和描边）
-  - `brand-500`: `#149B7A`（亮态交互/图表）
-  - `brand-600`: `#0E7C61`（主 CTA 按钮、高亮激活态）
-  - `brand-700`: `#0B5D4B`（深松绿文字、按压态）
-  - `brand-900`: `#073B30`（Dark Hero 深色球馆主卡片底色）
-- **画布与文字（`court`）**：
-  - `court-bg`: `#F5F6F3`（温润微暖球馆灰白画布）
+- **品牌赛事玉绿（`brand` · 100% 对齐 `main`）**：
+  - `brand-50`: `#F1FCF5`（浅玉绿徽章/柔和高亮）
+  - `brand-100`: `#DDF7E8`（柔和边框/浅底强调）
+  - `brand-200`: `#B5EED0`（玉绿卡片描边）
+  - `brand-500`: `#18B368`（品牌主色、选中芯片、呼吸状态点）
+  - `brand-600`: `#0E8F55`（主 CTA 渐变深端、高对比绿字）
+  - `brand-700`: `#0A6F43`（按压态、深玉绿标题）
+- **画布与文字（`court` · 100% 对齐 `main`）**：
+  - `court-bg`: `#F3F6F8`（清爽冷浅灰画布）
+  - `court-soft`: `#F7FAFC`（输入框/柔和浅底）
+  - `court-mint`: `#F7FBF8`（浅薄荷玉绿表面）
   - `court-surface`: `#FFFFFF`（纯白主卡片表面）
-  - `court-ink`: `#0E1726`（主标题/主数值深炭蓝黑）
-  - `court-muted`: `#5A6577`（次要说明，确保 4.5:1 以上对比度）
-  - `court-line`: `#E4E7E2`（1px 极细暖灰边框）
+  - `court-ink`: `#0F172A`（主标题/主数值深石板墨色）
+  - `court-body`: `#334155`（正文与标签）
+  - `court-muted`: `#64748B`（次要说明，确保 4.5:1 以上对比度）
+  - `court-line`: `#E2E8F0`（1px 极细冷灰边框）
 - **克制运动强调色（`accent`）**：
-  - `accent-gold`: `#D97706` / `#F59E0B`（领奖台冠军、MVP、进行中亮点）
-  - `accent-blue`: `#2563EB`（男选手 / 蓝队 / 冷静数据）
+  - `accent-gold`: `#F59E0B` / `#D97706`（领奖台冠军、MVP、待开赛）
+  - `accent-blue`: `#4F7BFF` / `#EAF0FF`（男选手 / 蓝队 / 费用徽章）
   - `accent-rose`: `#E11D48`（女选手 / 红队 / 警示与负净额）
+  - `accent-lime`: `#B7F36B`（进度条亮绿高光）
 
 ## 3. 排版与数据规范
 - **等宽数字（强制）**：所有比分、场次、胜率、金额、瓶数必须启用 `tabular-nums`，杜绝加减分抖动。
-- **记分牌层级**：现场主比分 `30–34px font-extrabold tabular-nums`；页面主标题 `17px font-bold`；分区标题 `15px font-bold`；辅助元信息 `11–12px` 且对比度 ≥ 4.5:1。
-- **防孤行与防截断**：短标签/芯片/金额必须 `whitespace-nowrap`；语义原子（人数、金额、分制）禁止被截断成半截。
+- **防换行与防截断**：短标签、芯片、快捷卡片标题必须 `whitespace-nowrap`；横向筛选条（轮次筛选、球友视角切换）使用单行横向滚动容器（`overflow-x-auto no-scrollbar`）杜绝孤立尾行换行。
 
-## 4. UI 原语库（`src/components/ui/`）
-所有页面优先复用以下 8 个原语，禁止裸写杂乱样式：
-1. `AppButton`：统一圆角、按压缩放反馈（`active:scale-[0.98]`），主 CTA 高度强制 `>= 44px`。
-2. `SurfaceCard`：`default` / `hero-dark` / `elevated` / `tinted` 四种表面层级。
-3. `SectionHeader`：统一小标题 + 可选英文 kicker + 右侧操作槽。
-4. `MetricTile`：大号 `tabular-nums` 数据格。
-5. `SegmentTabs`：高触感分段切换条。
-6. `EmptyState`：羽球视觉图标 + 明确主次文案 + 行动按钮。
-7. `StickyActionBar`：底部毛玻璃安全区固定主操作栏（`env(safe-area-inset-bottom)`）。
-8. `PlayerAvatar`：统一首字/头像徽章与性别色环。
+## 4. UI 原语库（`src/components/ui/index.tsx` & `src/app.css`）
+1. `AppButton`：通过 `app.css` 显式跨端按钮类（`.app-btn-*`）规避 Taro H5 默认 `<Button>` 样式覆盖，保证 `primary` / `secondary` / `ghost` / `danger` 在双端均高对比清晰可见；主 CTA 高度强制 `>= 44px`。
+2. `SurfaceCard`：`default` / `hero`（玉绿径向渐变柔光）/ `elevated` / `tinted` 四种表面层级，可点击卡片自动带 `.tap-card` 弹性按压反馈。
+3. `SectionHeader`：左侧 3px 玉绿强调竖条 + 中文主标题 + 右侧操作槽。
+4. `SegmentTabs`：带弹簧缓动滑动白色胶囊指示器（`.seg-indicator`）的分段切换条。
+5. `ToggleSwitch`：带平滑轨道位移与触感缩放的开关组件。
+6. `MetricTile` / `EmptyState` / `StickyActionBar` / `PlayerAvatar`：统一圆角、毛玻璃安全区与性别色环。
 
-## 5. 实战交互与安全区红线
-- **单手盲操热区**：录分 `+1 / -1`、底部主 CTA、关闭按钮触控区实测 `>= 44px`；Weapp 端录分触发 `Taro.vibrateShort({ type: 'light' })`。
-- **双端胶囊安全区**：`SafeNavBar` 在 Weapp 端动态读取 `Taro.getWindowInfo().statusBarHeight` 与 `Taro.getMenuButtonBoundingClientRect()`；H5 端保持 1:1 `87×32px` 胶囊占位且右侧安全留白。
-- **纯净首屏**：H5 预览态切换器收进右上角紧凑悬浮开关，不污染真实用户首屏结构。
+## 5. 动效与微交互系统（`src/app.css`）
+所有动效仅驱动 GPU 合成属性（`transform` / `opacity`），且内置 `@media (prefers-reduced-motion: reduce)` 无障碍降级：
+- **入场阶梯动效（`.reveal` + `.reveal-1..5`）**：页面区块轻柔上浮淡入（`riseIn`），增强层次节奏。
+- **比分跳动反馈（`.score-bump`）**：现场录分 `+1 / -1` 瞬间触发比分弹性缩放 + Weapp 轻震动（`Taro.vibrateShort`）。
+- **实时呼吸指示灯（`.live-dot`）**：首页焦点进行中球局、现场「激战中」徽章与云同步徽章带轻柔脉动。
+- **底部抽屉/弹窗滑入（`.sheet-up`）**：接龙导入、中途替补、名片编辑、战报预览弹窗使用弹簧滑入动效。
+- **双端胶囊安全区**：`SafeNavBar` 使用半透明纯白毛玻璃顶栏（对齐 `main`），Weapp 端动态适配胶囊坐标，H5 端 1:1 胶囊留白。

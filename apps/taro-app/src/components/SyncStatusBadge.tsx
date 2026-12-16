@@ -16,7 +16,7 @@ export function SyncStatusBadge({ status, message }: SyncStatusBadgeProps) {
         }
       : status === 'syncing'
       ? {
-          dot: 'bg-amber-400',
+          dot: 'bg-amber-400 live-dot',
           cls: 'bg-amber-50 text-amber-700 border-amber-200',
           label: message || '同步中...'
         }
@@ -28,7 +28,7 @@ export function SyncStatusBadge({ status, message }: SyncStatusBadgeProps) {
         }
       : {
           dot: 'bg-slate-400',
-          cls: 'bg-slate-100 text-slate-600 border-slate-200',
+          cls: 'bg-court-soft text-court-muted border-court-line',
           label: message || '本地预览'
         };
 
