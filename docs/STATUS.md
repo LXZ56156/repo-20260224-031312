@@ -22,4 +22,4 @@
 
 ## 当前验收状态
 1. **桌面一页式验收看板**：`D:\projects\badminton-miniapp\worktrees\v7-taro4\apps\taro-app\.visual-qa\review-board.html`（含 6 项体检红绿灯 + 14 个页面状态新旧对比滑块与像素 Diff 视图）。
-2. **真机体验码（已授权生成 · M16 最新）**：`D:\projects\badminton-miniapp\worktrees\v7-taro4\apps\taro-app\.visual-qa\preview-qr.jpg`（2026-12-16 21:40 通过 `node scripts/preview-ci.mjs --confirm-preview` 生成，预览包约 387 KB，有效约 25 分钟，未触碰 `main` 与线上云函数）。待用户微信扫码实测视觉、动效与交互体验。
+2. **真机体验码（M16 已过期 · 待重新授权生成 M17）**：`D:\projects\badminton-miniapp\worktrees\v7-taro4\apps\taro-app\.visual-qa\preview-qr.jpg` 原先于 `2026-12-16 21:40` 针对 **M16** 通过 `node scripts/preview-ci.mjs --confirm-preview` 生成（约 387 KB，有效约 25 分钟，**现已过期**）。当前最新提交为 **M17（`11049e9`，2026-12-16 22:21）**，待重新授权生成 M17 真机预览码并进行微信扫码实测（未触碰 `main` 与线上云函数）。
