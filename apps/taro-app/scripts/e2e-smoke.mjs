@@ -110,7 +110,7 @@ async function main() {
 
       await page.getByText('24人大局', { exact: true }).click();
       await page.waitForTimeout(250);
-      assert(await page.getByText('广佛羽球俱乐部').isVisible(), 'Large scenario should render');
+      assert(await page.getByText('广佛羽球俱乐部').first().isVisible(), 'Large scenario should render');
 
       await page.getByText('空态', { exact: true }).click();
       await page.waitForTimeout(250);
@@ -122,13 +122,15 @@ async function main() {
         await toggle.first().click();
         await page.waitForTimeout(150);
       }
-      assert(await page.getByText('我的战绩').isVisible(), 'Stats quick card should be visible');
+      assert(await page.getByText('我的赛事', { exact: true }).isVisible(), 'My tournaments section should be visible');
       assert(await page.getByText('口令入局', { exact: true }).isVisible(), 'Invite code join bar should be visible');
+      await page.getByText('按人数', { exact: true }).click();
+      await page.waitForTimeout(150);
     });
 
-    await runStep('2. 发起球局（15分制·多人轮转）', async () => {
-      await page.getByText('发起新比赛', { exact: true }).click();
-      await page.waitForTimeout(350);
+    await runStep('2. 发起球局（快速打水顶部入口 + 15分制·多人轮转）', async () => {
+      await gotoHash(page, url, '#/pages/launch/index');
+      assert(await page.getByText('快速打水', { exact: true }).isVisible(), 'Quick water card should be visible at top of Launch');
       assert(await page.getByText('15分').isVisible(), '15-point option should be visible');
       await page.getByText('15分', { exact: true }).click();
       await page.waitForTimeout(150);

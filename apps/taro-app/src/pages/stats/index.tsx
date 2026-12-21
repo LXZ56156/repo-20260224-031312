@@ -8,7 +8,6 @@ import {
   MetricTile,
   SectionHeader,
   SegmentTabs,
-  StickyActionBar,
   SurfaceCard
 } from '@/components/ui';
 import {
@@ -133,8 +132,8 @@ export default function StatsPage() {
   };
 
   return (
-    <View className='min-h-screen bg-court-bg pb-28'>
-      <SafeNavBar title='我的战绩' subtitle='完赛胜率 · 走势 · 黄金搭档' showBack />
+    <View className='min-h-screen bg-court-bg pb-24'>
+      <SafeNavBar title='我的' subtitle='球友名片 · 完赛战绩 · 黄金搭档' />
 
       <View className='px-4 pt-4 space-y-4'>
         <SegmentTabs
@@ -364,7 +363,6 @@ export default function StatsPage() {
         <View className='space-y-2.5'>
           <SectionHeader
             title='历史完赛档案'
-            kicker='ARCHIVED MATCHES'
             right={
               <Text className='text-[12px] font-semibold text-court-muted tabular-nums'>
                 共 {history.length} 场
@@ -401,13 +399,10 @@ export default function StatsPage() {
             ))
           )}
         </View>
-      </View>
-
-      <StickyActionBar>
         <AppButton block size='md' primaryCta onClick={handleCopyStats}>
           复制个人战绩发群
         </AppButton>
-      </StickyActionBar>
+      </View>
     </View>
   );
 }

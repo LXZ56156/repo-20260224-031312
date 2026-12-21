@@ -26,7 +26,9 @@ export default defineConfig<'vite'>(async (merge) => {
       '@': path.resolve(__dirname, '..', 'src')
     },
     copy: {
-      patterns: [],
+      patterns: [
+        { from: 'src/assets/', to: `dist/${process.env.TARO_ENV || 'h5'}/assets/` }
+      ],
       options: {}
     },
     framework: 'react',

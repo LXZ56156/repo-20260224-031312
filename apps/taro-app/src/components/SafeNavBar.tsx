@@ -54,7 +54,7 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
 
   const handleBack = () => {
     Taro.navigateBack().catch(() => {
-      Taro.redirectTo({ url: '/pages/home/index' });
+      Taro.switchTab({ url: '/pages/home/index' });
     });
   };
 
