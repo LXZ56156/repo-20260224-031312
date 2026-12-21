@@ -14,6 +14,8 @@ export interface DoublesMatch {
   id: string;
   round: number;
   court: number;
+  cloudRoundIndex?: number;
+  cloudMatchIndex?: number;
   teamA: [RosterPlayer, RosterPlayer];
   teamB: [RosterPlayer, RosterPlayer];
   scoreA: number;

@@ -13,10 +13,12 @@ import {
   type WaterEntry,
   type WaterPlayer
 } from '@/core/waterCalc';
+import { isH5Preview } from '@/platform/cloud';
 import { useActiveTournament } from '@/store/tournamentStore';
 
 export default function WaterPage() {
   const tournament = useActiveTournament();
+  const h5 = isH5Preview();
   const players: WaterPlayer[] = useMemo(
     () => tournament.players.slice(0, 8).map((p) => ({ id: p.id, name: p.name })),
     [tournament.players]
@@ -31,6 +33,7 @@ export default function WaterPage() {
     } catch {
       // ignore
     }
+    if (!h5) return [];
     return [
       {
         id: 'w_init_1',

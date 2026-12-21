@@ -1,12 +1,17 @@
 import Taro from '@tarojs/taro';
 import type { PlayerGender } from '@/core/rosterImport';
 import {
+  normalizeCloudDocToActiveState,
+  normalizeCloudDocToCompletedSnapshot,
+  normalizeTournamentSummary
+} from '@/core/cloudNormalizer';
+import {
   computePersonalPerformance,
   type CompletedTournamentSnapshot,
   type PerformanceStats,
   type PerformanceWindow
 } from '@/core/performanceStats';
-import { tournamentStore } from '@/store/tournamentStore';
+import { tournamentStore, type ActiveTournamentState } from '@/store/tournamentStore';
 
 export interface TournamentSummary {
   id: string;
@@ -161,14 +166,88 @@ async function callCloudFunction<T>(
   }
 }
 
+async function fetchCloudTournamentDocsByIds(
+  ids: string[]
+): Promise<Map<string, Record<string, unknown>>> {
+  const docMap = new Map<string, Record<string, unknown>>();
+  if (isH5Preview() || ids.length === 0) return docMap;
+  try {
+    if (!Taro.cloud || typeof Taro.cloud.database !== 'function') return docMap;
+    const db = Taro.cloud.database();
+    const _ = db.command;
+    const uniqueIds = Array.from(new Set(ids.filter(Boolean))).slice(0, 20);
+    if (uniqueIds.length === 0) return docMap;
+    const res = await db
+      .collection('tournaments')
+      .where({ _id: _.in(uniqueIds) })
+      .limit(20)
+      .get();
+    const rows = Array.isArray(res?.data) ? res.data : [];
+    for (const row of rows) {
+      if (row && typeof row === 'object') {
+        const rec = row as Record<string, unknown>;
+        const id = String(rec._id || rec.id || '').trim();
+        if (id) docMap.set(id, rec);
+      }
+    }
+  } catch {
+    // Graceful fallback: summary normalizer still works cleanly without full DB docs
+  }
+  return docMap;
+}
+
+async function getCloudDocById(
+  cleanId: string
+): Promise<Record<string, unknown> | null> {
+  if (!cleanId || isH5Preview()) return null;
+  if (!Taro.cloud || typeof Taro.cloud.database !== 'function') return null;
+  const db = Taro.cloud.database();
+  const docRef = db.collection('tournaments').doc(cleanId) as unknown as {
+    get: () => Promise<{ data?: Record<string, unknown> }>;
+  };
+  const res = await docRef.get();
+  const rawDoc = res?.data;
+  return rawDoc && typeof rawDoc === 'object' ? rawDoc : null;
+}
+
+export async function fetchTournamentDetail(
+  id: string
+): Promise<ActiveTournamentState | null> {
+  const cleanId = String(id || '').trim();
+  if (!cleanId || isH5Preview()) return null;
+  try {
+    const rawDoc = await getCloudDocById(cleanId);
+    if (!rawDoc) return null;
+    return normalizeCloudDocToActiveState(rawDoc);
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchMyTournaments(
   scenario: PreviewScenario = 'active'
 ): Promise<TournamentSummary[]> {
   if (isH5Preview()) {
     return MOCK_SCENARIOS[scenario] || MOCK_SCENARIOS.active;
   }
-  const res = await callCloudFunction<{ items?: TournamentSummary[] }>('getMyTournaments', {});
-  return Array.isArray(res.data?.items) ? res.data.items : [];
+  const res = await callCloudFunction<{ items?: Array<Record<string, unknown>> }>(
+    'getMyTournaments',
+    {}
+  );
+  const rawItems = Array.isArray(res.data?.items) ? res.data.items : [];
+  if (rawItems.length === 0) return [];
+
+  const ids = rawItems
+    .map((item) => String(item.id || item._id || '').trim())
+    .filter(Boolean);
+  const docMap = await fetchCloudTournamentDocsByIds(ids);
+
+  return rawItems
+    .map((item) => {
+      const id = String(item.id || item._id || '').trim();
+      return normalizeTournamentSummary(item, id ? docMap.get(id) : null);
+    })
+    .filter((item) => Boolean(item.id));
 }
 
 export async function cloudCreateTournament(payload: {
@@ -176,8 +255,19 @@ export async function cloudCreateTournament(payload: {
   mode: 'multi_rotate' | 'fixed_pair_rr' | 'squad_doubles';
   courts: number;
   pointsPerGame: 11 | 15 | 21;
+  nickname?: string;
+  creatorGender?: PlayerGender;
+  avatar?: string;
 }): Promise<CloudResult<{ tournamentId?: string }>> {
-  return callCloudFunction('createTournament', payload);
+  return callCloudFunction('createTournament', {
+    name: payload.name,
+    mode: payload.mode,
+    courts: payload.courts,
+    pointsPerGame: payload.pointsPerGame,
+    nickname: payload.nickname || '',
+    creatorGender: payload.creatorGender || 'unknown',
+    avatar: payload.avatar || ''
+  });
 }
 
 export async function cloudAddPlayers(payload: {
@@ -388,15 +478,53 @@ export async function fetchCompletedHistory(): Promise<CompletedTournamentSnapsh
     const seen = new Set(local.map((item) => item.id));
     return [...local, ...mocks.filter((item) => !seen.has(item.id))];
   }
-  return local;
+  try {
+    const res = await callCloudFunction<{ items?: Array<Record<string, unknown>> }>(
+      'getMyTournaments',
+      {}
+    );
+    const rawItems = Array.isArray(res.data?.items) ? res.data.items : [];
+    const finishedIds = rawItems
+      .filter((item) => String(item.status || '').trim().toLowerCase() === 'finished')
+      .map((item) => String(item.id || item._id || '').trim())
+      .filter(Boolean);
+    if (finishedIds.length === 0) return local;
+
+    const docMap = await fetchCloudTournamentDocsByIds(finishedIds);
+    const cloudSnaps: CompletedTournamentSnapshot[] = [];
+    for (const id of finishedIds) {
+      const doc = docMap.get(id);
+      if (!doc) continue;
+      const snap = normalizeCloudDocToCompletedSnapshot(doc);
+      if (snap) cloudSnaps.push(snap);
+    }
+    const seen = new Set(cloudSnaps.map((s) => s.id));
+    const merged = [...cloudSnaps, ...local.filter((item) => !seen.has(item.id))];
+    merged.sort((a, b) => b.finishedAt - a.finishedAt);
+    return merged;
+  } catch {
+    return local;
+  }
 }
 
 export async function fetchCompletedTournamentById(
   id: string
 ): Promise<CompletedTournamentSnapshot | null> {
+  const cleanId = String(id || '').trim();
+  if (!isH5Preview() && cleanId) {
+    try {
+      const rawDoc = await getCloudDocById(cleanId);
+      if (rawDoc) {
+        const snap = normalizeCloudDocToCompletedSnapshot(rawDoc);
+        if (snap) return snap;
+      }
+    } catch {
+      // fall through to history lookup
+    }
+  }
   const all = await fetchCompletedHistory();
-  if (!id) return all[0] || null;
-  return all.find((item) => item.id === id) || all[0] || null;
+  if (!cleanId) return all[0] || null;
+  return all.find((item) => item.id === cleanId) || (isH5Preview() ? all[0] || null : null);
 }
 
 export async function fetchMyPerformanceStats(
@@ -462,13 +590,38 @@ export async function cloudJoinTournament(payload: {
       data: { tournament: matched }
     };
   }
-  return callCloudFunction('joinTournament', {
+  const joinRes = await callCloudFunction<Record<string, unknown>>('joinTournament', {
     tournamentId: payload.tournamentId,
     nickName: payload.nickName,
+    nickname: payload.nickName,
     gender: payload.gender,
     avatar: payload.avatar || '',
     ...(payload.squadChoice ? { squadChoice: payload.squadChoice } : {})
   });
+  if (!joinRes.ok) return { ok: false, error: joinRes.error };
+  const detail = await fetchTournamentDetail(payload.tournamentId);
+  if (detail) {
+    tournamentStore.hydrateFromCloudDoc(detail);
+    return {
+      ok: true,
+      data: {
+        tournament: {
+          id: detail.id,
+          name: detail.name,
+          mode: detail.mode,
+          modeLabel: detail.modeLabel,
+          status: detail.status,
+          playerCount: detail.players.length,
+          finishedMatches: detail.matches.filter((m) => m.status === 'finished').length,
+          totalMatches: detail.matches.length,
+          courtCount: detail.courtCount,
+          updatedAtLabel: '刚刚更新',
+          players: detail.players.map((p) => ({ id: p.id, name: p.name, gender: p.gender }))
+        }
+      }
+    };
+  }
+  return { ok: true, data: {} };
 }
 
 export async function cloudFinishTournament(payload: {

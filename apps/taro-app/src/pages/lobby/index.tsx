@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View, Text, Textarea } from '@tarojs/components';
-import Taro, { useShareAppMessage } from '@tarojs/taro';
+import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { GenderBadge } from '@/components/GenderBadge';
 import { SyncStatusBadge } from '@/components/SyncStatusBadge';
@@ -25,19 +25,36 @@ import {
   cloudGenerateShareCode,
   cloudRemovePlayer,
   cloudSetPlayerSquad,
-  cloudStartTournament
+  cloudStartTournament,
+  cloudUpdateSettings,
+  fetchTournamentDetail,
+  isH5Preview
 } from '@/platform/cloud';
 import { tournamentStore, useActiveTournament } from '@/store/tournamentStore';
 
 export default function LobbyPage() {
+  const router = useRouter();
   const tournament = useActiveTournament();
   const players = tournament.players;
+  const h5 = isH5Preview();
 
-  const [importOpen, setImportOpen] = useState(tournament.mode === 'multi_rotate');
+  const [importOpen, setImportOpen] = useState(
+    h5 ? tournament.mode === 'multi_rotate' : players.length < 4
+  );
   const [rawText, setRawText] = useState(
-    '9. 阿豪 男\n10. 梦琪(女)\n11. 小林\n12. 思思♀'
+    h5 ? '9. 阿豪 男\n10. 梦琪(女)\n11. 小林\n12. 思思♀' : ''
   );
   const [genderOverrides, setGenderOverrides] = useState<Record<string, PlayerGender>>({});
+  const [starting, setStarting] = useState(false);
+
+  useEffect(() => {
+    const targetId = router.params?.id ? decodeURIComponent(router.params.id) : '';
+    if (!h5 && targetId && tournament.id !== targetId) {
+      void fetchTournamentDetail(targetId).then((detail) => {
+        if (detail) tournamentStore.hydrateFromCloudDoc(detail);
+      });
+    }
+  }, [h5, router.params?.id, tournament.id]);
 
   const parsedEntries: ParsedRosterEntry[] = useMemo(() => {
     const existing = players.map((p) => p.name);
@@ -132,27 +149,57 @@ export default function LobbyPage() {
     });
   };
 
-  const handleStartMatch = () => {
+  const handleStartMatch = async () => {
+    if (starting) return;
+    if (tournament.status === 'running' && tournament.matches.length > 0) {
+      Taro.navigateTo({ url: `/pages/match/index?id=${encodeURIComponent(tournament.id)}` });
+      return;
+    }
+
+    const snap = tournamentStore.getState();
+    if (snap.players.length < 4) {
+      Taro.showToast({ title: '至少需要 4 人才能开赛', icon: 'none' });
+      return;
+    }
+
+    const cloudId = snap.cloudId;
+    if (!h5 && cloudId) {
+      setStarting(true);
+      Taro.showLoading({ title: '云端生成排阵中...', mask: true });
+      try {
+        tournamentStore.setSyncState('syncing', '同步开赛中...');
+        await cloudUpdateSettings({
+          tournamentId: cloudId,
+          courts: snap.courtCount,
+          pointsPerGame: snap.pointsPerGame,
+          totalMatches: Math.max(1, snap.roundsCount * snap.courtCount)
+        });
+        const cloudRes = await cloudStartTournament({ tournamentId: cloudId });
+        if (cloudRes.ok) {
+          const refreshed = await fetchTournamentDetail(cloudId);
+          if (refreshed && refreshed.matches.length > 0) {
+            tournamentStore.hydrateFromCloudDoc(refreshed);
+          } else {
+            tournamentStore.startTournament();
+            tournamentStore.setSyncState('synced', '云端已开赛');
+          }
+          Taro.navigateTo({ url: `/pages/match/index?id=${encodeURIComponent(cloudId)}` });
+          return;
+        }
+        tournamentStore.setSyncState('error', cloudRes.error || '开赛同步失败');
+        Taro.showToast({ title: cloudRes.error || '云端开赛失败，请检查名单人数', icon: 'none' });
+        return;
+      } finally {
+        Taro.hideLoading();
+        setStarting(false);
+      }
+    }
+
     const res = tournamentStore.startTournament();
     if (!res.ok) {
       Taro.showToast({ title: res.error || '无法开赛', icon: 'none' });
       return;
     }
-
-    const cloudId = tournamentStore.getState().cloudId;
-    if (cloudId) {
-      tournamentStore.setSyncState('syncing', '同步开赛中...');
-      void cloudStartTournament({ tournamentId: cloudId }).then((cloudRes) => {
-        if (cloudRes.offlineFallback) {
-          tournamentStore.setSyncState('local', 'H5 本地预览');
-        } else if (cloudRes.ok) {
-          tournamentStore.setSyncState('synced', '云端已开赛');
-        } else {
-          tournamentStore.setSyncState('error', '开赛同步失败·已存本地');
-        }
-      });
-    }
-
     Taro.navigateTo({ url: '/pages/match/index' });
   };
 

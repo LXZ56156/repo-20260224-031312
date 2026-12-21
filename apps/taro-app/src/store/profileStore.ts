@@ -8,12 +8,21 @@ import {
 
 const PROFILE_STORAGE_KEY = 'badminton_v7_user_profile_v1';
 
-const DEFAULT_PROFILE: UserProfile = {
-  nickName: '林子轩',
-  gender: 'male',
-  avatar: '',
-  updatedAt: 0
-};
+const IS_H5_ENV = process.env.TARO_ENV === 'h5';
+
+const DEFAULT_PROFILE: UserProfile = IS_H5_ENV
+  ? {
+      nickName: '林子轩',
+      gender: 'male',
+      avatar: '',
+      updatedAt: 0
+    }
+  : {
+      nickName: '',
+      gender: 'unknown',
+      avatar: '',
+      updatedAt: 0
+    };
 
 type StorageLike = {
   getItem?: (k: string) => string | null;

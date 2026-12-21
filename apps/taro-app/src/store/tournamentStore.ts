@@ -273,33 +273,44 @@ export const tournamentStore = {
     }));
   },
 
+  hydrateFromCloudDoc(next: ActiveTournamentState): void {
+    setState(() => ({
+      ...next,
+      updatedAt: next.updatedAt || Date.now()
+    }));
+  },
+
   loadTournamentSummaryIntoActive(summary: {
     id: string;
     name: string;
     mode: MatchMode;
+    modeLabel?: string;
     status: 'draft' | 'running' | 'finished';
     courtCount: number;
     players: Array<{ id: string; name: string; gender: PlayerGender }>;
   }): void {
     setState((prev) => {
-      if (prev.id === summary.id && prev.players.length >= 4) {
+      const isMock = summary.id.startsWith('mock_');
+      if (prev.id === summary.id && (prev.players.length >= 4 || prev.matches.length > 0)) {
         return prev;
       }
       const roster: RosterPlayer[] =
-        summary.players.length >= 4
+        summary.players.length > 0
           ? summary.players.map((p, idx) => ({
               ...p,
               squad: idx % 2 === 0 ? 'A' : 'B'
             }))
-          : DEFAULT_PLAYERS;
-      const courtCount = Math.max(1, Math.min(4, summary.courtCount || 2));
+          : isMock
+          ? DEFAULT_PLAYERS
+          : [];
+      const courtCount = Math.max(1, Math.min(10, summary.courtCount || 2));
       const matches =
-        summary.status === 'draft'
+        summary.status === 'draft' || !isMock || roster.length < 4
           ? []
           : generateModeSchedule(summary.mode, roster, courtCount, 4, {
               preferMixedDoubles: true
             });
-      if (summary.status === 'running' && matches.length >= 2) {
+      if (isMock && summary.status === 'running' && matches.length >= 2) {
         matches[0].scoreA = 21;
         matches[0].scoreB = 16;
         matches[0].status = 'finished';
@@ -309,17 +320,17 @@ export const tournamentStore = {
       }
       return {
         id: summary.id,
-        cloudId: undefined,
+        cloudId: isMock ? undefined : summary.id,
         name: summary.name,
         mode: summary.mode,
-        modeLabel: MODE_LABELS[summary.mode],
+        modeLabel: summary.modeLabel || MODE_LABELS[summary.mode],
         courtCount,
         roundsCount: 4,
         pointsPerGame: 21,
         preferMixedDoubles: true,
         status: summary.status,
-        syncStatus: 'local',
-        syncMessage: summary.status === 'draft' ? '本地草稿' : '本地记录',
+        syncStatus: isMock ? 'local' : 'synced',
+        syncMessage: isMock ? (summary.status === 'draft' ? '本地草稿' : '本地记录') : '已同步云端',
         players: roster,
         matches,
         updatedAt: Date.now()
@@ -344,21 +355,25 @@ export const tournamentStore = {
     pointsPerGame?: 11 | 15 | 21;
     preferMixedDoubles?: boolean;
     keepPlayers?: boolean;
+    seedPlayers?: RosterPlayer[];
+    cloudId?: string;
   }): void {
     const mode = input.mode;
-    const courtCount = Math.max(1, Math.min(4, input.courtCount ?? 2));
+    const courtCount = Math.max(1, Math.min(10, input.courtCount ?? 2));
     const roundsCount = Math.max(1, Math.min(12, input.roundsCount ?? 4));
     const pointsPerGame = input.pointsPerGame ?? 21;
     const preferMixedDoubles = input.preferMixedDoubles ?? true;
     const defaultName = `${MODE_LABELS[mode]} · ${courtCount}片场`;
 
     setState((prev) => {
-      const seedPlayers = input.keepPlayers
+      const seedPlayers = Array.isArray(input.seedPlayers)
+        ? input.seedPlayers
+        : input.keepPlayers
         ? prev.players
         : DEFAULT_PLAYERS.slice(0, mode === 'multi_rotate' ? 4 : 8);
       return {
-        id: `t_${Date.now()}`,
-        cloudId: undefined,
+        id: input.cloudId || `t_${Date.now()}`,
+        cloudId: input.cloudId,
         name: (input.name || '').trim() || defaultName,
         mode,
         modeLabel: MODE_LABELS[mode],
@@ -367,8 +382,8 @@ export const tournamentStore = {
         pointsPerGame,
         preferMixedDoubles,
         status: 'draft',
-        syncStatus: 'local',
-        syncMessage: '本地草稿',
+        syncStatus: input.cloudId ? 'synced' : 'local',
+        syncMessage: input.cloudId ? '云端已建局' : '本地草稿',
         players: seedPlayers.map((p, idx) => ({
           ...p,
           squad: p.squad ?? (idx % 2 === 0 ? 'A' : 'B')

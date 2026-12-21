@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Input, ScrollView } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useDidShow } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { GenderBadge } from '@/components/GenderBadge';
 import {
@@ -17,14 +17,22 @@ import {
   type PerformanceWindow
 } from '@/core/performanceStats';
 import { getProfileInitials, type ProfileGender } from '@/core/userProfile';
-import { cloudGetUserProfile, cloudSaveUserProfile, fetchCompletedHistory } from '@/platform/cloud';
+import {
+  cloudGetUserProfile,
+  cloudSaveUserProfile,
+  fetchCompletedHistory,
+  isH5Preview
+} from '@/platform/cloud';
 import { profileStore, useUserProfile } from '@/store/profileStore';
 
 export default function StatsPage() {
   const userProfile = useUserProfile();
+  const h5 = isH5Preview();
   const [windowType, setWindowType] = useState<PerformanceWindow>('all');
   const [history, setHistory] = useState<CompletedTournamentSnapshot[]>([]);
-  const [selectedPlayer, setSelectedPlayer] = useState<string>(userProfile.nickName || '林子轩');
+  const [selectedPlayer, setSelectedPlayer] = useState<string>(
+    userProfile.nickName || (h5 ? '林子轩' : '')
+  );
   const [loading, setLoading] = useState(true);
   const [editingProfile, setEditingProfile] = useState(false);
   const [draftName, setDraftName] = useState(userProfile.nickName);
@@ -32,29 +40,38 @@ export default function StatsPage() {
     userProfile.gender === 'female' ? 'female' : 'male'
   );
   const [savingProfile, setSavingProfile] = useState(false);
+  const mountedRef = useRef(false);
+
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const [list, remoteRes] = await Promise.all([
+        fetchCompletedHistory(),
+        cloudGetUserProfile()
+      ]);
+      setHistory(list);
+      if (remoteRes.ok && remoteRes.data?.profile?.nickName) {
+        profileStore.hydrateFromCloud(remoteRes.data.profile);
+        setSelectedPlayer((prev) => prev || remoteRes.data?.profile?.nickName || '');
+      } else {
+        const firstPlayer = list[0]?.players[0]?.name;
+        if (firstPlayer) setSelectedPlayer((prev) => prev || firstPlayer);
+      }
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    Promise.all([fetchCompletedHistory(), cloudGetUserProfile()])
-      .then(([list, remoteRes]) => {
-        if (!alive) return;
-        setHistory(list);
-        if (remoteRes.ok && remoteRes.data?.profile?.nickName) {
-          profileStore.hydrateFromCloud(remoteRes.data.profile);
-          setSelectedPlayer(remoteRes.data.profile.nickName);
-        } else {
-          const firstPlayer = list[0]?.players[0]?.name;
-          if (firstPlayer) setSelectedPlayer((prev) => prev || firstPlayer);
-        }
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
+    void loadData(false);
+    mountedRef.current = true;
+  }, [loadData]);
+
+  useDidShow(() => {
+    if (mountedRef.current && !h5) {
+      void loadData(true);
+    }
+  });
 
   const handleOpenProfileEditor = () => {
     setDraftName(userProfile.nickName);

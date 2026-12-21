@@ -3,7 +3,8 @@ import { View, Text, Input } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { AppButton, SectionHeader, SurfaceCard, ToggleSwitch } from '@/components/ui';
-import { cloudCreateTournament } from '@/platform/cloud';
+import { cloudCreateTournament, fetchTournamentDetail, isH5Preview } from '@/platform/cloud';
+import { useUserProfile } from '@/store/profileStore';
 import { MODE_LABELS, tournamentStore, type MatchMode } from '@/store/tournamentStore';
 
 const MATCH_MODES: Array<{
@@ -37,40 +38,96 @@ const MATCH_MODES: Array<{
 ];
 
 export default function LaunchPage() {
+  const userProfile = useUserProfile();
   const [title, setTitle] = useState('');
   const [courtCount, setCourtCount] = useState(2);
   const [pointsPerGame, setPointsPerGame] = useState<11 | 15 | 21>(21);
   const [preferMixedDoubles, setPreferMixedDoubles] = useState(true);
   const [showMoreConfig, setShowMoreConfig] = useState(false);
+  const [creating, setCreating] = useState(false);
 
-  const handleCreate = (mode: MatchMode) => {
+  const handleCreate = async (mode: MatchMode) => {
+    if (creating) return;
     const resolvedName = title.trim() || `${MODE_LABELS[mode]} · ${courtCount}片场`;
-    tournamentStore.createDraftTournament({
-      name: resolvedName,
-      mode,
-      courtCount,
-      roundsCount: 4,
-      pointsPerGame,
-      preferMixedDoubles
-    });
 
-    tournamentStore.setSyncState('syncing', '正在建局...');
-    void cloudCreateTournament({
-      name: resolvedName,
-      mode,
-      courts: courtCount,
-      pointsPerGame
-    }).then((res) => {
-      if (res.offlineFallback) {
-        tournamentStore.setSyncState('local', 'H5 本地预览');
-      } else if (res.ok) {
-        tournamentStore.setSyncState('synced', '云端已建局', res.data?.tournamentId);
+    if (isH5Preview()) {
+      tournamentStore.createDraftTournament({
+        name: resolvedName,
+        mode,
+        courtCount,
+        roundsCount: 4,
+        pointsPerGame,
+        preferMixedDoubles
+      });
+      tournamentStore.setSyncState('local', 'H5 本地预览');
+      Taro.navigateTo({ url: '/pages/lobby/index' });
+      return;
+    }
+
+    setCreating(true);
+    Taro.showLoading({ title: '正在建局...', mask: true });
+    try {
+      const creatorName = userProfile.nickName?.trim() || '球员1';
+      const creatorSeed = [
+        {
+          id: `creator_${Date.now()}`,
+          name: creatorName,
+          gender: userProfile.gender || 'unknown',
+          squad: 'A' as const
+        }
+      ];
+
+      const res = await cloudCreateTournament({
+        name: resolvedName,
+        mode,
+        courts: courtCount,
+        pointsPerGame,
+        nickname: creatorName,
+        creatorGender: userProfile.gender || 'unknown',
+        avatar: userProfile.avatar || ''
+      });
+
+      if (res.ok && res.data?.tournamentId) {
+        const cloudId = res.data.tournamentId;
+        const detail = await fetchTournamentDetail(cloudId);
+        if (detail) {
+          tournamentStore.hydrateFromCloudDoc({
+            ...detail,
+            courtCount,
+            pointsPerGame,
+            preferMixedDoubles
+          });
+        } else {
+          tournamentStore.createDraftTournament({
+            name: resolvedName,
+            mode,
+            courtCount,
+            roundsCount: 4,
+            pointsPerGame,
+            preferMixedDoubles,
+            seedPlayers: creatorSeed,
+            cloudId
+          });
+        }
+        Taro.navigateTo({ url: `/pages/lobby/index?id=${encodeURIComponent(cloudId)}` });
       } else {
+        tournamentStore.createDraftTournament({
+          name: resolvedName,
+          mode,
+          courtCount,
+          roundsCount: 4,
+          pointsPerGame,
+          preferMixedDoubles,
+          seedPlayers: creatorSeed
+        });
         tournamentStore.setSyncState('error', '离线建局·已存本地');
+        Taro.showToast({ title: res.error || '离线建局·已存本地', icon: 'none' });
+        Taro.navigateTo({ url: '/pages/lobby/index' });
       }
-    });
-
-    Taro.navigateTo({ url: '/pages/lobby/index' });
+    } finally {
+      Taro.hideLoading();
+      setCreating(false);
+    }
   };
 
   return (

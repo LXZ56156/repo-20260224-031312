@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, CustomWrapper } from '@tarojs/components';
-import Taro, { useShareAppMessage } from '@tarojs/taro';
+import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { SyncStatusBadge } from '@/components/SyncStatusBadge';
 import {
@@ -18,7 +18,12 @@ import {
 } from '@/core/rotation';
 import { getBenchPlayersForMatch, type SubstitutionScope } from '@/core/substitution';
 import { analyzeScheduleFairness } from '@/core/scheduleFairness';
-import { cloudFinishTournament, cloudSubmitScore, isH5Preview } from '@/platform/cloud';
+import {
+  cloudFinishTournament,
+  cloudSubmitScore,
+  fetchTournamentDetail,
+  isH5Preview
+} from '@/platform/cloud';
 import {
   buildShareReportText,
   tournamentStore,
@@ -36,7 +41,8 @@ function triggerLightHaptic() {
   }
 }
 
-function PlayerChip({ player, align = 'left' }: { player: RosterPlayer; align?: 'left' | 'right' }) {
+function PlayerChip({ player, align = 'left' }: { player?: RosterPlayer; align?: 'left' | 'right' }) {
+  if (!player || !player.name) return null;
   const dotCls =
     player.gender === 'female'
       ? 'bg-accent-rose'
@@ -341,9 +347,20 @@ function MatchScoreCard({
 }
 
 export default function MatchPage() {
+  const router = useRouter();
   const tournament = useActiveTournament();
   const [tab, setTab] = useState<'schedule' | 'standings'>('schedule');
   const [roundFilter, setRoundFilter] = useState<'all' | 'pending' | number>('all');
+  const h5 = isH5Preview();
+
+  useEffect(() => {
+    const targetId = router.params?.id ? decodeURIComponent(router.params.id) : '';
+    if (!h5 && targetId && tournament.id !== targetId) {
+      void fetchTournamentDetail(targetId).then((detail) => {
+        if (detail) tournamentStore.hydrateFromCloudDoc(detail);
+      });
+    }
+  }, [h5, router.params?.id, tournament.id]);
 
   const roundNumbers = useMemo(() => {
     const set = new Set<number>();
@@ -381,12 +398,22 @@ export default function MatchPage() {
     const snap = tournamentStore.getState();
     const target = snap.matches.find((m) => m.id === matchId);
     if (!snap.cloudId || !target) return;
+    if (target.status !== 'finished' || target.scoreA === target.scoreB) return;
+
+    const roundIndex =
+      typeof target.cloudRoundIndex === 'number'
+        ? target.cloudRoundIndex
+        : Math.max(0, target.round - 1);
+    const matchIndex =
+      typeof target.cloudMatchIndex === 'number'
+        ? target.cloudMatchIndex
+        : Math.max(0, target.court - 1);
 
     tournamentStore.setSyncState('syncing', '同步比分...');
     void cloudSubmitScore({
       tournamentId: snap.cloudId,
-      roundIndex: Math.max(0, target.round - 1),
-      matchIndex: Math.max(0, target.court - 1),
+      roundIndex,
+      matchIndex,
       scoreA: target.scoreA,
       scoreB: target.scoreB
     }).then((res) => {
@@ -395,7 +422,7 @@ export default function MatchPage() {
       } else if (res.ok) {
         tournamentStore.setSyncState('synced', '比分已同步');
       } else {
-        tournamentStore.setSyncState('error', '比分同步失败·已存本地');
+        tournamentStore.setSyncState('error', res.error || '比分同步失败·已存本地');
       }
     });
   };
@@ -573,13 +600,19 @@ export default function MatchPage() {
                   pointsPerGame={tournament.pointsPerGame}
                   onUpdateScore={(id, dA, dB) => {
                     tournamentStore.updateMatchScore(id, dA, dB);
-                    syncMatchScoreToCloud(id);
                   }}
                   onQuickFinish={(id, winner) => {
                     tournamentStore.quickFinishMatch(id, winner);
                     syncMatchScoreToCloud(id);
                   }}
                   onFinishToggle={(id) => {
+                    const current = tournamentStore
+                      .getState()
+                      .matches.find((item) => item.id === id);
+                    if (current && current.status !== 'finished' && current.scoreA === current.scoreB) {
+                      Taro.showToast({ title: '请先录入胜负分（不能平局完赛）', icon: 'none' });
+                      return;
+                    }
                     tournamentStore.toggleMatchFinished(id);
                     syncMatchScoreToCloud(id);
                   }}

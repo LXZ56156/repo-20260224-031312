@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Input, ScrollView } from '@tarojs/components';
-import Taro, { useRouter } from '@tarojs/taro';
+import Taro, { useDidShow, usePullDownRefresh, useRouter } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import {
   AppButton,
@@ -8,6 +8,7 @@ import {
   SectionHeader,
   SurfaceCard
 } from '@/components/ui';
+import { computeProgressPercent } from '@/core/cloudNormalizer';
 import { parseInviteCode } from '@/core/shareInvite';
 import {
   countTournamentStatuses,
@@ -18,6 +19,7 @@ import {
 import {
   cloudJoinTournament,
   fetchMyTournaments,
+  fetchTournamentDetail,
   isH5Preview,
   type PreviewScenario,
   type TournamentSummary
@@ -64,6 +66,8 @@ export default function HomePage() {
   const [joining, setJoining] = useState(false);
   const [statusFilter, setStatusFilter] = useState<TournamentStatusFilter>('all');
   const [sortMode, setSortMode] = useState<TournamentSortMode>('updated');
+  const [openingId, setOpeningId] = useState<string>('');
+  const mountedRef = useRef(false);
   const h5 = isH5Preview();
 
   useEffect(() => {
@@ -75,20 +79,35 @@ export default function HomePage() {
     }
   }, [router.params?.shareCode, router.params?.id]);
 
+  const loadTournaments = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        const list = await fetchMyTournaments(scenario);
+        setItems(list);
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [scenario]
+  );
+
   useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    fetchMyTournaments(scenario)
-      .then((list) => {
-        if (alive) setItems(list);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [scenario]);
+    void loadTournaments(false);
+    mountedRef.current = true;
+  }, [loadTournaments]);
+
+  useDidShow(() => {
+    if (mountedRef.current && !h5) {
+      void loadTournaments(true);
+    }
+  });
+
+  usePullDownRefresh(() => {
+    void loadTournaments(true).finally(() => {
+      Taro.stopPullDownRefresh();
+    });
+  });
 
   const activeMatch = items.find((item) => item.status === 'running') || items[0] || null;
   const statusCounts = useMemo(() => countTournamentStatuses(items), [items]);
@@ -98,19 +117,41 @@ export default function HomePage() {
   );
 
   const goLaunch = () => Taro.switchTab({ url: '/pages/launch/index' });
-  const goLobby = () => Taro.navigateTo({ url: '/pages/lobby/index' });
-  const goMatch = () => Taro.navigateTo({ url: '/pages/match/index' });
+  const goLobby = (id?: string) =>
+    Taro.navigateTo({ url: id ? `/pages/lobby/index?id=${encodeURIComponent(id)}` : '/pages/lobby/index' });
+  const goMatch = (id?: string) =>
+    Taro.navigateTo({ url: id ? `/pages/match/index?id=${encodeURIComponent(id)}` : '/pages/match/index' });
 
-  const goTournament = (t: TournamentSummary) => {
-    if (t.status === 'finished') {
+  const goTournament = async (t: TournamentSummary, forceTarget?: 'lobby' | 'match') => {
+    if (openingId) return;
+    if (!forceTarget && t.status === 'finished') {
       Taro.navigateTo({ url: `/pages/history-detail/index?id=${encodeURIComponent(t.id)}` });
       return;
     }
-    tournamentStore.loadTournamentSummaryIntoActive(t);
-    if (t.status === 'draft') {
-      goLobby();
+
+    if (!h5) {
+      setOpeningId(t.id);
+      Taro.showLoading({ title: '加载球局中...', mask: true });
+      try {
+        const detail = await fetchTournamentDetail(t.id);
+        if (detail) {
+          tournamentStore.hydrateFromCloudDoc(detail);
+        } else {
+          tournamentStore.loadTournamentSummaryIntoActive(t);
+        }
+      } finally {
+        Taro.hideLoading();
+        setOpeningId('');
+      }
     } else {
-      goMatch();
+      tournamentStore.loadTournamentSummaryIntoActive(t);
+    }
+
+    const target = forceTarget || (t.status === 'draft' ? 'lobby' : 'match');
+    if (target === 'lobby') {
+      goLobby(t.id);
+    } else {
+      goMatch(t.id);
     }
   };
 
@@ -147,10 +188,9 @@ export default function HomePage() {
     }
   };
 
-  const progressPct =
-    activeMatch && activeMatch.totalMatches > 0
-      ? Math.min(100, Math.round((activeMatch.finishedMatches / activeMatch.totalMatches) * 100))
-      : 0;
+  const progressPct = activeMatch
+    ? computeProgressPercent(activeMatch.finishedMatches, activeMatch.totalMatches)
+    : 0;
 
   return (
     <View className='min-h-screen bg-court-bg pb-24'>
@@ -223,22 +263,30 @@ export default function HomePage() {
             </Text>
 
             <View className='mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-court-body tabular-nums'>
-              <Text className='px-2.5 py-0.5 rounded-full bg-white/90 border border-court-line'>
-                {activeMatch.modeLabel}
-              </Text>
-              <Text className='px-2.5 py-0.5 rounded-full bg-white/90 border border-court-line'>
-                {activeMatch.playerCount} 人
-              </Text>
-              <Text className='px-2.5 py-0.5 rounded-full bg-white/90 border border-court-line'>
-                {activeMatch.courtCount} 片场地
-              </Text>
+              {Boolean(activeMatch.modeLabel) && (
+                <Text className='px-2.5 py-0.5 rounded-full bg-white/90 border border-court-line'>
+                  {activeMatch.modeLabel}
+                </Text>
+              )}
+              {activeMatch.playerCount > 0 && (
+                <Text className='px-2.5 py-0.5 rounded-full bg-white/90 border border-court-line'>
+                  {activeMatch.playerCount} 人
+                </Text>
+              )}
+              {activeMatch.courtCount > 0 && (
+                <Text className='px-2.5 py-0.5 rounded-full bg-white/90 border border-court-line'>
+                  {activeMatch.courtCount} 片场地
+                </Text>
+              )}
             </View>
 
             <View className='mt-3.5 p-3 rounded-control bg-white/90 border border-court-line/75'>
               <View className='flex items-center justify-between text-[12px] mb-2'>
                 <Text className='text-court-muted font-medium'>对局进度</Text>
                 <Text className='font-extrabold text-brand-700 tabular-nums'>
-                  {activeMatch.finishedMatches} / {activeMatch.totalMatches} 场 ({progressPct}%)
+                  {activeMatch.totalMatches > 0
+                    ? `${activeMatch.finishedMatches} / ${activeMatch.totalMatches} 场 (${progressPct}%)`
+                    : '待生成赛程'}
                 </Text>
               </View>
               <View className='h-2 rounded-full bg-slate-200/75 overflow-hidden'>
@@ -254,7 +302,7 @@ export default function HomePage() {
                   size='md'
                   primaryCta
                   className='flex-1'
-                  onClick={() => goTournament(activeMatch)}
+                  onClick={() => void goTournament(activeMatch)}
                 >
                   {activeMatch.status === 'draft' ? '进入大厅导名单' : '进入赛程与录分'}
                 </AppButton>
@@ -262,7 +310,7 @@ export default function HomePage() {
                   variant='secondary'
                   size='md'
                   className='w-[96px] flex-shrink-0'
-                  onClick={goLobby}
+                  onClick={() => void goTournament(activeMatch, 'lobby')}
                 >
                   名单大厅
                 </AppButton>
@@ -372,29 +420,39 @@ export default function HomePage() {
                 </Text>
               </SurfaceCard>
             ) : (
-              visibleList.map((t) => (
-                <SurfaceCard
-                  key={t.id}
-                  onClick={() => goTournament(t)}
-                  className='p-3.5 flex items-center justify-between gap-3'
-                >
-                  <View className='min-w-0 flex-1'>
-                    <Text className='block text-[15px] font-extrabold text-court-ink truncate'>
-                      {t.name}
-                    </Text>
-                    <Text className='block mt-1 text-[12px] text-court-muted tabular-nums'>
-                      {t.modeLabel} · {t.playerCount}人 · {t.updatedAtLabel}
-                    </Text>
-                  </View>
-                  <Text
-                    className={`text-[11px] font-bold px-2.5 py-1 rounded-full border flex-shrink-0 whitespace-nowrap ${
-                      STATUS_BADGE[t.status].cls
-                    }`}
+              visibleList.map((t) => {
+                const metaParts = [
+                  t.modeLabel,
+                  t.playerCount > 0 ? `${t.playerCount}人` : '',
+                  t.status === 'running' && t.totalMatches > 0
+                    ? `${t.finishedMatches}/${t.totalMatches}场`
+                    : '',
+                  t.updatedAtLabel
+                ].filter(Boolean);
+                return (
+                  <SurfaceCard
+                    key={t.id}
+                    onClick={() => void goTournament(t)}
+                    className='p-3.5 flex items-center justify-between gap-3'
                   >
-                    {STATUS_BADGE[t.status].label}
-                  </Text>
-                </SurfaceCard>
-              ))
+                    <View className='min-w-0 flex-1'>
+                      <Text className='block text-[15px] font-extrabold text-court-ink truncate'>
+                        {t.name}
+                      </Text>
+                      <Text className='block mt-1 text-[12px] text-court-muted tabular-nums truncate'>
+                        {metaParts.join(' · ')}
+                      </Text>
+                    </View>
+                    <Text
+                      className={`text-[11px] font-bold px-2.5 py-1 rounded-full border flex-shrink-0 whitespace-nowrap ${
+                        STATUS_BADGE[t.status].cls
+                      }`}
+                    >
+                      {STATUS_BADGE[t.status].label}
+                    </Text>
+                  </SurfaceCard>
+                );
+              })
             )}
           </View>
         )}
