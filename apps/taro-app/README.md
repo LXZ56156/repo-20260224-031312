@@ -16,7 +16,7 @@ pnpm install           # 安装依赖（已通过 .npmrc 配置 shamefully-hoist
 pnpm verify            # 一键 5 道硬门禁：arch:check + typecheck + test + test:e2e + visual:audit
 pnpm arch:check        # 架构红线静态守卫（0 @tarojs/taro 泄漏 / 0 any / 0 死路由）
 pnpm typecheck         # TypeScript 严格类型检查
-pnpm test              # Vitest 单元测试与压力不变量（14 文件 / 45 用例）
+pnpm test              # Vitest 单元测试与压力不变量（16 文件 / 54 用例）
 pnpm test:e2e          # Playwright 8 步全链路交互 E2E 测试（需先 build:h5 或传 --url）
 pnpm visual:audit      # 14 态 DOM 几何体检 + 像素 Diff + 生成 .visual-qa/review-board.html
 pnpm visual:baseline   # 将当前全态截图锁定为下一阶段基线
@@ -38,19 +38,19 @@ node scripts/preview-ci.mjs --confirm-preview
 ## 页面与核心模块一览
 
 ### 页面（`src/pages/*`）
-- `src/pages/home`：首页球局列表（2×2 快捷入口、单行「口令入局」条，含 H5 场景切换：常规 / 24人大局 / 空态）
-- `src/pages/launch`：发起球局（场地数、11/15/21 分制、混双性别均衡、3 种赛制与轻量工具入口）
-- `src/pages/lobby`：赛事大厅（微信 `#接龙` 性别可视化导入、固搭轮换、红蓝小队一键均衡、「邀请口令」一键复制）
-- `src/pages/match`：现场赛程与录分（`<CustomWrapper>` 局部记分、轮次/待录分极速筛选、换搭档与中途替补、`+ 加赛一轮` / `归档本场`、深色 `LIVE PODIUM` 领奖台与「排阵公平度体检」）
+- `src/pages/home`（Tab 首页）：焦点球局 Hero 卡、单行「口令入局」条、「我的赛事」状态筛选/排序与原生下拉刷新（含 H5 演示态切换）
+- `src/pages/launch`（Tab 发起）：「快速打水」置顶主卡、「费用 AA 计算」轻量条、「完整比赛」紧凑场地/分制快选与 3 种赛制入口
+- `src/pages/stats`（Tab 我的）：个人战绩统计、时间窗口切换、胜率走势条、连胜与黄金搭档、内联「我的球友名片」编辑与云端历史水合
+- `src/pages/lobby`：赛事大厅（微信 `#接龙` 性别可视化导入、固搭轮换、红蓝小队一键均衡、「邀请口令」一键复制与云端开赛同步）
+- `src/pages/match`：现场赛程与录分（`<CustomWrapper>` 局部记分、轮次/待录分筛选、换搭档与中途替补、`+ 加赛一轮` / `归档本场`、轻专业玉绿实时领奖台与「排阵公平度体检」）
 - `src/pages/aa-calc`：费用 AA 计算（按分守恒、自定义权重、垫付净额与「场租快填」快捷芯片）
 - `src/pages/water`：独立打水记账（1 步快记胜负瓶数、按球局 ID 持久化、重复/交叉 ID 去重零和校验、撤销/清空与复制结算）
-- `src/pages/stats`：个人战绩统计（时间窗口切换、胜率走势条、连胜与黄金搭档、内联「我的球友名片」编辑与云同步）
-- `src/pages/history-detail`：历史球局详情（`FINAL PODIUM` 领奖台、完整比分明细、一键再来一局与离屏 Canvas 高清战报长图预览/下载）
+- `src/pages/history-detail`：历史球局详情（轻专业玉绿完赛领奖台、完整比分明细、一键再来一局与离屏 Canvas 高清战报长图预览/下载）
 
 ### 纯逻辑与双端适配层
-- `src/core/*`：零 `@tarojs/taro` 纯逻辑核心（`aaCalc` / `rosterImport` / `rotation` / `waterCalc` / `performanceStats` / `substitution` / `scheduleFairness` / `userProfile` / `posterModel` / `shareInvite`）
+- `src/core/*`：零 `@tarojs/taro` 纯逻辑核心（`aaCalc` / `rosterImport` / `rotation` / `waterCalc` / `performanceStats` / `substitution` / `scheduleFairness` / `userProfile` / `posterModel` / `shareInvite` / `tournamentList` / `cloudNormalizer`）
 - `src/store/*`：零依赖双端持久化状态仓（`tournamentStore` / `profileStore`，使用 `useSyncExternalStore` + `wx` / `localStorage` 守卫）
-- `src/platform/cloud.ts`：双端 CloudBase 适配层（Weapp 幂等调用既有云函数，覆盖建局、入局、加人/删人、分队、开赛、录分、归档、球友名片与邀请口令，H5 自动降级本地）
+- `src/platform/cloud.ts`：双端 CloudBase 适配层（Weapp 幂等调用既有云函数 + `tournaments` 集合水合，H5 自动降级本地）
 - `src/platform/posterCanvas.ts`：双端离屏 750px Canvas 高清战报长图渲染器（H5 导出 PNG 下载 / Weapp 离屏 2D Canvas 导出并保存相册）
 
 更多权威协作规则、架构契约与阶段进度见 [`docs/README.md`](../../docs/README.md) 与 [`docs/STATUS.md`](../../docs/STATUS.md)。
