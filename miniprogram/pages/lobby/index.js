@@ -3,6 +3,7 @@ const cloudApi = require('../../core/cloud');
 const pageTitle = require('../../core/pageTitle');
 const shareMeta = require('../../core/shareMeta');
 const shareActivity = require('../../core/shareActivity');
+const shareDefaults = require('../../core/shareDefaults');
 const flow = require('../../core/uxFlow');
 const nav = require('../../core/nav');
 const matchPrimaryNav = require('../../core/matchPrimaryNav');
@@ -460,6 +461,12 @@ Page({
     };
     this.ensureDynamicShareReady(this.data.tournament);
     return message;
+  },
+
+  onShareTimeline() {
+    return shareDefaults.buildTournamentOrDefaultTimelineMessage(this.data.tournament, {
+      tournamentId: this.data.tournamentId
+    });
   },
 
   onShareButtonTouchStart() {

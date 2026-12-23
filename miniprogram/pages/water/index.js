@@ -6,6 +6,7 @@ const cloud = require('../../core/cloud');
 const actionGuard = require('../../core/actionGuard');
 const clientRequest = require('../../core/clientRequest');
 const lobbyImportActions = require('../lobby/lobbyImportActions');
+const shareDefaults = require('../../core/shareDefaults');
 
 const unitOptions = Array.from({ length: 99 }, (_, index) => String(index + 1));
 const MAX_PARTICIPANTS = 24;
@@ -1383,12 +1384,10 @@ Page({
     return true;
   },
 
-  syncShareMenu(canShare) {
+  syncShareMenu() {
     if (typeof wx === 'undefined') return;
-    if (canShare && typeof wx.showShareMenu === 'function') {
-      wx.showShareMenu({ menus: ['shareAppMessage'] });
-    } else if (!canShare && typeof wx.hideShareMenu === 'function') {
-      wx.hideShareMenu({ menus: ['shareAppMessage'] });
+    if (typeof wx.showShareMenu === 'function') {
+      wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] });
     }
   },
 
@@ -2862,11 +2861,24 @@ Page({
   },
 
   onShareAppMessage() {
-    if (!this.data.canShare) return null;
+    if (!this.data.canShare || !clean(this.data.roomId)) {
+      return shareDefaults.buildDefaultShareMessage();
+    }
     const title = this.data.round && this.data.round.title || this.data.session && this.data.session.title || '快速打水';
     return {
       title: `${title}：来一起记水`,
       path: `/pages/water/index?id=${encodeURIComponent(this.data.roomId)}`,
     };
+  },
+
+  onShareTimeline() {
+    if (!this.data.canShare || !clean(this.data.roomId)) {
+      return shareDefaults.buildDefaultTimelineMessage();
+    }
+    const title = this.data.round && this.data.round.title || this.data.session && this.data.session.title || '快速打水';
+    return shareDefaults.buildDefaultTimelineMessage({
+      title: `${title}：来一起记水`,
+      query: `id=${encodeURIComponent(this.data.roomId)}`,
+    });
   },
 });

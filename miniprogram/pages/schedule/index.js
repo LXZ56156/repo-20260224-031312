@@ -8,6 +8,7 @@ const pageTournamentSync = require('../../core/pageTournamentSync');
 const matchPrimaryNav = require('../../core/matchPrimaryNav');
 const shareActivity = require('../../core/shareActivity');
 const shareMeta = require('../../core/shareMeta');
+const shareDefaults = require('../../core/shareDefaults');
 const flow = require('../../core/uxFlow');
 const scheduleContract = require('../../core/scheduleContract');
 const avatarDisplay = require('../../core/avatarDisplay');
@@ -733,5 +734,11 @@ Page({
       title: meta.title,
       path: meta.path
     };
+  },
+
+  onShareTimeline() {
+    return shareDefaults.buildTournamentOrDefaultTimelineMessage(this.data.tournament, {
+      tournamentId: this.data.tournamentId
+    });
   }
 });

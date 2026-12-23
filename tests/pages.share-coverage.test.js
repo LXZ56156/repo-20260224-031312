@@ -5,6 +5,7 @@ const path = require('node:path');
 
 const appJsonPath = path.join(__dirname, '../miniprogram/app.json');
 const shareDefaults = require('../miniprogram/core/shareDefaults');
+const shareMeta = require('../miniprogram/core/shareMeta');
 
 function loadPageDefinition(pageRelPath) {
   const fullPath = require.resolve(path.join(__dirname, '../miniprogram', `${pageRelPath}.js`));
@@ -36,7 +37,19 @@ test('all registered pages in app.json declare onShareAppMessage', () => {
       'function',
       `${pagePath} must define onShareAppMessage so WeChat forward button is enabled`
     );
+    assert.equal(
+      typeof def.onShareTimeline,
+      'function',
+      `${pagePath} must define onShareTimeline so Moments sharing is enabled`
+    );
   }
+});
+
+test('shareMeta.buildShareMessage falls back to home path when tournament id is missing', () => {
+  const empty = shareMeta.buildShareMessage(null);
+  assert.equal(empty.path, '/pages/home/index');
+  const noId = shareMeta.buildShareMessage({ name: '周末赛', status: 'draft' });
+  assert.equal(noId.path, '/pages/home/index');
 });
 
 test('default-share pages return valid share card and timeline payloads', () => {

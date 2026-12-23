@@ -163,13 +163,16 @@ function buildShareMessage(tournament) {
   if (joinAllowed) title = `${tournamentName}，加入羽毛球比赛`;
   else if (lifecycle === 'running') title = `${tournamentName} 赛程对阵已生成`;
   else if (lifecycle === 'finished') title = `${tournamentName} 赛事排名已出炉`;
+  const tournamentId = String(t && t._id || '').trim();
   return {
     title,
     intent: 'view',
     panelTitle: '转发比赛',
     badgeText: '比赛',
     buttonText: '转发',
-    path: nav.buildTournamentUrl('/pages/share-entry/index', String(t && t._id || '').trim())
+    path: tournamentId
+      ? nav.buildTournamentUrl('/pages/share-entry/index', tournamentId)
+      : '/pages/home/index'
   };
 }
 

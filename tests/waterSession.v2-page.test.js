@@ -1122,7 +1122,7 @@ test('a refresh audit event updates the already loaded target lifecycle', () => 
   assert.equal(ctx.data.receiptFeedback, null);
 });
 
-test('native share menu follows the server-derived member capability', () => {
+test('native share menu stays enabled while falling back to app home when room share is restricted', () => {
   const definition = loadPageDefinition();
   const originalWx = global.wx;
   const calls = [];
@@ -1136,17 +1136,20 @@ test('native share menu follows the server-derived member capability', () => {
       viewer: { participantId: '', role: 'visitor' },
       capabilities: { v2Read: true },
     }));
+    assert.equal(visitor.onShareAppMessage().path, '/pages/home/index');
     const member = createContext(definition);
     member.applyRoomData(payload());
+    assert.equal(member.onShareAppMessage().path, '/pages/water/index?id=water_1');
     member.applyRoomData(payload({
       room: { ...payload().room, syncVersion: 17 },
       round: { ...payload().round, revision: 9 },
       capabilities: { ...payload().capabilities, emergencyReadOnly: true },
     }));
+    assert.equal(member.onShareAppMessage().path, '/pages/home/index');
   } finally {
     global.wx = originalWx;
   }
-  assert.deepEqual(calls, ['hide', 'show', 'hide']);
+  assert.deepEqual(calls, ['show', 'show', 'show']);
 });
 
 test('audit entries without fixture descriptions use specific correction and reversal copy', () => {
@@ -2049,7 +2052,7 @@ test('v2Read false overrides advertised V2 write, management, join, detail, hist
     assert.equal(ctx.data.bottomActionMode, 'read-only');
     assert.equal(ctx.data.historySheetOpen, false);
     assert.equal(ctx.data.detailSheetOpen, false);
-    assert.equal(ctx.onShareAppMessage(), null);
+    assert.equal(ctx.onShareAppMessage().path, '/pages/home/index');
 
     ctx.openAdjustSheet({ currentTarget: { dataset: { id: 'p1', direction: 'plus' } } });
     await ctx.openEntryDetail({ currentTarget: { dataset: { root: 'e15' } } });
