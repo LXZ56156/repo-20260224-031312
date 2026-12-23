@@ -13,6 +13,7 @@ const storage = require('../../core/storage');
 const writeErrorUi = require('../../core/writeErrorUi');
 const growthTracker = require('../../core/growthTracker');
 const avatarDisplay = require('../../core/avatarDisplay');
+const shareDefaults = require('../../core/shareDefaults');
 const flow = require('./flow');
 
 const IDENTITY_TIMEOUT_MS = 2500;
@@ -456,5 +457,17 @@ Page({
     if (key === 'schedule') return this.goSchedule();
     if (key === 'ranking') return this.goRanking();
     if (key === 'analytics') return nav.redirectOrNavigate(flow.buildAnalyticsUrl(this.data.tournamentId));
+  },
+
+  onShareAppMessage() {
+    return shareDefaults.buildTournamentOrDefaultShareMessage(this.data.tournament, {
+      tournamentId: this.data.tournamentId
+    });
+  },
+
+  onShareTimeline() {
+    return shareDefaults.buildTournamentOrDefaultTimelineMessage(this.data.tournament, {
+      tournamentId: this.data.tournamentId
+    });
   }
 });

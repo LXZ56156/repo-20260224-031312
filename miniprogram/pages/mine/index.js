@@ -3,6 +3,7 @@ const nav = require('../../core/nav');
 const profileCore = require('../../core/profile');
 const avatarDisplay = require('../../core/avatarDisplay');
 const { buildLocalPerformancePayload } = require('../../core/performanceStats');
+const shareDefaults = require('../../core/shareDefaults');
 
 function formatWinRate(rate) {
   const v = Number(rate);
@@ -130,5 +131,13 @@ Page({
 
   onFeedback() {
     nav.goFeedback();
+  },
+
+  onShareAppMessage() {
+    return shareDefaults.buildDefaultShareMessage();
+  },
+
+  onShareTimeline() {
+    return shareDefaults.buildDefaultTimelineMessage();
   }
 });

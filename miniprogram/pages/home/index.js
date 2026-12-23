@@ -13,6 +13,7 @@ const adGuard = require('../../core/adGuard');
 const flow = require('../../core/uxFlow');
 const scheduleContract = require('../../core/scheduleContract');
 const systemInfo = require('../../core/systemInfo');
+const shareDefaults = require('../../core/shareDefaults');
 const envConfig = require('../../config/env');
 const uiPreferences = require('../../core/uiPreferences');
 const growthTracker = require('../../core/growthTracker');
@@ -745,5 +746,13 @@ Page({
     this.clearLastFailedAction();
     await this.loadRecents();
     wx.showToast({ title: '已从本机移除', icon: 'success' });
+  },
+
+  onShareAppMessage() {
+    return shareDefaults.buildDefaultShareMessage();
+  },
+
+  onShareTimeline() {
+    return shareDefaults.buildDefaultTimelineMessage();
   }
 });

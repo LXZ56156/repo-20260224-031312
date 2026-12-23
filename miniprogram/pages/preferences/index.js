@@ -1,5 +1,6 @@
 const storage = require('../../core/storage');
 const uiPreferences = require('../../core/uiPreferences');
+const shareDefaults = require('../../core/shareDefaults');
 
 const SCORE_AUTO_RETURN_KEY = 'score_auto_return';
 const SCORE_AUTO_NEXT_KEY = 'score_auto_next';
@@ -95,5 +96,13 @@ Page({
         }
       }
     });
+  },
+
+  onShareAppMessage() {
+    return shareDefaults.buildDefaultShareMessage();
+  },
+
+  onShareTimeline() {
+    return shareDefaults.buildDefaultTimelineMessage();
   }
 });

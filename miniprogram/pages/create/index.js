@@ -6,6 +6,7 @@ const storage = require('../../core/storage');
 const flow = require('../../core/uxFlow');
 const nav = require('../../core/nav');
 const profileCore = require('../../core/profile');
+const shareDefaults = require('../../core/shareDefaults');
 
 Page({
   data: {
@@ -156,5 +157,13 @@ Page({
         wx.showToast({ title: cloud.getUnifiedErrorMessage(e, '创建失败'), icon: 'none' });
       }
     });
+  },
+
+  onShareAppMessage() {
+    return shareDefaults.buildDefaultShareMessage();
+  },
+
+  onShareTimeline() {
+    return shareDefaults.buildDefaultTimelineMessage();
   }
 });

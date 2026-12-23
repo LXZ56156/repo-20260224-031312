@@ -3,6 +3,7 @@ const actionGuard = require('../../core/actionGuard');
 const clientRequest = require('../../core/clientRequest');
 const profileCore = require('../../core/profile');
 const { resolveFeedbackGate } = require('./gate');
+const shareDefaults = require('../../core/shareDefaults');
 
 Page({
   data: {
@@ -102,5 +103,13 @@ Page({
         wx.showToast({ title: cloud.getUnifiedErrorMessage(e, '提交失败'), icon: 'none' });
       }
     });
+  },
+
+  onShareAppMessage() {
+    return shareDefaults.buildDefaultShareMessage();
+  },
+
+  onShareTimeline() {
+    return shareDefaults.buildDefaultTimelineMessage();
   }
 });

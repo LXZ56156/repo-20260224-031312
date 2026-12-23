@@ -5,6 +5,7 @@ const storage = require('../../core/storage');
 const nav = require('../../core/nav');
 const writeErrorUi = require('../../core/writeErrorUi');
 const growthTracker = require('../../core/growthTracker');
+const shareDefaults = require('../../core/shareDefaults');
 const { buildInitialData, clampScore, buildTournamentViewState } = require('./matchViewModel');
 const { createMatchDraftController } = require('./matchDraftController');
 const { createScoreLockManager } = require('./scoreLockManager');
@@ -394,5 +395,17 @@ Page({
   async submit() {
     ensureControllers(this);
     return this.scoreLockManager.submit();
+  },
+
+  onShareAppMessage() {
+    return shareDefaults.buildTournamentOrDefaultShareMessage(this.data.tournament, {
+      tournamentId: this.data.tournamentId
+    });
+  },
+
+  onShareTimeline() {
+    return shareDefaults.buildTournamentOrDefaultTimelineMessage(this.data.tournament, {
+      tournamentId: this.data.tournamentId
+    });
   }
 });

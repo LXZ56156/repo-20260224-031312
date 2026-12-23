@@ -5,6 +5,7 @@ const profileCore = require('../../core/profile');
 const joinTournamentCore = require('../../core/joinTournament');
 const nav = require('../../core/nav');
 const avatarDisplay = require('../../core/avatarDisplay');
+const shareDefaults = require('../../core/shareDefaults');
 
 Page({
   data: {
@@ -391,5 +392,13 @@ Page({
         wx.showToast({ title: '保存失败，请重试', icon: 'none' });
       }
     });
+  },
+
+  onShareAppMessage() {
+    return shareDefaults.buildDefaultShareMessage();
+  },
+
+  onShareTimeline() {
+    return shareDefaults.buildDefaultTimelineMessage();
   }
 });

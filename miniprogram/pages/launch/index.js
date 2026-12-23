@@ -2,6 +2,7 @@ const nav = require('../../core/nav');
 const profileCore = require('../../core/profile');
 const flow = require('../../core/uxFlow');
 const waterRecent = require('../../core/waterRecent');
+const shareDefaults = require('../../core/shareDefaults');
 
 Page({
   data: {
@@ -101,5 +102,13 @@ Page({
       showCancel: false,
       confirmText: '知道了'
     });
+  },
+
+  onShareAppMessage() {
+    return shareDefaults.buildDefaultShareMessage();
+  },
+
+  onShareTimeline() {
+    return shareDefaults.buildDefaultTimelineMessage();
   }
 });

@@ -6,6 +6,7 @@ const retryAction = require('../../core/retryAction');
 const settingsActions = require('./settingsActions');
 const settingsSyncController = require('./settingsSyncController');
 const settingsViewModel = require('./settingsViewModel');
+const shareDefaults = require('../../core/shareDefaults');
 
 Page({
   data: {
@@ -155,5 +156,17 @@ Page({
     }
 
     this.clearLastFailedAction();
+  },
+
+  onShareAppMessage() {
+    return shareDefaults.buildTournamentOrDefaultShareMessage(this.data.tournament, {
+      tournamentId: this.data.tournamentId
+    });
+  },
+
+  onShareTimeline() {
+    return shareDefaults.buildTournamentOrDefaultTimelineMessage(this.data.tournament, {
+      tournamentId: this.data.tournamentId
+    });
   }
 });
