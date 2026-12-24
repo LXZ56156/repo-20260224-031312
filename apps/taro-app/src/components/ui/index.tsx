@@ -25,9 +25,9 @@ const BTN_VARIANT: Record<ButtonVariant, string> = {
 };
 
 const BTN_SIZE: Record<ButtonSize, string> = {
-  sm: 'h-[38px] px-3.5 text-[13px] rounded-control',
-  md: 'h-[44px] px-4 text-[14px] rounded-control',
-  lg: 'h-[48px] px-5 text-[15px] rounded-2xl'
+  sm: 'h-[36px] px-4 text-[13px] rounded-full',
+  md: 'h-[45px] px-5 text-[15px] rounded-full',
+  lg: 'h-[50px] px-6 text-[16px] rounded-full'
 };
 
 export function AppButton({
@@ -68,7 +68,7 @@ const CARD_VARIANT: Record<CardVariant, string> = {
   hero: 'hero-jade-surface rounded-hero',
   'hero-dark': 'hero-jade-surface rounded-hero',
   elevated: 'card-elevated-surface rounded-card',
-  tinted: 'bg-court-mint border border-brand-100 rounded-card'
+  tinted: 'bg-white shadow-card rounded-card'
 };
 
 export function SurfaceCard({
@@ -96,13 +96,10 @@ interface SectionHeaderProps {
 
 export function SectionHeader({ title, right, className = '' }: SectionHeaderProps) {
   return (
-    <View className={`flex items-center justify-between gap-2 px-0.5 ${className}`}>
-      <View className='flex items-center gap-2 min-w-0'>
-        <View className='w-1 h-4 rounded-full bg-brand-500 flex-shrink-0' />
-        <Text className='block text-[15px] font-extrabold text-court-ink tracking-tight truncate'>
-          {title}
-        </Text>
-      </View>
+    <View className={`flex items-center justify-between gap-2 px-1 ${className}`}>
+      <Text className='block text-[15px] font-bold text-court-ink tracking-tight truncate'>
+        {title}
+      </Text>
       {right ? <View className='flex-shrink-0'>{right}</View> : null}
     </View>
   );
@@ -118,18 +115,17 @@ interface MetricTileProps {
 export function MetricTile({ label, value, sub, tone = 'default' }: MetricTileProps) {
   const wrapCls =
     tone === 'brand'
-      ? 'bg-brand-50 border border-brand-100'
-      : 'bg-court-soft border border-court-line/80';
-  const labelCls = 'text-court-muted';
-  const valCls = tone === 'brand' ? 'text-brand-700' : 'text-court-ink';
+      ? 'bg-brand-50'
+      : 'bg-court-soft';
+  const valCls = tone === 'brand' ? 'text-brand-600' : 'text-court-ink';
 
   return (
     <View className={`rounded-control px-3 py-2.5 ${wrapCls}`}>
-      <Text className={`block text-[11px] font-semibold ${labelCls}`}>{label}</Text>
-      <Text className={`block mt-0.5 text-[18px] font-black tabular-nums leading-tight ${valCls}`}>
+      <Text className='block text-[11px] font-medium text-court-muted'>{label}</Text>
+      <Text className={`block mt-0.5 text-[18px] font-bold tabular-nums leading-tight ${valCls}`}>
         {value}
       </Text>
-      {sub && <Text className={`block mt-0.5 text-[10px] ${labelCls}`}>{sub}</Text>}
+      {sub && <Text className='block mt-0.5 text-[10px] text-court-muted'>{sub}</Text>}
     </View>
   );
 }
@@ -157,10 +153,10 @@ export function SegmentTabs<T extends string>({
   const count = Math.max(1, options.length);
 
   return (
-    <View className='p-1 rounded-2xl bg-slate-200/70 border border-court-line'>
+    <View className='p-[3px] rounded-xl bg-black/[0.06]'>
       <View className='relative flex items-center'>
         <View
-          className='seg-indicator absolute top-0 bottom-0 left-0 rounded-xl bg-white shadow-card border border-court-line/70 pointer-events-none'
+          className='seg-indicator absolute top-0 bottom-0 left-0 rounded-[9px] bg-white shadow-card pointer-events-none'
           style={{
             width: `${100 / count}%`,
             transform: `translateX(${activeIdx * 100}%)`
@@ -172,11 +168,11 @@ export function SegmentTabs<T extends string>({
             <View
               key={opt.key}
               onClick={() => onChange(opt.key)}
-              className='relative z-10 flex-1 h-[38px] rounded-xl flex items-center justify-center'
+              className='relative z-10 flex-1 h-[32px] rounded-[9px] flex items-center justify-center'
             >
               <Text
                 className={`text-[13px] whitespace-nowrap transition-colors duration-150 ${
-                  active ? 'font-extrabold text-brand-700' : 'font-semibold text-court-muted'
+                  active ? 'font-semibold text-court-ink' : 'font-medium text-court-muted'
                 }`}
               >
                 {opt.label}
@@ -198,7 +194,7 @@ export function ToggleSwitch({ checked, onChange }: ToggleSwitchProps) {
   return (
     <View
       onClick={() => onChange(!checked)}
-      className={`toggle-track ${checked ? 'bg-brand-500' : 'bg-slate-300'}`}
+      className={`toggle-track ${checked ? 'bg-accent-lime' : 'bg-black/[0.14]'}`}
     >
       <View className={`toggle-thumb ${checked ? 'toggle-thumb-on' : ''}`} />
     </View>
@@ -208,30 +204,28 @@ export function ToggleSwitch({ checked, onChange }: ToggleSwitchProps) {
 interface EmptyStateProps {
   badge?: string;
   title: string;
-  description: string;
+  description?: string;
   actionLabel?: string;
   onAction?: () => void;
 }
 
 export function EmptyState({
-  badge = '随时开局',
   title,
   description,
   actionLabel,
   onAction
 }: EmptyStateProps) {
   return (
-    <SurfaceCard variant='hero' className='p-6 text-center reveal reveal-1'>
-      <View className='w-12 h-12 mx-auto rounded-2xl bg-brand-50 border border-brand-200/80 flex items-center justify-center shadow-card'>
-        <Text className='text-[20px] text-brand-600 font-black'>羽</Text>
+    <SurfaceCard variant='hero' className='px-6 py-8 text-center reveal reveal-1'>
+      <View className='w-14 h-14 mx-auto rounded-[18px] bg-brand-50 flex items-center justify-center'>
+        <Text className='text-[24px] text-brand-500 font-bold'>羽</Text>
       </View>
-      <Text className='inline-block mt-3 px-2.5 py-0.5 rounded-full bg-brand-50 text-[11px] font-bold text-brand-700 border border-brand-100'>
-        {badge}
-      </Text>
-      <Text className='block mt-2 text-[18px] font-extrabold text-court-ink'>{title}</Text>
-      <Text className='block mt-2 text-[13px] text-court-muted leading-relaxed'>{description}</Text>
+      <Text className='block mt-4 text-[19px] font-bold text-court-ink tracking-tight'>{title}</Text>
+      {description && (
+        <Text className='block mt-1.5 text-[13px] text-court-muted leading-relaxed'>{description}</Text>
+      )}
       {actionLabel && onAction && (
-        <View className='mt-5'>
+        <View className='mt-6'>
           <AppButton block size='lg' primaryCta onClick={onAction}>
             {actionLabel}
           </AppButton>
@@ -247,7 +241,7 @@ interface StickyActionBarProps {
 
 export function StickyActionBar({ children }: StickyActionBarProps) {
   return (
-    <View className='fixed left-0 right-0 bottom-0 z-20 bg-white/95 backdrop-blur-md border-t border-court-line shadow-sticky px-4 pt-2.5 safe-bottom-bar'>
+    <View className='fixed left-0 right-0 bottom-0 z-20 bg-[#F2F2F7]/90 backdrop-blur-xl shadow-sticky px-4 pt-3 safe-bottom-bar'>
       {children}
     </View>
   );
@@ -263,15 +257,15 @@ export function PlayerAvatar({ name, gender = 'unknown', size = 'sm' }: PlayerAv
   const initial = (name || '球').trim().slice(0, 1);
   const ringCls =
     gender === 'female'
-      ? 'bg-rose-50 text-accent-rose border-rose-200'
+      ? 'bg-rose-50 text-accent-rose'
       : gender === 'male'
-      ? 'bg-accent-blueSoft text-accent-blue border-blue-200'
-      : 'bg-brand-50 text-brand-700 border-brand-100';
-  const sizeCls = size === 'md' ? 'w-10 h-10 text-[15px]' : 'w-7 h-7 text-[12px]';
+      ? 'bg-accent-blueSoft text-accent-blue'
+      : 'bg-brand-50 text-brand-600';
+  const sizeCls = size === 'md' ? 'w-11 h-11 text-[16px]' : 'w-8 h-8 text-[13px]';
 
   return (
     <View
-      className={`rounded-full border flex items-center justify-center font-extrabold flex-shrink-0 ${ringCls} ${sizeCls}`}
+      className={`rounded-full flex items-center justify-center font-bold flex-shrink-0 ${ringCls} ${sizeCls}`}
     >
       <Text>{initial}</Text>
     </View>

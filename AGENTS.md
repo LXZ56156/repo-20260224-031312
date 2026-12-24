@@ -18,6 +18,7 @@
 - **零耦合纯逻辑层**：`apps/taro-app/src/core/*` 与 `src/store/*` **严禁引入 `@tarojs/taro`**，确保 Vitest 零 mock 毫秒级运行。
 - **性能隔离**：现场高频录分卡片必须包裹 `<CustomWrapper>`，防止小程序端 `+1/-1` 触发整页 `setData`。
 - **原语优先**：新页面/改版必须优先复用 `src/components/ui/*` 与设计 Token，禁止散写魔法色值；数字/比分/金额统一开启 `tabular-nums`。
+- **不言自明原则（强制）**：所有功能必须不言自明，严禁堆砌解释性废话、功能说明书或营销口号（包括顶栏副标题、卡片长段介绍、冗余角标）。用清晰的 Apple HIG 视觉层级、留白、图标/色阶、分段控件与即时反馈等**设计语言本身**引导用户操作。
 - **云函数共享库**：修改 `cloudfunctions/` 公共逻辑必须改 `scripts/*-common.template.js` 并同步，禁止手改 `cloudfunctions/*/lib/*`。
 - **错误展示**：面向用户只展示清晰简洁的中文业务提示，严禁暴露 SDK 堆栈或内部路径。
 

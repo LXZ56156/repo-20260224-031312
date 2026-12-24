@@ -147,8 +147,8 @@ export default function HistoryDetailPage() {
   return (
     <View className='min-h-screen bg-court-bg pb-28'>
       <SafeNavBar
-        title='历史球局详情'
-        subtitle={snap ? `${snap.modeLabel} · ${snap.updatedAtLabel}` : '完赛档案'}
+        title='战绩详情'
+        subtitle={snap ? `${snap.modeLabel} · ${snap.updatedAtLabel}` : undefined}
         showBack
       />
 

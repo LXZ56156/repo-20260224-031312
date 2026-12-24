@@ -368,7 +368,7 @@ export default function LobbyPage() {
 
   return (
     <View className='min-h-screen bg-court-bg pb-28'>
-      <SafeNavBar title='赛事大厅' subtitle='名单管理 · 性别识别与编队' showBack />
+      <SafeNavBar title='赛事大厅' showBack />
 
       <View className='px-4 pt-4 space-y-4'>
         {/* 赛事概览卡 */}
@@ -459,32 +459,25 @@ export default function LobbyPage() {
         {importOpen && (
           <SurfaceCard variant='tinted' className='p-4 space-y-3 sheet-up'>
             <View className='flex items-center justify-between gap-2'>
-              <View className='min-w-0'>
-                <Text className='block text-[15px] font-extrabold text-court-ink'>
-                  群主粘贴接龙 · 性别可视化导入
-                </Text>
-                <Text className='block text-[11px] text-court-muted mt-0.5'>
-                  自动识别 男/女/♂/♀，点下方标签一键改性别
-                </Text>
-              </View>
+              <Text className='text-[15px] font-bold text-court-ink'>粘贴接龙导入</Text>
               <Text
                 onClick={() => {
                   setRawText(SAMPLE_WECHAT_RELAY);
                   setGenderOverrides({});
                 }}
-                className='text-[11px] font-bold px-2.5 py-1 rounded-full bg-white text-brand-700 border border-brand-200 whitespace-nowrap flex-shrink-0'
+                className='text-[12px] font-semibold px-3 py-1 rounded-full bg-court-soft text-brand-600 whitespace-nowrap flex-shrink-0'
               >
                 填示例
               </Text>
             </View>
 
-            <View className='rounded-control bg-white border border-court-line p-3'>
+            <View className='rounded-control bg-court-soft p-3'>
               <Textarea
                 value={rawText}
                 onInput={(e) => setRawText(e.detail.value)}
-                placeholder='直接粘贴微信群接龙，如：&#10;1. 林子轩 男&#10;2. 陈思琪(女)&#10;3. 大飞'
+                placeholder='粘贴微信群接龙名单，自动识别性别'
                 maxlength={2000}
-                className='w-full h-[96px] bg-transparent text-[13px] text-court-ink leading-relaxed box-border'
+                className='w-full h-[92px] bg-transparent text-[13px] text-court-ink leading-relaxed box-border'
               />
             </View>
 

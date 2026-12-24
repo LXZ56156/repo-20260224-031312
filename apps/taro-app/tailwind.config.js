@@ -7,46 +7,46 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // 严格承袭 main (6.1.2-702625a) 轻专业赛事中控台 · 赛事玉绿体系
+        // Apple HIG iOS 18 极简赛事体系 · 翡翠绿主色
         brand: {
-          50: '#F1FCF5',
-          100: '#DDF7E8',
-          200: '#B5EED0',
-          500: '#18B368',
-          600: '#0E8F55',
-          700: '#0A6F43',
-          800: '#085836',
-          900: '#06442B'
+          50: '#ECFDF3',
+          100: '#D1FAE5',
+          200: '#A7F3D0',
+          500: '#10B96B',
+          600: '#059656',
+          700: '#047844',
+          800: '#065F38',
+          900: '#064E2F'
         },
         court: {
-          bg: '#F3F6F8',
+          bg: '#F2F2F7',
           surface: '#FFFFFF',
-          soft: '#F7FAFC',
-          mint: '#F7FBF8',
-          ink: '#0F172A',
-          body: '#334155',
-          muted: '#64748B',
-          line: '#E2E8F0'
+          soft: '#F2F2F7',
+          mint: '#F2FBF6',
+          ink: '#1C1C1E',
+          body: '#3A3A3C',
+          muted: '#8E8E93',
+          line: '#E5E5EA'
         },
         accent: {
           gold: '#D97706',
-          amber: '#F59E0B',
-          blue: '#4F7BFF',
-          blueSoft: '#EAF0FF',
-          lime: '#B7F36B',
-          rose: '#E11D48'
+          amber: '#FF9500',
+          blue: '#007AFF',
+          blueSoft: '#EBF5FF',
+          lime: '#34C759',
+          rose: '#FF3B30'
         }
       },
       borderRadius: {
-        hero: '20px',
-        card: '16px',
+        hero: '24px',
+        card: '18px',
         control: '12px'
       },
       boxShadow: {
-        card: '0 4px 14px rgba(15, 23, 42, 0.045), 0 1px 4px rgba(15, 23, 42, 0.025)',
-        elevated: '0 8px 24px rgba(24, 179, 104, 0.14), 0 2px 6px rgba(15, 23, 42, 0.04)',
-        jade: '0 6px 18px rgba(24, 179, 104, 0.22)',
-        sticky: '0 -4px 18px rgba(15, 23, 42, 0.06)'
+        card: '0 2px 12px rgba(0, 0, 0, 0.038), 0 0 1px rgba(0, 0, 0, 0.04)',
+        elevated: '0 8px 28px rgba(0, 0, 0, 0.065), 0 0 1px rgba(16, 185, 107, 0.22)',
+        jade: '0 6px 18px rgba(16, 185, 107, 0.24)',
+        sticky: '0 -1px 0 rgba(0, 0, 0, 0.06), 0 -8px 24px rgba(0, 0, 0, 0.04)'
       }
     }
   },

@@ -10,10 +10,10 @@ export default defineAppConfig({
     'pages/history-detail/index'
   ],
   tabBar: {
-    color: '#64748B',
-    selectedColor: '#18B368',
+    color: '#8E8E93',
+    selectedColor: '#10B96B',
     backgroundColor: '#FFFFFF',
-    borderStyle: 'black',
+    borderStyle: 'white',
     list: [
       {
         pagePath: 'pages/home/index',
@@ -38,9 +38,9 @@ export default defineAppConfig({
   window: {
     navigationStyle: 'custom',
     backgroundTextStyle: 'dark',
-    navigationBarBackgroundColor: '#ffffff',
+    navigationBarBackgroundColor: '#F2F2F7',
     navigationBarTitleText: '羽球轮转助手',
     navigationBarTextStyle: 'black',
-    backgroundColor: '#F3F6F8'
+    backgroundColor: '#F2F2F7'
   }
 });

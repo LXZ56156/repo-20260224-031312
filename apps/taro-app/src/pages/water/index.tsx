@@ -160,32 +160,27 @@ export default function WaterPage() {
 
   return (
     <View className='min-h-screen bg-court-bg safe-bottom'>
-      <SafeNavBar title='独立打水记账' subtitle='零和守恒 · 极速 1 步记一局' showBack />
+      <SafeNavBar title='独立打水记账' showBack />
 
-      <View className='px-4 pt-4 space-y-4'>
+      <View className='px-4 pt-2 space-y-4'>
         {/* 净胜瓶数总览 */}
-        <SurfaceCard variant='hero' className='p-4 space-y-3 reveal reveal-1'>
+        <SurfaceCard variant='hero' className='p-5 space-y-3.5 reveal reveal-1'>
           <View className='flex items-center justify-between gap-2'>
-            <View>
-              <Text className='block text-[15px] font-extrabold text-court-ink tabular-nums'>
-                当前水账（共 {entries.length} 笔）
-              </Text>
-              <Text className='block text-[11px] text-court-muted mt-0.5'>
-                娱乐记账，对称记局严格零和
-              </Text>
-            </View>
-            <View className='flex items-center gap-1.5 flex-shrink-0'>
+            <Text className='text-[16px] font-bold text-court-ink tabular-nums'>
+              水账 · {entries.length} 笔
+            </Text>
+            <View className='flex items-center gap-2 flex-shrink-0'>
               {entries.length > 0 && (
                 <Text
                   onClick={handleReset}
-                  className='px-2.5 py-1 rounded-full bg-white text-court-muted border border-court-line text-[11px] font-bold whitespace-nowrap active:opacity-70'
+                  className='px-3 py-1 rounded-full bg-court-soft text-court-muted text-[12px] font-semibold whitespace-nowrap active:opacity-70'
                 >
                   清空
                 </Text>
               )}
               <Text
                 onClick={handleCopy}
-                className='px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold border border-brand-200 whitespace-nowrap active:opacity-70'
+                className='px-3.5 py-1 rounded-full bg-brand-50 text-brand-600 text-[12px] font-semibold whitespace-nowrap active:opacity-70'
               >
                 复制结算
               </Text>
@@ -196,11 +191,11 @@ export default function WaterPage() {
             {balances.map((row) => (
               <View
                 key={row.id}
-                className='px-3 py-2.5 rounded-control bg-white/95 border border-court-line flex items-center justify-between gap-2'
+                className='px-3.5 py-2.5 rounded-control bg-court-soft/80 flex items-center justify-between gap-2'
               >
-                <Text className='text-[13px] font-extrabold text-court-ink truncate'>{row.name}</Text>
+                <Text className='text-[13px] font-semibold text-court-ink truncate'>{row.name}</Text>
                 <Text
-                  className={`text-[14px] font-black tabular-nums flex-shrink-0 whitespace-nowrap ${
+                  className={`text-[14px] font-bold tabular-nums flex-shrink-0 whitespace-nowrap ${
                     row.netBottles > 0
                       ? 'text-brand-600'
                       : row.netBottles < 0
@@ -218,14 +213,14 @@ export default function WaterPage() {
             <Input
               value={newPlayerName}
               maxlength={16}
-              placeholder='临时加打水球友（如：阿杰）'
+              placeholder='添加打水球友'
               onInput={(e) => setNewPlayerName(e.detail.value)}
               onConfirm={handleAddWaterPlayer}
-              className='flex-1 h-[36px] px-3 rounded-control bg-white/95 border border-court-line text-[12px] text-court-ink'
+              className='flex-1 h-[36px] px-3.5 rounded-full bg-court-soft text-[13px] text-court-ink'
             />
             <Text
               onClick={handleAddWaterPlayer}
-              className='px-3 py-2 rounded-control bg-brand-500 text-white text-[12px] font-bold whitespace-nowrap active:opacity-80'
+              className='px-3.5 h-[36px] leading-[36px] rounded-full bg-court-ink text-white text-[12px] font-semibold whitespace-nowrap active:opacity-80'
             >
               + 加人
             </Text>

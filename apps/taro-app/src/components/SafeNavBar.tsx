@@ -41,9 +41,9 @@ function getWeappNavMetrics(): NavMetrics {
 }
 
 /**
- * 跨端安全导航栏（承袭主分支清爽白色顶部栏风格）：
- * - 微信小程序端：动态读取系统 statusBarHeight 与右上角原生胶囊几何位置，精准适配灵动岛/刘海屏。
- * - H5 浏览器预览端：绘制 1:1 真实尺寸（87×32px）微信胶囊占位框，确保视觉验收零遮挡。
+ * Apple HIG 极简毛玻璃导航栏：
+ * - 与画布 #F2F2F7 自然融合，无生硬底边，不堆砌解释性副标题
+ * - Weapp 端动态读取系统胶囊坐标，H5 端 1:1 模拟胶囊留白
  */
 export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: SafeNavBarProps) {
   const h5 = isH5Preview();
@@ -59,16 +59,16 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
   };
 
   return (
-    <View className='sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-court-line/80'>
+    <View className='sticky top-0 z-30 bg-[#F2F2F7]/85 backdrop-blur-xl'>
       <View
         style={{ height: `${metrics.statusBarHeight}px` }}
         className='flex items-center justify-between px-4 text-[11px] text-court-muted select-none'
       >
         {h5 ? (
           <>
-            <Text className='font-bold text-court-ink tabular-nums'>9:41</Text>
-            <Text className='text-[10px] px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 font-semibold border border-brand-100'>
-              v7 视觉验收
+            <Text className='font-semibold text-court-ink tabular-nums'>9:41</Text>
+            <Text className='text-[10px] px-2 py-0.5 rounded-full bg-white/80 text-court-muted font-medium'>
+              v7
             </Text>
           </>
         ) : null}
@@ -84,18 +84,22 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
         >
           {showBack && (
             <View
-              className='w-8 h-8 -ml-1 rounded-full bg-court-soft border border-court-line/80 flex items-center justify-center active:scale-90 transition-transform flex-shrink-0'
+              className='w-8 h-8 -ml-1 rounded-full bg-white/90 shadow-card flex items-center justify-center active:scale-90 transition-transform flex-shrink-0'
               onClick={handleBack}
             >
-              <Text className='text-[18px] font-bold text-court-ink leading-none -mt-0.5'>‹</Text>
+              <Text className='text-[19px] font-medium text-court-ink leading-none -mt-0.5'>‹</Text>
             </View>
           )}
           <View className='min-w-0 flex-1'>
-            <Text className='block text-[17px] font-extrabold text-court-ink truncate leading-tight tracking-tight'>
+            <Text
+              className={`block font-bold text-court-ink truncate leading-tight tracking-tight ${
+                showBack ? 'text-[17px]' : 'text-[22px]'
+              }`}
+            >
               {title}
             </Text>
             {subtitle && (
-              <Text className='block text-[11px] text-court-muted truncate leading-tight mt-0.5'>
+              <Text className='block text-[11px] text-court-muted truncate leading-tight mt-0.5 tabular-nums'>
                 {subtitle}
               </Text>
             )}
@@ -106,10 +110,10 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
         {h5 && (
           <View
             aria-label='WeChat Capsule Placeholder'
-            className='w-[87px] h-[32px] rounded-full border border-court-line bg-white/95 flex items-center justify-around px-2 flex-shrink-0 select-none'
+            className='w-[87px] h-[32px] rounded-full bg-white/80 border border-black/10 flex items-center justify-around px-2 flex-shrink-0 select-none'
           >
             <Text className='text-[12px] font-bold text-court-ink/75 tracking-widest'>•••</Text>
-            <View className='w-[1px] h-3.5 bg-court-line' />
+            <View className='w-[1px] h-3.5 bg-black/10' />
             <Text className='text-[12px] text-court-ink/75'>◎</Text>
           </View>
         )}

@@ -5,7 +5,6 @@ import { SafeNavBar } from '@/components/SafeNavBar';
 import { GenderBadge } from '@/components/GenderBadge';
 import {
   AppButton,
-  MetricTile,
   SectionHeader,
   SegmentTabs,
   SurfaceCard
@@ -157,9 +156,9 @@ export default function StatsPage() {
 
   return (
     <View className='min-h-screen bg-court-bg pb-24'>
-      <SafeNavBar title='我的' subtitle='球友名片 · 完赛战绩 · 黄金搭档' />
+      <SafeNavBar title='我的' />
 
-      <View className='px-4 pt-4 space-y-4'>
+      <View className='px-4 pt-2 space-y-4'>
         <SegmentTabs
           value={windowType}
           onChange={setWindowType}
@@ -170,78 +169,70 @@ export default function StatsPage() {
         />
 
         {playerCandidates.length > 1 && (
-          <View className='flex items-center gap-2'>
-            <Text className='text-[11px] font-bold text-court-muted flex-shrink-0 whitespace-nowrap'>
-              视角
-            </Text>
-            <ScrollView
-              scrollX
-              enableFlex
-              showScrollbar={false}
-              className='flex-1 min-w-0 whitespace-nowrap no-scrollbar'
-            >
-              <View className='inline-flex items-center gap-1.5 pr-4 pb-0.5'>
-                {playerCandidates.slice(0, 6).map((name) => (
-                  <Text
-                    key={name}
-                    onClick={() => setSelectedPlayer(name)}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold border whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
-                      selectedPlayer === name
-                        ? 'bg-brand-500 text-white border-brand-500 shadow-card'
-                        : 'bg-white text-court-muted border-court-line'
-                    }`}
-                  >
-                    {name}
-                  </Text>
-                ))}
-              </View>
-            </ScrollView>
-          </View>
+          <ScrollView
+            scrollX
+            enableFlex
+            showScrollbar={false}
+            className='w-full whitespace-nowrap no-scrollbar'
+          >
+            <View className='inline-flex items-center gap-1.5 pr-4 pb-0.5'>
+              {playerCandidates.slice(0, 6).map((name) => (
+                <Text
+                  key={name}
+                  onClick={() => setSelectedPlayer(name)}
+                  className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
+                    selectedPlayer === name
+                      ? 'bg-court-ink text-white'
+                      : 'bg-white text-court-muted shadow-card'
+                  }`}
+                >
+                  {name}
+                </Text>
+              ))}
+            </View>
+          </ScrollView>
         )}
 
-        {/* 轻专业玉绿个人战绩 Hero 卡（修复姓名截断，信息层次清晰） */}
+        {/* Apple Fitness 风格个人战绩 Hero */}
         <SurfaceCard variant='hero' className='p-5 reveal reveal-1'>
           <View className='flex items-center justify-between gap-2.5'>
             <View className='flex items-center gap-3 min-w-0 flex-1'>
-              <View className='w-[44px] h-[44px] rounded-full bg-white border border-brand-200 flex items-center justify-center flex-shrink-0 shadow-card'>
-                <Text className='text-[16px] font-black text-brand-700'>
+              <View className='w-[46px] h-[46px] rounded-full bg-brand-50 flex items-center justify-center flex-shrink-0'>
+                <Text className='text-[17px] font-bold text-brand-600'>
                   {getProfileInitials(selectedPlayer || userProfile.nickName)}
                 </Text>
               </View>
               <View className='min-w-0 flex-1'>
                 <View className='flex items-center gap-1.5'>
-                  <Text className='text-[18px] font-extrabold text-court-ink truncate'>
+                  <Text className='text-[18px] font-bold text-court-ink truncate'>
                     {selectedPlayer || '我的战绩'}
                   </Text>
                   {selectedPlayer === userProfile.nickName && userProfile.gender !== 'unknown' && (
                     <GenderBadge gender={userProfile.gender} compact />
                   )}
                 </View>
-                <Text className='inline-block mt-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/80 text-[10px] font-bold'>
+                <Text className='block mt-0.5 text-[12px] font-medium text-accent-gold'>
                   {streakBadge}
                 </Text>
               </View>
             </View>
             <Text
               onClick={handleOpenProfileEditor}
-              className='px-3 py-1.5 rounded-full text-[11px] font-bold bg-white text-brand-700 border border-brand-200 shadow-card whitespace-nowrap flex-shrink-0 active:scale-95 transition-transform'
+              className='px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-court-soft text-court-ink whitespace-nowrap flex-shrink-0 active:scale-95 transition-transform'
             >
               {editingProfile ? '收起' : '名片'}
             </Text>
           </View>
 
           {editingProfile && (
-            <View className='sheet-up mt-3.5 p-3 rounded-control bg-white border border-brand-200/80 space-y-2.5 shadow-card'>
-              <View className='flex items-center justify-between'>
-                <Text className='text-[12px] font-bold text-court-ink'>我的球友名片</Text>
-                <Text className='text-[11px] text-court-muted'>同步用于混双均衡排阵</Text>
-              </View>
+            <View className='sheet-up mt-4 p-3.5 rounded-control bg-court-soft space-y-2.5'>
+              <Text className='block text-[12px] font-semibold text-court-muted'>我的球友名片</Text>
               <Input
                 value={draftName}
                 maxlength={20}
                 onInput={(e) => setDraftName(e.detail.value)}
                 placeholder='输入球友昵称'
-                className='h-[38px] px-3 rounded-lg bg-court-soft border border-court-line text-court-ink text-[13px]'
+                className='h-[38px] px-3 rounded-xl bg-white text-court-ink text-[14px]'
               />
               <View className='flex items-center justify-between gap-2'>
                 <View className='flex items-center gap-2'>
@@ -249,46 +240,46 @@ export default function StatsPage() {
                     <Text
                       key={g}
                       onClick={() => setDraftGender(g)}
-                      className={`px-3 py-1.5 rounded-lg text-[12px] font-bold whitespace-nowrap transition-colors ${
+                      className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap transition-colors ${
                         draftGender === g
                           ? g === 'male'
                             ? 'bg-accent-blue text-white'
                             : 'bg-accent-rose text-white'
-                          : 'bg-court-soft text-court-muted border border-court-line'
+                          : 'bg-white text-court-muted'
                       }`}
                     >
-                      {g === 'male' ? '♂ 男生' : '♀ 女生'}
+                      {g === 'male' ? '♂ 男' : '♀ 女'}
                     </Text>
                   ))}
                 </View>
                 <Text
                   onClick={handleSaveProfile}
-                  className='app-btn-primary px-3.5 py-1.5 rounded-lg text-[12px] font-bold whitespace-nowrap active:scale-95 transition-transform'
+                  className='app-btn-primary px-4 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap active:scale-95 transition-transform'
                 >
-                  {savingProfile ? '保存中...' : '保存名片'}
+                  {savingProfile ? '保存中...' : '保存'}
                 </Text>
               </View>
             </View>
           )}
 
-          <View className='mt-4 p-3.5 rounded-control bg-white/90 border border-court-line/80 flex items-end justify-between gap-3'>
+          <View className='mt-5 flex items-end justify-between gap-3'>
             <View>
-              <Text className='block text-[11px] font-semibold text-court-muted'>综合胜率</Text>
-              <Text className='block text-[36px] leading-none font-black text-brand-600 tabular-nums mt-1'>
+              <Text className='block text-[12px] font-medium text-court-muted'>综合胜率</Text>
+              <Text className='block text-[42px] leading-none font-black text-brand-500 tabular-nums mt-1 tracking-tight'>
                 {winPct}%
               </Text>
             </View>
-            <View className='flex items-center gap-4 text-right'>
+            <View className='flex items-center gap-5 text-right pb-0.5'>
               <View>
                 <Text className='block text-[11px] text-court-muted'>胜 / 负</Text>
-                <Text className='block text-[16px] font-extrabold text-court-ink tabular-nums mt-0.5'>
-                  {stats.wins}胜 {stats.losses}负
+                <Text className='block text-[16px] font-bold text-court-ink tabular-nums mt-0.5'>
+                  {stats.wins} - {stats.losses}
                 </Text>
               </View>
               <View>
-                <Text className='block text-[11px] text-court-muted'>总净胜分</Text>
+                <Text className='block text-[11px] text-court-muted'>净胜分</Text>
                 <Text
-                  className={`block text-[16px] font-extrabold tabular-nums mt-0.5 ${
+                  className={`block text-[16px] font-bold tabular-nums mt-0.5 ${
                     stats.pointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
                   }`}
                 >
@@ -298,10 +289,10 @@ export default function StatsPage() {
             </View>
           </View>
 
-          <View className='mt-3.5 pt-3 border-t border-brand-100'>
-            <View className='flex items-center justify-between text-[11px] text-court-muted mb-2'>
-              <Text>近 10 场走势（新 → 旧）</Text>
-              <Text className='tabular-nums text-court-ink font-bold'>
+          <View className='mt-5 pt-4 border-t border-court-line/60'>
+            <View className='flex items-center justify-between text-[11px] text-court-muted mb-2.5'>
+              <Text>近 10 场</Text>
+              <Text className='tabular-nums text-court-ink font-semibold'>
                 {stats.last10.wins}胜 {stats.last10.losses}负
               </Text>
             </View>
@@ -312,15 +303,15 @@ export default function StatsPage() {
                   res === true
                     ? 'bg-brand-500 text-white'
                     : res === false
-                    ? 'bg-rose-400 text-white'
-                    : 'bg-white/85 text-slate-400 border border-court-line';
+                    ? 'bg-accent-rose/85 text-white'
+                    : 'bg-court-soft text-court-muted/50';
                 return (
                   <View
                     key={idx}
-                    className={`flex-1 h-[24px] rounded-md flex items-center justify-center ${cls}`}
+                    className={`flex-1 h-[24px] rounded-lg flex items-center justify-center ${cls}`}
                   >
-                    <Text className='text-[10px] font-extrabold'>
-                      {res === true ? '胜' : res === false ? '负' : '-'}
+                    <Text className='text-[10px] font-bold'>
+                      {res === true ? '胜' : res === false ? '负' : '·'}
                     </Text>
                   </View>
                 );
@@ -329,24 +320,39 @@ export default function StatsPage() {
           </View>
         </SurfaceCard>
 
-        {/* 4 格核心指标 */}
-        <View className='grid grid-cols-2 gap-3'>
-          <MetricTile label='完赛球局' value={`${stats.tournamentsCompleted} 场`} />
-          <MetricTile label='累计对局' value={`${stats.matchesPlayed} 局`} />
-          <MetricTile label='场均净胜' value={`${avgDiffLabel} 分`} tone='brand' />
-          <MetricTile label='历史最高连胜' value={`${stats.bestWinStreak} 连胜`} />
+        {/* 4 格核心指标（纯白无边框） */}
+        <View className='grid grid-cols-2 gap-2.5'>
+          <SurfaceCard className='p-3.5'>
+            <Text className='block text-[11px] font-medium text-court-muted'>完赛球局</Text>
+            <Text className='block mt-1 text-[20px] font-bold text-court-ink tabular-nums'>
+              {stats.tournamentsCompleted} 场
+            </Text>
+          </SurfaceCard>
+          <SurfaceCard className='p-3.5'>
+            <Text className='block text-[11px] font-medium text-court-muted'>累计对局</Text>
+            <Text className='block mt-1 text-[20px] font-bold text-court-ink tabular-nums'>
+              {stats.matchesPlayed} 局
+            </Text>
+          </SurfaceCard>
+          <SurfaceCard className='p-3.5'>
+            <Text className='block text-[11px] font-medium text-court-muted'>场均净胜</Text>
+            <Text className='block mt-1 text-[20px] font-bold text-brand-600 tabular-nums'>
+              {avgDiffLabel} 分
+            </Text>
+          </SurfaceCard>
+          <SurfaceCard className='p-3.5'>
+            <Text className='block text-[11px] font-medium text-court-muted'>最高连胜</Text>
+            <Text className='block mt-1 text-[20px] font-bold text-court-ink tabular-nums'>
+              {stats.bestWinStreak} 连胜
+            </Text>
+          </SurfaceCard>
         </View>
 
         {/* 黄金搭档 */}
         <SurfaceCard className='p-4 space-y-3'>
-          <View className='flex items-center justify-between'>
-            <Text className='text-[15px] font-extrabold text-court-ink'>黄金搭档</Text>
-            <Text className='text-[11px] text-court-muted'>按胜率与合拍场次排序</Text>
-          </View>
+          <Text className='block text-[15px] font-bold text-court-ink'>黄金搭档</Text>
           {stats.partnerSynergy.length === 0 ? (
-            <Text className='block text-[13px] text-court-muted py-2'>
-              当前时间范围暂无双打合拍记录
-            </Text>
+            <Text className='block text-[13px] text-court-muted py-1'>暂无双打合拍记录</Text>
           ) : (
             <View className='space-y-3'>
               {stats.partnerSynergy.slice(0, 3).map((p, idx) => {
@@ -356,23 +362,23 @@ export default function StatsPage() {
                   <View key={p.partnerName} className='space-y-1.5'>
                     <View className='flex items-center justify-between gap-2'>
                       <View className='flex items-center gap-2 min-w-0 flex-1'>
-                        <Text className='text-[12px] font-black text-brand-700 w-[20px] tabular-nums'>
-                          #{idx + 1}
+                        <Text className='text-[12px] font-bold text-court-muted w-[18px] tabular-nums'>
+                          {idx + 1}
                         </Text>
-                        <Text className='text-[14px] font-extrabold text-court-ink truncate'>
+                        <Text className='text-[14px] font-semibold text-court-ink truncate'>
                           {p.partnerName}
                         </Text>
                         <Text className='text-[11px] text-court-muted flex-shrink-0 tabular-nums'>
-                          合拍 {p.matches} 局
+                          {p.matches} 局
                         </Text>
                       </View>
-                      <Text className='text-[12px] font-extrabold text-court-ink tabular-nums flex-shrink-0'>
+                      <Text className='text-[12px] font-bold text-court-ink tabular-nums flex-shrink-0'>
                         {pPct}% · {pDiff}
                       </Text>
                     </View>
-                    <View className='h-2 rounded-full bg-court-soft overflow-hidden'>
+                    <View className='h-[5px] rounded-full bg-court-soft overflow-hidden'>
                       <View
-                        className='h-full rounded-full bg-brand-600'
+                        className='h-full rounded-full bg-brand-500'
                         style={{ width: `${pPct}%` }}
                       />
                     </View>
@@ -383,44 +389,48 @@ export default function StatsPage() {
           )}
         </SurfaceCard>
 
-        {/* 历史完赛档案 */}
+        {/* 历史完赛档案 · iOS Inset Grouped List */}
         <View className='space-y-2.5'>
           <SectionHeader
             title='历史完赛档案'
             right={
-              <Text className='text-[12px] font-semibold text-court-muted tabular-nums'>
-                共 {history.length} 场
+              <Text className='text-[12px] font-medium text-court-muted tabular-nums'>
+                {history.length} 场
               </Text>
             }
           />
           {loading ? (
             <SurfaceCard className='p-4'>
-              <Text className='text-[13px] text-court-muted'>正在读取完赛档案...</Text>
+              <Text className='text-[13px] text-court-muted'>加载中...</Text>
             </SurfaceCard>
           ) : history.length === 0 ? (
             <SurfaceCard className='p-4'>
-              <Text className='text-[13px] text-court-muted'>暂无完赛记录，打完一场球后自动归档</Text>
+              <Text className='text-[13px] text-court-muted'>暂无完赛记录</Text>
             </SurfaceCard>
           ) : (
-            history.map((snap) => (
-              <SurfaceCard
-                key={snap.id}
-                onClick={() => openDetail(snap.id)}
-                className='p-4 flex items-center justify-between gap-3'
-              >
-                <View className='min-w-0 flex-1'>
-                  <Text className='block text-[15px] font-extrabold text-court-ink truncate'>
-                    {snap.name}
-                  </Text>
-                  <Text className='block mt-1 text-[12px] text-court-muted tabular-nums'>
-                    {snap.modeLabel} · {snap.pointsPerGame}分制 · {snap.matches.length}局 · {snap.updatedAtLabel}
+            <SurfaceCard className='overflow-hidden'>
+              {history.map((snap, idx) => (
+                <View
+                  key={snap.id}
+                  onClick={() => openDetail(snap.id)}
+                  className={`px-4 py-3.5 flex items-center justify-between gap-3 active:bg-court-soft/80 transition-colors ${
+                    idx > 0 ? 'border-t border-court-line/70' : ''
+                  }`}
+                >
+                  <View className='min-w-0 flex-1'>
+                    <Text className='block text-[15px] font-semibold text-court-ink truncate'>
+                      {snap.name}
+                    </Text>
+                    <Text className='block mt-0.5 text-[12px] text-court-muted tabular-nums'>
+                      {snap.modeLabel} · {snap.pointsPerGame}分制 · {snap.matches.length}局 · {snap.updatedAtLabel}
+                    </Text>
+                  </View>
+                  <Text className='text-[12px] font-semibold text-brand-600 flex-shrink-0 whitespace-nowrap'>
+                    详情 →
                   </Text>
                 </View>
-                <Text className='text-[12px] font-extrabold text-brand-700 flex-shrink-0 whitespace-nowrap'>
-                  详情 →
-                </Text>
-              </SurfaceCard>
-            ))
+              ))}
+            </SurfaceCard>
           )}
         </View>
         <AppButton block size='md' primaryCta onClick={handleCopyStats}>

@@ -212,34 +212,32 @@ export default function HomePage() {
     <View className='min-h-screen bg-court-bg pb-24'>
       <SafeNavBar
         title='羽球轮转助手'
-        subtitle='智能排阵 · 记分牌 · 精确 AA'
         rightSlot={
           h5 ? (
             <Text
               data-h5-scenario-toggle='true'
               onClick={() => setScenarioOpen((v) => !v)}
-              className='px-2 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-100 text-[10px] font-bold whitespace-nowrap active:opacity-75'
+              className='px-2.5 py-1 rounded-full bg-white text-court-muted text-[11px] font-semibold shadow-card whitespace-nowrap active:opacity-75'
             >
-              {scenarioOpen ? '收起态' : '演示态'}
+              {scenarioOpen ? '收起' : '演示'}
             </Text>
           ) : null
         }
       />
 
-      <View className='px-4 pt-3.5 space-y-4'>
-        {/* H5 折叠演示态切换器（默认隐藏，保持真实用户首屏纯净） */}
+      <View className='px-4 pt-2 space-y-4'>
         {h5 && scenarioOpen && (
-          <View className='sheet-up flex items-center justify-between px-3 py-2 rounded-control bg-white border border-brand-200 shadow-card'>
-            <Text className='text-[11px] text-court-muted font-semibold'>H5 预览态</Text>
+          <View className='sheet-up flex items-center justify-between px-3.5 py-2.5 rounded-card bg-white shadow-card'>
+            <Text className='text-[12px] text-court-muted font-medium'>预览场景</Text>
             <View className='flex items-center gap-1.5'>
               {(['active', 'large', 'empty'] as PreviewScenario[]).map((key) => (
                 <Text
                   key={key}
                   onClick={() => setScenario(key)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-colors ${
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors ${
                     scenario === key
-                      ? 'bg-brand-500 text-white shadow-card'
-                      : 'bg-court-soft text-court-muted border border-court-line'
+                      ? 'bg-brand-500 text-white'
+                      : 'bg-court-soft text-court-muted'
                   }`}
                 >
                   {key === 'active' ? '常规' : key === 'large' ? '24人大局' : '空态'}
@@ -249,234 +247,237 @@ export default function HomePage() {
           </View>
         )}
 
-        {/* 主任务 轻专业玉绿 Hero 卡（承袭 main 亮色通透质感） */}
+        {/* Apple Card 风格焦点球局 Hero（纯白大圆角、零嵌套边框、清晰视觉锚点） */}
         {loading ? (
           <SurfaceCard className='p-5'>
-            <Text className='text-[14px] text-court-muted'>正在加载球局...</Text>
+            <Text className='text-[14px] text-court-muted'>加载中...</Text>
           </SurfaceCard>
         ) : activeMatch ? (
-          <SurfaceCard variant='hero' className='p-4 relative overflow-hidden reveal reveal-1'>
+          <SurfaceCard variant='hero' className='p-5 relative overflow-hidden reveal reveal-1'>
             <View className='flex items-center justify-between gap-2'>
               <View className='flex items-center gap-2'>
                 <View
                   className={`w-2 h-2 rounded-full ${
-                    activeMatch.status === 'running' ? 'bg-brand-500 live-dot' : 'bg-amber-400'
+                    activeMatch.status === 'running'
+                      ? 'bg-brand-500 live-dot'
+                      : activeMatch.status === 'finished'
+                      ? 'bg-court-muted'
+                      : 'bg-accent-amber'
                   }`}
                 />
-                <Text className='text-[12px] font-bold text-brand-700'>当前焦点球局</Text>
+                <Text className='text-[12px] font-semibold text-court-muted'>当前焦点球局</Text>
               </View>
               <Text
-                className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap ${
-                  STATUS_BADGE[activeMatch.status].cls
+                className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap ${
+                  activeMatch.status === 'running'
+                    ? 'bg-brand-50 text-brand-600'
+                    : activeMatch.status === 'finished'
+                    ? 'bg-court-soft text-court-muted'
+                    : 'bg-amber-50 text-accent-gold'
                 }`}
               >
                 {STATUS_BADGE[activeMatch.status].label}
               </Text>
             </View>
 
-            <Text className='block mt-2 text-[20px] font-extrabold text-court-ink leading-snug tracking-tight'>
+            <Text className='block mt-2.5 text-[21px] font-bold text-court-ink leading-snug tracking-tight'>
               {activeMatch.name}
             </Text>
 
-            <View className='mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-court-body tabular-nums'>
-              {Boolean(activeMatch.modeLabel) && (
-                <Text className='px-2.5 py-0.5 rounded-full bg-white/90 border border-court-line'>
-                  {activeMatch.modeLabel}
-                </Text>
-              )}
-              {activeMatch.playerCount > 0 && (
-                <Text className='px-2.5 py-0.5 rounded-full bg-white/90 border border-court-line'>
-                  {activeMatch.playerCount} 人
-                </Text>
-              )}
-              {activeMatch.courtCount > 0 && (
-                <Text className='px-2.5 py-0.5 rounded-full bg-white/90 border border-court-line'>
-                  {activeMatch.courtCount} 片场地
-                </Text>
-              )}
-            </View>
+            <Text className='block mt-1.5 text-[13px] font-medium text-court-muted tabular-nums'>
+              {[
+                activeMatch.modeLabel,
+                activeMatch.playerCount > 0 ? `${activeMatch.playerCount} 人` : '',
+                activeMatch.courtCount > 0 ? `${activeMatch.courtCount} 片场地` : ''
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
 
-            <View className='mt-3.5 p-3 rounded-control bg-white/90 border border-court-line/75'>
+            <View className='mt-4'>
               <View className='flex items-center justify-between text-[12px] mb-2'>
-                <Text className='text-court-muted font-medium'>对局进度</Text>
-                <Text className='font-extrabold text-brand-700 tabular-nums'>
+                <Text className='text-court-muted font-medium'>进度</Text>
+                <Text className='font-bold text-court-ink tabular-nums'>
                   {activeMatch.totalMatches > 0
-                    ? `${activeMatch.finishedMatches} / ${activeMatch.totalMatches} 场 (${progressPct}%)`
-                    : '待生成赛程'}
+                    ? `${activeMatch.finishedMatches} / ${activeMatch.totalMatches} 场 · ${progressPct}%`
+                    : '待开赛'}
                 </Text>
               </View>
-              <View className='h-2 rounded-full bg-slate-200/75 overflow-hidden'>
+              <View className='h-[6px] rounded-full bg-court-soft overflow-hidden'>
                 <View
                   className='h-full rounded-full hero-progress-fill'
                   style={{ width: `${progressPct}%` }}
                 />
               </View>
+            </View>
 
-              <View className='mt-3.5 flex items-center gap-2.5'>
-                <AppButton
-                  variant='primary'
-                  size='md'
-                  primaryCta
-                  className='flex-1'
-                  onClick={() => void goTournament(activeMatch)}
-                >
-                  {activeMatch.status === 'draft'
-                    ? '进入大厅导名单'
-                    : activeMatch.status === 'finished'
-                    ? '查看战绩复盘'
-                    : '进入赛程与录分'}
-                </AppButton>
-                <AppButton
-                  variant='secondary'
-                  size='md'
-                  className='w-[96px] flex-shrink-0'
-                  onClick={() =>
-                    activeMatch.status === 'finished'
-                      ? goLaunch()
-                      : void goTournament(activeMatch, 'lobby')
-                  }
-                >
-                  {activeMatch.status === 'finished' ? '发起新局' : '名单大厅'}
-                </AppButton>
-              </View>
+            <View className='mt-5 flex items-center gap-2.5'>
+              <AppButton
+                variant='primary'
+                size='md'
+                primaryCta
+                className='flex-1'
+                onClick={() => void goTournament(activeMatch)}
+              >
+                {activeMatch.status === 'draft'
+                  ? '进入大厅'
+                  : activeMatch.status === 'finished'
+                  ? '查看复盘'
+                  : '进入赛程'}
+              </AppButton>
+              <AppButton
+                variant='secondary'
+                size='md'
+                className='w-[104px] flex-shrink-0'
+                onClick={() =>
+                  activeMatch.status === 'finished'
+                    ? goLaunch()
+                    : void goTournament(activeMatch, 'lobby')
+                }
+              >
+                {activeMatch.status === 'finished' ? '发起新局' : '名单大厅'}
+              </AppButton>
             </View>
           </SurfaceCard>
         ) : (
           <EmptyState
-            badge='随时开局'
-            title='30 秒排好一场双打轮转'
-            description='支持粘贴微信接龙、自动避重排阵、现场单手录分与赛后精确 AA 算账'
+            title='还没有球局'
             actionLabel='快速发起第一场球'
             onAction={goLaunch}
           />
         )}
 
-        {/* 口令入局轻量条 */}
-        <SurfaceCard className='p-2.5 flex items-center gap-2 reveal reveal-2'>
+        {/* 极简胶囊口令入局条 */}
+        <View className='p-1.5 pl-4 rounded-full bg-white shadow-card flex items-center gap-2 reveal reveal-2'>
           <Input
             value={inviteInput}
             onInput={(e) => setInviteInput(e.detail.value)}
-            placeholder='粘贴球局口令或房间号快速加入'
-            className='flex-1 min-w-0 h-[40px] px-3 rounded-control bg-court-soft border border-court-line text-[12px] text-court-ink'
+            placeholder='粘贴球局口令或房间号'
+            className='flex-1 min-w-0 h-[36px] text-[13px] text-court-ink'
           />
           <Text
             onClick={handleJoinByCode}
-            className='app-btn-primary px-4 h-[40px] leading-[40px] rounded-control text-[12px] font-bold flex-shrink-0 whitespace-nowrap active:scale-95 transition-transform'
+            className='app-btn-primary px-4 h-[36px] leading-[36px] rounded-full text-[13px] font-semibold flex-shrink-0 whitespace-nowrap active:scale-95 transition-transform'
           >
             {joining ? '加入中...' : '口令入局'}
           </Text>
-        </SurfaceCard>
+        </View>
 
-        {/* 我的赛事（对齐线上 main：状态筛选 + 排序 + 卡片列表） */}
+        {/* 我的赛事 · iOS Inset Grouped List */}
         {items.length > 0 && (
           <View className='space-y-2.5 reveal reveal-3'>
             <SectionHeader
               title='我的赛事'
               right={
-                <Text className='px-2.5 py-0.5 rounded-full bg-white border border-court-line text-[11px] font-semibold text-court-muted tabular-nums'>
-                  {visibleList.length} 个
-                </Text>
-              }
-            />
-
-            {items.length > 1 && (
-              <View className='space-y-2'>
-                <ScrollView
-                  scrollX
-                  enableFlex
-                  showScrollbar={false}
-                  className='w-full whitespace-nowrap no-scrollbar'
-                >
-                  <View className='inline-flex items-center gap-1.5 pr-4 pb-0.5'>
-                    {FILTER_OPTIONS.map((opt) => {
-                      const active = statusFilter === opt.key;
-                      const count = statusCounts[opt.key];
+                items.length > 1 ? (
+                  <View className='flex items-center gap-2.5'>
+                    {SORT_OPTIONS.map((opt) => {
+                      const active = sortMode === opt.key;
                       return (
                         <Text
                           key={opt.key}
-                          onClick={() => setStatusFilter(opt.key)}
-                          className={`px-3 py-1.5 rounded-full text-[12px] font-bold border whitespace-nowrap flex-shrink-0 tabular-nums transition-colors ${
-                            active
-                              ? 'bg-brand-500 text-white border-brand-500 shadow-card'
-                              : 'bg-white text-court-body border-court-line'
+                          onClick={() => setSortMode(opt.key)}
+                          className={`text-[12px] whitespace-nowrap transition-colors ${
+                            active ? 'font-bold text-brand-600' : 'font-medium text-court-muted'
                           }`}
                         >
-                          {opt.label} {count}
+                          {opt.label}
                         </Text>
                       );
                     })}
                   </View>
-                </ScrollView>
-
-                <View className='flex items-center gap-1.5'>
-                  <Text className='text-[11px] font-semibold text-court-muted flex-shrink-0 mr-0.5'>
-                    排序
+                ) : (
+                  <Text className='text-[12px] font-medium text-court-muted tabular-nums'>
+                    {visibleList.length}
                   </Text>
-                  {SORT_OPTIONS.map((opt) => {
-                    const active = sortMode === opt.key;
+                )
+              }
+            />
+
+            {items.length > 1 && (
+              <ScrollView
+                scrollX
+                enableFlex
+                showScrollbar={false}
+                className='w-full whitespace-nowrap no-scrollbar'
+              >
+                <View className='inline-flex items-center gap-1.5 pr-4 pb-0.5'>
+                  {FILTER_OPTIONS.map((opt) => {
+                    const active = statusFilter === opt.key;
+                    const count = statusCounts[opt.key];
                     return (
                       <Text
                         key={opt.key}
-                        onClick={() => setSortMode(opt.key)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap transition-colors ${
+                        onClick={() => setStatusFilter(opt.key)}
+                        className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 tabular-nums transition-colors ${
                           active
-                            ? 'bg-brand-50 text-brand-700 border-brand-200'
-                            : 'bg-white text-court-muted border-court-line'
+                            ? 'bg-court-ink text-white'
+                            : 'bg-white text-court-body shadow-card'
                         }`}
                       >
-                        {opt.label}
-                        {active ? ' ✓' : ''}
+                        {opt.label} {count}
                       </Text>
                     );
                   })}
                 </View>
-              </View>
+              </ScrollView>
             )}
 
             {visibleList.length === 0 ? (
               <SurfaceCard className='p-4 flex items-center justify-between gap-3'>
-                <Text className='text-[13px] text-court-muted'>当前状态下暂无球局</Text>
+                <Text className='text-[13px] text-court-muted'>暂无该状态球局</Text>
                 <Text
                   onClick={() => setStatusFilter('all')}
-                  className='px-3 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-200 text-[12px] font-bold whitespace-nowrap'
+                  className='text-[13px] font-semibold text-brand-600 whitespace-nowrap'
                 >
-                  查看全部
+                  全部
                 </Text>
               </SurfaceCard>
             ) : (
-              visibleList.map((t) => {
-                const metaParts = [
-                  t.modeLabel,
-                  t.playerCount > 0 ? `${t.playerCount}人` : '',
-                  t.status === 'running' && t.totalMatches > 0
-                    ? `${t.finishedMatches}/${t.totalMatches}场`
-                    : '',
-                  t.updatedAtLabel
-                ].filter(Boolean);
-                return (
-                  <SurfaceCard
-                    key={t.id}
-                    onClick={() => void goTournament(t)}
-                    className='p-3.5 flex items-center justify-between gap-3'
-                  >
-                    <View className='min-w-0 flex-1'>
-                      <Text className='block text-[15px] font-extrabold text-court-ink truncate'>
-                        {t.name}
-                      </Text>
-                      <Text className='block mt-1 text-[12px] text-court-muted tabular-nums truncate'>
-                        {metaParts.join(' · ')}
-                      </Text>
-                    </View>
-                    <Text
-                      className={`text-[11px] font-bold px-2.5 py-1 rounded-full border flex-shrink-0 whitespace-nowrap ${
-                        STATUS_BADGE[t.status].cls
+              <SurfaceCard className='overflow-hidden'>
+                {visibleList.map((t, idx) => {
+                  const metaParts = [
+                    t.modeLabel,
+                    t.playerCount > 0 ? `${t.playerCount}人` : '',
+                    t.status === 'running' && t.totalMatches > 0
+                      ? `${t.finishedMatches}/${t.totalMatches}场`
+                      : '',
+                    t.updatedAtLabel
+                  ].filter(Boolean);
+                  return (
+                    <View
+                      key={t.id}
+                      onClick={() => void goTournament(t)}
+                      className={`px-4 py-3.5 flex items-center justify-between gap-3 active:bg-court-soft/80 transition-colors ${
+                        idx > 0 ? 'border-t border-court-line/70' : ''
                       }`}
                     >
-                      {STATUS_BADGE[t.status].label}
-                    </Text>
-                  </SurfaceCard>
-                );
-              })
+                      <View className='min-w-0 flex-1'>
+                        <Text className='block text-[15px] font-semibold text-court-ink truncate'>
+                          {t.name}
+                        </Text>
+                        <Text className='block mt-0.5 text-[12px] text-court-muted tabular-nums truncate'>
+                          {metaParts.join(' · ')}
+                        </Text>
+                      </View>
+                      <View className='flex items-center gap-1.5 flex-shrink-0'>
+                        <Text
+                          className={`text-[11px] font-semibold whitespace-nowrap ${
+                            t.status === 'running'
+                              ? 'text-brand-600'
+                              : t.status === 'finished'
+                              ? 'text-court-muted'
+                              : 'text-accent-gold'
+                          }`}
+                        >
+                          {STATUS_BADGE[t.status].label}
+                        </Text>
+                        <Text className='text-[16px] text-court-muted/60 leading-none'>›</Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </SurfaceCard>
             )}
           </View>
         )}

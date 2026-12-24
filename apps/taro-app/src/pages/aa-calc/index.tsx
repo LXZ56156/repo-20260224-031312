@@ -84,43 +84,39 @@ export default function AACalcPage() {
 
   return (
     <View className='min-h-screen bg-court-bg pb-28'>
-      <SafeNavBar title='费用 AA 计算' showBack subtitle='整数“分”精确守恒 · 不代收款' />
+      <SafeNavBar title='费用 AA 计算' showBack />
 
-      <View className='px-4 pt-4 space-y-4'>
-        {/* 轻专业玉绿账单总览 Hero */}
+      <View className='px-4 pt-2 space-y-4'>
+        {/* Apple 风格账单总览 Hero */}
         <SurfaceCard variant='hero' className='p-5 reveal reveal-1'>
           <View className='flex items-end justify-between gap-3'>
             <View>
-              <Text className='block text-[12px] font-bold text-brand-700'>
-                本场总费用 · {result.ok ? result.memberCount : anonymousCount} 人
+              <Text className='block text-[12px] font-medium text-court-muted tabular-nums'>
+                总费用 · {result.ok ? result.memberCount : anonymousCount} 人
               </Text>
-              <Text className='block mt-1.5 text-[34px] font-black text-court-ink leading-none tabular-nums'>
+              <Text className='block mt-1.5 text-[36px] font-black text-court-ink leading-none tracking-tight tabular-nums'>
                 ¥{result.ok ? result.totalText : '0.00'}
               </Text>
             </View>
-            <View className='px-3.5 py-2 rounded-2xl bg-white/95 border border-brand-200/80 shadow-card text-right'>
-              <Text className='block text-[10px] font-semibold text-court-muted'>人均约</Text>
-              <Text className='block mt-0.5 text-[18px] font-black text-brand-600 tabular-nums'>
+            <View className='text-right pb-0.5'>
+              <Text className='block text-[11px] font-medium text-court-muted'>人均</Text>
+              <Text className='block mt-0.5 text-[20px] font-bold text-brand-600 tabular-nums'>
                 ¥{result.ok ? result.perPersonApproxText : '0.00'}
               </Text>
             </View>
           </View>
 
           {result.ok && result.payerName && (
-            <View className='mt-3.5 px-3 py-2 rounded-control bg-white/90 border border-brand-100 text-brand-700 text-[12px] font-semibold tabular-nums'>
-              垫付人：{result.payerName}（净应收 ¥{result.payerReceivableText}）
+            <View className='mt-4 px-3.5 py-2.5 rounded-control bg-brand-50 text-brand-700 text-[12px] font-semibold tabular-nums'>
+              垫付人：{result.payerName} · 应收 ¥{result.payerReceivableText}
             </View>
           )}
 
           {!result.ok && (
-            <View className='mt-3.5 px-3 py-2 rounded-control bg-rose-50 border border-rose-200 text-rose-600 text-[12px] font-semibold'>
+            <View className='mt-4 px-3.5 py-2.5 rounded-control bg-rose-50 text-accent-rose text-[12px] font-semibold'>
               {result.error}
             </View>
           )}
-
-          <Text className='block mt-3 text-[11px] text-court-muted'>
-            {result.ok ? result.remainderRuleText : '仅作费用分摊提示，不含代收款'}
-          </Text>
         </SurfaceCard>
 
         {/* 费用输入 */}
@@ -263,14 +259,14 @@ export default function AACalcPage() {
                           {item.name}
                         </Text>
                         <Text
-                          className={`block mt-0.5 text-[12px] tabular-nums ${
-                            item.isPayer ? 'text-accent-blue font-bold' : 'text-court-muted'
+                          className={`block mt-0.5 text-[12px] tabular-nums truncate ${
+                            item.isPayer ? 'text-accent-blue font-semibold' : 'text-court-muted'
                           }`}
                         >
                           {item.isPayer
-                            ? `垫付人 · 应收 ¥${item.netText}`
+                            ? `垫付 · 应收 ¥${item.netText}`
                             : item.weight === 0
-                            ? '免分摊（×0）'
+                            ? '免分摊'
                             : `应付 ¥${item.shareText}`}
                         </Text>
                       </View>
