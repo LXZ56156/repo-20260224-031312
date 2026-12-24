@@ -57,7 +57,7 @@ export function parseYuanToCents(raw: string | number | undefined | null): { ok:
   if (raw === '' || raw === null || raw === undefined) return { ok: true, cents: 0 };
   const text = String(raw).trim().replace(/^¥/, '').replace(/,/g, '');
   if (!text) return { ok: true, cents: 0 };
-  if (!/^-?\d+(?:\.\d{0,2})?$/.test(text)) {
+  if (!/^-?(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(text)) {
     return { ok: false, error: '金额最多支持两位小数' };
   }
   const value = Number(text);
@@ -114,12 +114,14 @@ export function calculateAA(input: AACalcInput = {}): AACalcResult {
   let remainder = poolCents - baseShares.reduce((sum, v) => sum + v, 0);
 
   const remainderIndices: number[] = [];
-  for (let i = 0; i < members.length && remainder > 0; i += 1) {
-    if (members[i].weight > 0) {
-      baseShares[i] += 1;
-      remainder -= 1;
-      remainderIndices.push(i);
-    }
+  const positiveIndices = members.map((m, idx) => (m.weight > 0 ? idx : -1)).filter((idx) => idx >= 0);
+  let cursor = 0;
+  while (remainder > 0 && positiveIndices.length > 0) {
+    const idx = positiveIndices[cursor % positiveIndices.length];
+    baseShares[idx] += 1;
+    remainder -= 1;
+    if (!remainderIndices.includes(idx)) remainderIndices.push(idx);
+    cursor += 1;
   }
 
   const finalShares = members.map((m, idx) => baseShares[idx] + m.adjustCents);

@@ -23,6 +23,7 @@ import { buildInviteMessage } from '@/core/shareInvite';
 import {
   cloudAddPlayers,
   cloudGenerateShareCode,
+  cloudManagePairTeams,
   cloudRemovePlayer,
   cloudSetPlayerSquad,
   cloudStartTournament,
@@ -31,6 +32,17 @@ import {
   isH5Preview
 } from '@/platform/cloud';
 import { tournamentStore, useActiveTournament } from '@/store/tournamentStore';
+
+function calcCloudMaxMatches(playerCount: number, mode: string): number {
+  const n = Math.max(0, Math.floor(playerCount));
+  if (n < 4) return 1;
+  if (mode === 'fixed_pair_rr') {
+    const teams = Math.floor(n / 2);
+    return Math.max(1, Math.floor((teams * (teams - 1)) / 2));
+  }
+  const comb4 = (n * (n - 1) * (n - 2) * (n - 3)) / 24;
+  return Math.max(1, Math.floor(comb4 * 3));
+}
 
 export default function LobbyPage() {
   const router = useRouter();
@@ -49,11 +61,15 @@ export default function LobbyPage() {
 
   useEffect(() => {
     const targetId = router.params?.id ? decodeURIComponent(router.params.id) : '';
+    let cancelled = false;
     if (!h5 && targetId && tournament.id !== targetId) {
       void fetchTournamentDetail(targetId).then((detail) => {
-        if (detail) tournamentStore.hydrateFromCloudDoc(detail);
+        if (!cancelled && detail) tournamentStore.hydrateFromCloudDoc(detail);
       });
     }
+    return () => {
+      cancelled = true;
+    };
   }, [h5, router.params?.id, tournament.id]);
 
   const parsedEntries: ParsedRosterEntry[] = useMemo(() => {
@@ -116,10 +132,22 @@ export default function LobbyPage() {
     const cloudId = tournamentStore.getState().cloudId;
     if (cloudId && added > 0) {
       tournamentStore.setSyncState('syncing', '同步名单中...');
-      void cloudAddPlayers({ tournamentId: cloudId, players: payloadPlayers }).then((res) => {
+      void cloudAddPlayers({ tournamentId: cloudId, players: payloadPlayers }).then(async (res) => {
         if (res.offlineFallback) {
           tournamentStore.setSyncState('local', 'H5 本地预览');
         } else if (res.ok) {
+          // 回拉云端文档以对齐云端生成的真实 guest_* playerId，确保后续删人/分队生效
+          const refreshed = await fetchTournamentDetail(cloudId);
+          if (refreshed) {
+            const currentSnap = tournamentStore.getState();
+            tournamentStore.hydrateFromCloudDoc({
+              ...refreshed,
+              courtCount: currentSnap.courtCount,
+              pointsPerGame: currentSnap.pointsPerGame,
+              roundsCount: currentSnap.roundsCount,
+              preferMixedDoubles: currentSnap.preferMixedDoubles
+            });
+          }
           tournamentStore.setSyncState('synced', '名单已同步');
         } else {
           tournamentStore.setSyncState('error', '名单同步失败·已存本地');
@@ -151,8 +179,12 @@ export default function LobbyPage() {
 
   const handleStartMatch = async () => {
     if (starting) return;
+    if (tournament.status === 'finished') {
+      Taro.navigateTo({ url: `/pages/history-detail/index?id=${encodeURIComponent(tournament.id)}` });
+      return;
+    }
     if (tournament.status === 'running' && tournament.matches.length > 0) {
-      Taro.navigateTo({ url: `/pages/match/index?id=${encodeURIComponent(tournament.id)}` });
+      Taro.redirectTo({ url: `/pages/match/index?id=${encodeURIComponent(tournament.id)}` });
       return;
     }
 
@@ -162,37 +194,94 @@ export default function LobbyPage() {
       return;
     }
 
+    if (snap.mode === 'squad_doubles') {
+      const aCount = snap.players.filter((p) => (p.squad ?? 'A') === 'A').length;
+      const bCount = snap.players.filter((p) => p.squad === 'B').length;
+      if (aCount < 2 || bCount < 2) {
+        Taro.showToast({ title: '红队与蓝队每队至少需要 2 人', icon: 'none' });
+        return;
+      }
+    }
+
     const cloudId = snap.cloudId;
     if (!h5 && cloudId) {
       setStarting(true);
       Taro.showLoading({ title: '云端生成排阵中...', mask: true });
+      let errorToast = '';
+      let targetMatchUrl = '';
       try {
         tournamentStore.setSyncState('syncing', '同步开赛中...');
-        await cloudUpdateSettings({
+
+        // 1. 若为小队对抗，确保云端所有球友都有明确 A/B 分队
+        if (snap.mode === 'squad_doubles') {
+          for (const p of snap.players) {
+            await cloudSetPlayerSquad({
+              tournamentId: cloudId,
+              playerId: p.id,
+              squad: p.squad === 'B' ? 'B' : 'A'
+            });
+          }
+        }
+
+        // 2. 若为固搭循环，同步当前两两固定搭档队伍至云端
+        if (snap.mode === 'fixed_pair_rr') {
+          const pairsTotal = Math.floor(snap.players.length / 2);
+          for (let i = 0; i < pairsTotal; i += 1) {
+            const p1 = snap.players[i * 2];
+            const p2 = snap.players[i * 2 + 1];
+            if (p1 && p2) {
+              await cloudManagePairTeams({
+                tournamentId: cloudId,
+                action: 'create',
+                playerIds: [p1.id, p2.id]
+              });
+            }
+          }
+        }
+
+        // 3. 按云端最大场次上限裁剪 totalMatches，防止 4 人局报超出上限导致 SETTINGS_REQUIRED
+        const maxAllowed = calcCloudMaxMatches(snap.players.length, snap.mode);
+        const requestedTotal = Math.max(1, snap.roundsCount * snap.courtCount);
+        const safeTotalMatches = Math.min(requestedTotal, maxAllowed);
+
+        const settingsRes = await cloudUpdateSettings({
           tournamentId: cloudId,
           courts: snap.courtCount,
           pointsPerGame: snap.pointsPerGame,
-          totalMatches: Math.max(1, snap.roundsCount * snap.courtCount)
+          totalMatches: safeTotalMatches
         });
-        const cloudRes = await cloudStartTournament({ tournamentId: cloudId });
-        if (cloudRes.ok) {
-          const refreshed = await fetchTournamentDetail(cloudId);
-          if (refreshed && refreshed.matches.length > 0) {
-            tournamentStore.hydrateFromCloudDoc(refreshed);
+        if (!settingsRes.ok) {
+          tournamentStore.setSyncState('error', settingsRes.error || '参数同步失败');
+          errorToast = settingsRes.error || '赛事参数同步失败，请重试';
+        } else {
+          const cloudRes = await cloudStartTournament({ tournamentId: cloudId });
+          if (cloudRes.ok) {
+            const refreshed = await fetchTournamentDetail(cloudId);
+            if (refreshed && refreshed.matches.length > 0) {
+              tournamentStore.hydrateFromCloudDoc(refreshed);
+            } else {
+              tournamentStore.startTournament();
+              tournamentStore.setSyncState('synced', '云端已开赛');
+            }
+            targetMatchUrl = `/pages/match/index?id=${encodeURIComponent(cloudId)}`;
           } else {
-            tournamentStore.startTournament();
-            tournamentStore.setSyncState('synced', '云端已开赛');
+            tournamentStore.setSyncState('error', cloudRes.error || '开赛同步失败');
+            errorToast = cloudRes.error || '云端开赛失败，请检查名单人数';
           }
-          Taro.navigateTo({ url: `/pages/match/index?id=${encodeURIComponent(cloudId)}` });
-          return;
         }
-        tournamentStore.setSyncState('error', cloudRes.error || '开赛同步失败');
-        Taro.showToast({ title: cloudRes.error || '云端开赛失败，请检查名单人数', icon: 'none' });
-        return;
       } finally {
         Taro.hideLoading();
         setStarting(false);
       }
+
+      if (errorToast) {
+        Taro.showToast({ title: errorToast, icon: 'none' });
+        return;
+      }
+      if (targetMatchUrl) {
+        Taro.redirectTo({ url: targetMatchUrl });
+      }
+      return;
     }
 
     const res = tournamentStore.startTournament();
@@ -200,26 +289,54 @@ export default function LobbyPage() {
       Taro.showToast({ title: res.error || '无法开赛', icon: 'none' });
       return;
     }
-    Taro.navigateTo({ url: '/pages/match/index' });
+    Taro.redirectTo({ url: '/pages/match/index' });
   };
 
   const isSquadMode = tournament.mode === 'squad_doubles';
   const isFixedPairMode = tournament.mode === 'fixed_pair_rr';
   const pairCount = Math.floor(players.length / 2);
 
-  const handleRemovePlayer = (playerId: string) => {
-    tournamentStore.removePlayer(playerId);
-    const cloudId = tournamentStore.getState().cloudId;
-    if (cloudId) {
-      tournamentStore.setSyncState('syncing', '同步移除球友...');
-      void cloudRemovePlayer({ tournamentId: cloudId, playerId }).then((res) => {
-        if (res.offlineFallback) {
-          tournamentStore.setSyncState('local', 'H5 本地预览');
-        } else if (res.ok) {
-          tournamentStore.setSyncState('synced', '名单已同步');
-        } else {
-          tournamentStore.setSyncState('error', '移除同步失败·已存本地');
+  const handleRemovePlayer = (playerId: string, playerName: string) => {
+    const doRemove = () => {
+      tournamentStore.removePlayer(playerId);
+      const cloudId = tournamentStore.getState().cloudId;
+      if (cloudId) {
+        tournamentStore.setSyncState('syncing', '同步移除球友...');
+        void cloudRemovePlayer({ tournamentId: cloudId, playerId }).then((res) => {
+          if (res.offlineFallback) {
+            tournamentStore.setSyncState('local', 'H5 本地预览');
+          } else if (res.ok) {
+            tournamentStore.setSyncState('synced', '名单已同步');
+          } else {
+            tournamentStore.setSyncState('error', '移除同步失败·已存本地');
+          }
+        });
+      }
+    };
+
+    if (tournament.status === 'running') {
+      Taro.showModal({
+        title: '确认移除球友',
+        content: `赛事已开赛，移除「${playerName}」不会更改已有对阵，是否继续？`,
+        confirmText: '确认移除',
+        confirmColor: '#DC2626',
+        success: (res) => {
+          if (res.confirm) doRemove();
         }
+      });
+      return;
+    }
+    doRemove();
+  };
+
+  const handleTogglePlayerGender = (playerId: string, currentGender: PlayerGender) => {
+    const nextGender = cycleGender(currentGender);
+    tournamentStore.togglePlayerGender(playerId);
+    const cloudId = tournamentStore.getState().cloudId;
+    if (!h5 && cloudId) {
+      void cloudUpdateSettings({
+        tournamentId: cloudId,
+        playerGenderPatch: { [playerId]: nextGender }
       });
     }
   };
@@ -464,7 +581,7 @@ export default function LobbyPage() {
                       </Text>
                     </View>
                     <View
-                      onClick={() => handleRemovePlayer(p.id)}
+                      onClick={() => handleRemovePlayer(p.id, p.name)}
                       className='w-6 h-6 rounded-full bg-court-soft flex items-center justify-center flex-shrink-0 active:bg-rose-50 active:text-accent-rose transition-colors'
                     >
                       <Text className='text-[13px] text-slate-400 leading-none'>×</Text>
@@ -490,7 +607,7 @@ export default function LobbyPage() {
                       <GenderBadge
                         gender={p.gender}
                         compact
-                        onClick={() => tournamentStore.togglePlayerGender(p.id)}
+                        onClick={() => handleTogglePlayerGender(p.id, p.gender)}
                       />
                     )}
                   </View>
@@ -518,10 +635,15 @@ export default function LobbyPage() {
           <AppButton
             size='md'
             primaryCta
+            disabled={starting}
             className='w-[152px]'
             onClick={handleStartMatch}
           >
-            生成排阵开赛
+            {tournament.status === 'finished'
+              ? '查看赛果'
+              : tournament.status === 'running'
+              ? '返回赛程'
+              : '生成排阵开赛'}
           </AppButton>
         </View>
       </StickyActionBar>

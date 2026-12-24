@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, Image } from '@tarojs/components';
+import { View, Text, Image, ScrollView } from '@tarojs/components';
 import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { GenderBadge } from '@/components/GenderBadge';
@@ -22,6 +22,7 @@ export default function HistoryDetailPage() {
   const [snap, setSnap] = useState<CompletedTournamentSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [posterUrl, setPosterUrl] = useState<string>('');
+  const [generatingPoster, setGeneratingPoster] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -84,24 +85,30 @@ export default function HistoryDetailPage() {
   };
 
   const handleGeneratePoster = async () => {
-    if (!snap) return;
-    const posterData = buildTournamentPosterData({
-      name: snap.name,
-      modeLabel: snap.modeLabel,
-      pointsPerGame: snap.pointsPerGame,
-      courtCount: snap.courtCount,
-      finishedMatches: snap.matches.length,
-      totalMatches: snap.matches.length,
-      standings,
-      squadTotals,
-      updatedAtLabel: snap.updatedAtLabel
-    });
-    const res = await renderTournamentPosterPng(posterData);
-    if (!res.ok || !res.dataUrl) {
-      Taro.showToast({ title: res.reason || '生成战报图失败', icon: 'none' });
-      return;
+    if (!snap || generatingPoster) return;
+    setGeneratingPoster(true);
+    try {
+      const finishedMatches = snap.matches.filter((m) => m.status === 'finished').length;
+      const posterData = buildTournamentPosterData({
+        name: snap.name,
+        modeLabel: snap.modeLabel,
+        pointsPerGame: snap.pointsPerGame,
+        courtCount: snap.courtCount,
+        finishedMatches,
+        totalMatches: snap.matches.length,
+        standings,
+        squadTotals,
+        updatedAtLabel: snap.updatedAtLabel
+      });
+      const res = await renderTournamentPosterPng(posterData);
+      if (!res.ok || !res.dataUrl) {
+        Taro.showToast({ title: res.reason || '生成战报图失败', icon: 'none' });
+        return;
+      }
+      setPosterUrl(res.dataUrl);
+    } finally {
+      setGeneratingPoster(false);
     }
-    setPosterUrl(res.dataUrl);
   };
 
   const handleDownloadPoster = async () => {
@@ -327,7 +334,13 @@ export default function HistoryDetailPage() {
                       <Text>
                         第 {m.round} 轮 · {m.court} 号场
                       </Text>
-                      <Text>已完赛</Text>
+                      <Text>
+                        {m.status === 'finished'
+                          ? '已完赛'
+                          : m.status === 'canceled'
+                          ? '已取消'
+                          : '未完赛'}
+                      </Text>
                     </View>
                     <View className='flex items-center justify-between gap-2'>
                       <Text
@@ -335,7 +348,7 @@ export default function HistoryDetailPage() {
                           aWin ? 'font-extrabold text-court-ink' : 'text-court-muted'
                         }`}
                       >
-                        {m.teamA[0].name} / {m.teamA[1].name}
+                        {m.teamA[1]?.name ? `${m.teamA[0].name} / ${m.teamA[1].name}` : m.teamA[0].name}
                       </Text>
                       <View className='flex items-center gap-1.5 flex-shrink-0 tabular-nums'>
                         <Text
@@ -359,7 +372,7 @@ export default function HistoryDetailPage() {
                           bWin ? 'font-extrabold text-court-ink' : 'text-court-muted'
                         }`}
                       >
-                        {m.teamB[0].name} / {m.teamB[1].name}
+                        {m.teamB[1]?.name ? `${m.teamB[0].name} / ${m.teamB[1].name}` : m.teamB[0].name}
                       </Text>
                     </View>
                   </View>
@@ -412,9 +425,9 @@ export default function HistoryDetailPage() {
                 关闭
               </Text>
             </View>
-            <View className='max-h-[62vh] overflow-y-auto rounded-control border border-court-line'>
+            <ScrollView scrollY className='max-h-[62vh] rounded-control border border-court-line'>
               <Image src={posterUrl} mode='widthFix' className='w-full block' />
-            </View>
+            </ScrollView>
             <View className='flex items-center gap-2.5'>
               <AppButton
                 size='sm'

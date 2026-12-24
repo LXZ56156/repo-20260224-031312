@@ -51,18 +51,26 @@ export function analyzeScheduleFairness(
 
   const partnerCounts = new Map<string, number>();
 
+  const isRealPlayer = (p: RosterPlayer | undefined | null) =>
+    Boolean(p && String(p.name || '').trim() && !p.id.endsWith('__single_pad') && !p.id.startsWith('__empty_slot'));
+
   for (const m of matches || []) {
-    const allFour = [m.teamA[0], m.teamA[1], m.teamB[0], m.teamB[1]];
+    if (m.status === 'canceled') continue;
+    const allFour = [m.teamA[0], m.teamA[1], m.teamB[0], m.teamB[1]].filter(isRealPlayer);
     for (const p of allFour) {
       scheduledCount.set(p.id, (scheduledCount.get(p.id) || 0) + 1);
       if (!roundsByPlayer.has(p.id)) roundsByPlayer.set(p.id, new Set<number>());
       roundsByPlayer.get(p.id)!.add(m.round);
     }
 
-    const kA = pairKey(m.teamA[0].id, m.teamA[1].id);
-    const kB = pairKey(m.teamB[0].id, m.teamB[1].id);
-    partnerCounts.set(kA, (partnerCounts.get(kA) || 0) + 1);
-    partnerCounts.set(kB, (partnerCounts.get(kB) || 0) + 1);
+    if (isRealPlayer(m.teamA[0]) && isRealPlayer(m.teamA[1])) {
+      const kA = pairKey(m.teamA[0].id, m.teamA[1].id);
+      partnerCounts.set(kA, (partnerCounts.get(kA) || 0) + 1);
+    }
+    if (isRealPlayer(m.teamB[0]) && isRealPlayer(m.teamB[1])) {
+      const kB = pairKey(m.teamB[0].id, m.teamB[1].id);
+      partnerCounts.set(kB, (partnerCounts.get(kB) || 0) + 1);
+    }
   }
 
   let repeatedPartnerCount = 0;

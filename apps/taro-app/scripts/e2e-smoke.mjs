@@ -262,7 +262,10 @@ async function main() {
       await page.waitForTimeout(150);
       await page.getByText('口令入局', { exact: true }).click();
       await page.waitForTimeout(450);
-      assert(await page.getByText('生成排阵开赛').isVisible(), 'Joining via invite code should land in Lobby');
+      assert(
+        await page.getByText(/生成排阵开赛|返回赛程/).isVisible(),
+        'Joining via invite code should land in Lobby'
+      );
     });
 
     assert(errors.length === 0, `Runtime errors detected:\n${errors.join('\n')}`);

@@ -68,7 +68,7 @@ export default function StatsPage() {
   }, [loadData]);
 
   useDidShow(() => {
-    if (mountedRef.current && !h5) {
+    if (mountedRef.current) {
       void loadData(true);
     }
   });
@@ -99,7 +99,11 @@ export default function StatsPage() {
       setSelectedPlayer(localRes.profile.nickName);
       setEditingProfile(false);
       Taro.showToast({
-        title: cloudRes.offlineFallback ? '名片已保存（本地）' : '名片已同步至云端',
+        title: cloudRes.offlineFallback
+          ? '名片已保存（本地）'
+          : cloudRes.ok
+          ? '名片已同步至云端'
+          : '已存本地，云端同步稍后重试',
         icon: 'none'
       });
     } finally {
@@ -109,6 +113,9 @@ export default function StatsPage() {
 
   const playerCandidates = useMemo(() => {
     const names = new Set<string>();
+    if (userProfile.nickName?.trim()) {
+      names.add(userProfile.nickName.trim());
+    }
     for (const snap of history) {
       for (const p of snap.players) {
         if (p.name) names.add(p.name);
@@ -117,7 +124,7 @@ export default function StatsPage() {
       if (names.size >= 8) break;
     }
     return Array.from(names);
-  }, [history]);
+  }, [history, userProfile.nickName]);
 
   const stats = useMemo(
     () => computePersonalPerformance(history, selectedPlayer, windowType),

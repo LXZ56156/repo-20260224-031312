@@ -66,6 +66,8 @@ export default function LaunchPage() {
 
     setCreating(true);
     Taro.showLoading({ title: '正在建局...', mask: true });
+    let offlineError = '';
+    let targetUrl = '/pages/lobby/index';
     try {
       const creatorName = userProfile.nickName?.trim() || '球员1';
       const creatorSeed = [
@@ -109,7 +111,7 @@ export default function LaunchPage() {
             cloudId
           });
         }
-        Taro.navigateTo({ url: `/pages/lobby/index?id=${encodeURIComponent(cloudId)}` });
+        targetUrl = `/pages/lobby/index?id=${encodeURIComponent(cloudId)}`;
       } else {
         tournamentStore.createDraftTournament({
           name: resolvedName,
@@ -121,13 +123,17 @@ export default function LaunchPage() {
           seedPlayers: creatorSeed
         });
         tournamentStore.setSyncState('error', '离线建局·已存本地');
-        Taro.showToast({ title: res.error || '离线建局·已存本地', icon: 'none' });
-        Taro.navigateTo({ url: '/pages/lobby/index' });
+        offlineError = res.error || '离线建局·已存本地';
       }
     } finally {
       Taro.hideLoading();
       setCreating(false);
     }
+
+    if (offlineError) {
+      Taro.showToast({ title: offlineError, icon: 'none' });
+    }
+    Taro.navigateTo({ url: targetUrl });
   };
 
   return (
@@ -246,6 +252,7 @@ export default function LaunchPage() {
                   </Text>
                   <Input
                     value={title}
+                    maxlength={24}
                     onInput={(e) => setTitle(e.detail.value)}
                     placeholder='例如：周六晚佛山羽协双打轮转'
                     className='h-[40px] px-3 rounded-control bg-court-soft border border-court-line text-[13px] text-court-ink'
@@ -283,6 +290,7 @@ export default function LaunchPage() {
                   variant={idx === 0 ? 'primary' : 'secondary'}
                   size='md'
                   block
+                  disabled={creating}
                   primaryCta={idx === 0}
                   onClick={() => handleCreate(m.key)}
                 >

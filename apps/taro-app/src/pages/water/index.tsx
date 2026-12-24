@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { View, Text } from '@tarojs/components';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, Input } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import {
@@ -19,21 +19,27 @@ import { useActiveTournament } from '@/store/tournamentStore';
 export default function WaterPage() {
   const tournament = useActiveTournament();
   const h5 = isH5Preview();
-  const players: WaterPlayer[] = useMemo(
-    () => tournament.players.slice(0, 8).map((p) => ({ id: p.id, name: p.name })),
-    [tournament.players]
-  );
+  const [extraPlayers, setExtraPlayers] = useState<WaterPlayer[]>([]);
+  const [newPlayerName, setNewPlayerName] = useState('');
+  const seqRef = useRef(0);
+
+  const players: WaterPlayer[] = useMemo(() => {
+    const base = tournament.players.map((p) => ({ id: p.id, name: p.name }));
+    const seen = new Set(base.map((p) => p.id));
+    return [...base, ...extraPlayers.filter((p) => !seen.has(p.id))];
+  }, [tournament.players, extraPlayers]);
 
   const storageKey = `badminton_v7_water_${tournament.id}`;
+  const loadedKeyRef = useRef(storageKey);
 
-  const [entries, setEntries] = useState<WaterEntry[]>(() => {
+  const loadEntriesForKey = (key: string): WaterEntry[] => {
     try {
-      const saved = Taro.getStorageSync(storageKey);
+      const saved = Taro.getStorageSync(key);
       if (Array.isArray(saved)) return saved as WaterEntry[];
     } catch {
       // ignore
     }
-    if (!h5) return [];
+    if (!h5 || players.length < 4) return [];
     return [
       {
         id: 'w_init_1',
@@ -44,9 +50,18 @@ export default function WaterPage() {
         createdAt: Date.now() - 600000
       }
     ];
-  });
+  };
+
+  const [entries, setEntries] = useState<WaterEntry[]>(() => loadEntriesForKey(storageKey));
 
   useEffect(() => {
+    if (loadedKeyRef.current !== storageKey) {
+      loadedKeyRef.current = storageKey;
+      setEntries(loadEntriesForKey(storageKey));
+      setWinners(players.slice(0, Math.min(2, players.length)).map((p) => p.id));
+      setLosers(players.slice(2, Math.min(4, players.length)).map((p) => p.id));
+      return;
+    }
     try {
       Taro.setStorageSync(storageKey, entries);
     } catch {
@@ -61,6 +76,18 @@ export default function WaterPage() {
     players.slice(2, 4).map((p) => p.id)
   );
   const [stake, setStake] = useState(1);
+
+  const handleAddWaterPlayer = () => {
+    const clean = newPlayerName.trim();
+    if (!clean) return;
+    if (players.some((p) => p.name.trim().toLowerCase() === clean.toLowerCase())) {
+      Taro.showToast({ title: '该球友已在名单中', icon: 'none' });
+      return;
+    }
+    seqRef.current += 1;
+    setExtraPlayers((prev) => [...prev, { id: `wp_${Date.now()}_${seqRef.current}`, name: clean }]);
+    setNewPlayerName('');
+  };
 
   const balances = useMemo(() => computeWaterBalances(players, entries), [players, entries]);
   const nameById = useMemo(
@@ -87,9 +114,10 @@ export default function WaterPage() {
       Taro.showToast({ title: '请分别选等额胜方与负方（1v1 或 2v2）', icon: 'none' });
       return;
     }
+    seqRef.current += 1;
     setEntries((prev) => [
       {
-        id: `w_${Date.now()}`,
+        id: `w_${Date.now()}_${seqRef.current}`,
         winners: [...winners],
         losers: [...losers],
         stake,
@@ -108,8 +136,18 @@ export default function WaterPage() {
 
   const handleReset = () => {
     if (entries.length === 0) return;
-    setEntries([]);
-    Taro.showToast({ title: '已清空当前水账', icon: 'none' });
+    Taro.showModal({
+      title: '确认清空水账',
+      content: `确定要清空当前 ${entries.length} 笔打水记录吗？此操作不可撤销。`,
+      confirmText: '确认清空',
+      confirmColor: '#DC2626',
+      success: (res) => {
+        if (res.confirm) {
+          setEntries([]);
+          Taro.showToast({ title: '已清空当前水账', icon: 'none' });
+        }
+      }
+    });
   };
 
   const handleCopy = () => {
@@ -174,6 +212,23 @@ export default function WaterPage() {
                 </Text>
               </View>
             ))}
+          </View>
+
+          <View className='flex items-center gap-2 pt-1'>
+            <Input
+              value={newPlayerName}
+              maxlength={16}
+              placeholder='临时加打水球友（如：阿杰）'
+              onInput={(e) => setNewPlayerName(e.detail.value)}
+              onConfirm={handleAddWaterPlayer}
+              className='flex-1 h-[36px] px-3 rounded-control bg-white/95 border border-court-line text-[12px] text-court-ink'
+            />
+            <Text
+              onClick={handleAddWaterPlayer}
+              className='px-3 py-2 rounded-control bg-brand-500 text-white text-[12px] font-bold whitespace-nowrap active:opacity-80'
+            >
+              + 加人
+            </Text>
           </View>
         </SurfaceCard>
 

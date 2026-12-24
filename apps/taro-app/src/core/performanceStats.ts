@@ -131,7 +131,8 @@ export function computePersonalPerformance(
       base.pointsFor += myScore;
       base.pointsAgainst += oppScore;
 
-      if (partner) {
+      const hasPartner = Boolean(partner && String(partner.name || '').trim());
+      if (hasPartner && partner) {
         const key = normName(partner.name);
         const cur = partnerMap.get(key) || {
           partnerName: partner.name,
@@ -147,17 +148,24 @@ export function computePersonalPerformance(
         partnerMap.set(key, cur);
       }
 
+      const validOpponents = oppTeam
+        .map((p) => String(p?.name || '').trim())
+        .filter(Boolean);
+
       records.push({
         tournamentId: snap.id,
         tournamentName: snap.name,
         matchId: m.id,
-        partnerName: partner ? partner.name : '搭档',
-        opponentNames: [oppTeam[0]?.name || '对手1', oppTeam[1]?.name || '对手2'],
+        partnerName: hasPartner && partner ? partner.name : '单打',
+        opponentNames:
+          validOpponents.length >= 2
+            ? [validOpponents[0], validOpponents[1]]
+            : [validOpponents[0] || '对手', ''],
         myScore,
         oppScore,
         win,
         finishedAt: snap.finishedAt,
-        orderKey: snap.finishedAt * 1000 + idx
+        orderKey: snap.finishedAt * 10000 + idx
       });
     });
 

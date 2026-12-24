@@ -200,9 +200,17 @@ function persistCompletedHistory(items: CompletedTournamentSnapshot[]): void {
 }
 
 function recordCompletedSnapshotIfFinished(next: ActiveTournamentState): void {
-  if (next.status !== 'finished' || next.matches.length === 0) return;
-  const now = Date.now();
-  const d = new Date(now);
+  const existing = loadCompletedHistory();
+  if (next.status !== 'finished') {
+    // 若用户将已完赛局撤销回进行中，同步清理历史快照，避免脏记录残留
+    if (existing.some((item) => item.id === next.id)) {
+      persistCompletedHistory(existing.filter((item) => item.id !== next.id));
+    }
+    return;
+  }
+  if (next.matches.length === 0) return;
+  const finishedAt = next.updatedAt > 0 ? next.updatedAt : Date.now();
+  const d = new Date(finishedAt);
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const dd = String(d.getDate()).padStart(2, '0');
   const snap: CompletedTournamentSnapshot = {
@@ -212,13 +220,13 @@ function recordCompletedSnapshotIfFinished(next: ActiveTournamentState): void {
     modeLabel: next.modeLabel,
     courtCount: next.courtCount,
     pointsPerGame: next.pointsPerGame,
-    finishedAt: now,
+    finishedAt,
     updatedAtLabel: `${mm}-${dd} 已完赛`,
     players: next.players,
     matches: next.matches
   };
-  const existing = loadCompletedHistory().filter((item) => item.id !== snap.id);
-  persistCompletedHistory([snap, ...existing]);
+  const filtered = existing.filter((item) => item.id !== snap.id);
+  persistCompletedHistory([snap, ...filtered]);
 }
 
 let state: ActiveTournamentState = loadInitialState();
@@ -247,6 +255,40 @@ export const tournamentStore = {
 
   getCompletedHistory(): CompletedTournamentSnapshot[] {
     return loadCompletedHistory();
+  },
+
+  removeTournamentFromLocalCache(id: string): void {
+    const cleanId = String(id || '').trim();
+    if (!cleanId) return;
+    const existing = loadCompletedHistory();
+    if (existing.some((item) => item.id === cleanId)) {
+      persistCompletedHistory(existing.filter((item) => item.id !== cleanId));
+    }
+    if (state.id === cleanId || state.cloudId === cleanId) {
+      setState(() => createDefaultState());
+    }
+  },
+
+  updateDraftSettings(patch: {
+    name?: string;
+    courtCount?: number;
+    pointsPerGame?: 11 | 15 | 21;
+    roundsCount?: number;
+  }): void {
+    setState((prev) => ({
+      ...prev,
+      name: patch.name !== undefined ? patch.name.trim() || prev.name : prev.name,
+      courtCount:
+        patch.courtCount !== undefined
+          ? Math.max(1, Math.min(10, patch.courtCount))
+          : prev.courtCount,
+      pointsPerGame: patch.pointsPerGame ?? prev.pointsPerGame,
+      roundsCount:
+        patch.roundsCount !== undefined
+          ? Math.max(1, Math.min(12, patch.roundsCount))
+          : prev.roundsCount,
+      updatedAt: Date.now()
+    }));
   },
 
   cloneTournamentAsDraft(snapshot: CompletedTournamentSnapshot): void {
@@ -291,7 +333,10 @@ export const tournamentStore = {
   }): void {
     setState((prev) => {
       const isMock = summary.id.startsWith('mock_');
-      if (prev.id === summary.id && (prev.players.length >= 4 || prev.matches.length > 0)) {
+      if (
+        prev.id === summary.id &&
+        (prev.cloudId === summary.id || prev.players.length >= 4 || prev.matches.length > 0)
+      ) {
         return prev;
       }
       const roster: RosterPlayer[] =
@@ -583,7 +628,7 @@ export const tournamentStore = {
         prev.players,
         prev.courtCount,
         1,
-        { preferMixedDoubles: prev.preferMixedDoubles }
+        { preferMixedDoubles: prev.preferMixedDoubles, existingMatches: prev.matches }
       ).map((m, idx) => ({
         ...m,
         id: `m_r${nextRoundNum}_c${idx + 1}_${Date.now()}`,
@@ -613,7 +658,7 @@ export const tournamentStore = {
   swapMatchPartners(matchId: string): boolean {
     let swapped = false;
     setState((prev) => {
-      const res = swapMatchPartners(prev.matches, matchId);
+      const res = swapMatchPartners(prev.matches, matchId, prev.mode);
       swapped = res.swapped;
       if (!res.swapped) return prev;
       return {
@@ -640,7 +685,8 @@ export const tournamentStore = {
         oldPlayerId,
         newPlayer,
         scope,
-        targetMatchId
+        targetMatchId,
+        prev.mode
       );
       result = { updatedCount: res.updatedCount, skippedCount: res.skippedCount };
       if (res.updatedCount === 0) return prev;

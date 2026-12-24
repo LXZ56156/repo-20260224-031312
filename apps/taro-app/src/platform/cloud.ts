@@ -32,6 +32,7 @@ export type PreviewScenario = 'active' | 'empty' | 'large';
 export interface CloudResult<T = unknown> {
   ok: boolean;
   data?: T;
+  code?: string;
   error?: string;
   offlineFallback?: boolean;
 }
@@ -152,12 +153,16 @@ async function callCloudFunction<T>(
       }
     });
     const payload = (res && res.result) as
-      | { ok?: boolean; data?: T; message?: string; error?: string }
+      | { ok?: boolean; data?: T; code?: string; message?: string; error?: string }
       | undefined;
     if (payload && payload.ok === false) {
-      return { ok: false, error: payload.message || payload.error || `${name} 调用失败` };
+      return {
+        ok: false,
+        code: payload.code,
+        error: payload.message || payload.error || `${name} 调用失败`
+      };
     }
-    return { ok: true, data: (payload?.data ?? (payload as unknown as T)) };
+    return { ok: true, code: payload?.code, data: (payload?.data ?? (payload as unknown as T)) };
   } catch (err) {
     return {
       ok: false,
@@ -175,19 +180,23 @@ async function fetchCloudTournamentDocsByIds(
     if (!Taro.cloud || typeof Taro.cloud.database !== 'function') return docMap;
     const db = Taro.cloud.database();
     const _ = db.command;
-    const uniqueIds = Array.from(new Set(ids.filter(Boolean))).slice(0, 20);
+    const uniqueIds = Array.from(new Set(ids.filter(Boolean)));
     if (uniqueIds.length === 0) return docMap;
-    const res = await db
-      .collection('tournaments')
-      .where({ _id: _.in(uniqueIds) })
-      .limit(20)
-      .get();
-    const rows = Array.isArray(res?.data) ? res.data : [];
-    for (const row of rows) {
-      if (row && typeof row === 'object') {
-        const rec = row as Record<string, unknown>;
-        const id = String(rec._id || rec.id || '').trim();
-        if (id) docMap.set(id, rec);
+    // CloudBase 单次 where(_.in) 上限 20 条，按 20 条分批查询避免静默截断
+    for (let i = 0; i < uniqueIds.length; i += 20) {
+      const chunk = uniqueIds.slice(i, i + 20);
+      const res = await db
+        .collection('tournaments')
+        .where({ _id: _.in(chunk) })
+        .limit(20)
+        .get();
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      for (const row of rows) {
+        if (row && typeof row === 'object') {
+          const rec = row as Record<string, unknown>;
+          const id = String(rec._id || rec.id || '').trim();
+          if (id) docMap.set(id, rec);
+        }
       }
     }
   } catch {
@@ -224,17 +233,33 @@ export async function fetchTournamentDetail(
   }
 }
 
+async function fetchAllMyTournamentSummariesRaw(
+  maxPages = 3
+): Promise<Array<Record<string, unknown>>> {
+  const all: Array<Record<string, unknown>> = [];
+  let cursor: unknown = undefined;
+  for (let page = 0; page < maxPages; page += 1) {
+    const res = await callCloudFunction<{
+      items?: Array<Record<string, unknown>>;
+      hasMore?: boolean;
+      nextCursor?: unknown;
+    }>('getMyTournaments', cursor ? { cursor } : {});
+    if (!res.ok) break;
+    const items = Array.isArray(res.data?.items) ? res.data.items : [];
+    all.push(...items);
+    if (!res.data?.hasMore || !res.data?.nextCursor) break;
+    cursor = res.data.nextCursor;
+  }
+  return all;
+}
+
 export async function fetchMyTournaments(
   scenario: PreviewScenario = 'active'
 ): Promise<TournamentSummary[]> {
   if (isH5Preview()) {
     return MOCK_SCENARIOS[scenario] || MOCK_SCENARIOS.active;
   }
-  const res = await callCloudFunction<{ items?: Array<Record<string, unknown>> }>(
-    'getMyTournaments',
-    {}
-  );
-  const rawItems = Array.isArray(res.data?.items) ? res.data.items : [];
+  const rawItems = await fetchAllMyTournamentSummariesRaw(3);
   if (rawItems.length === 0) return [];
 
   const ids = rawItems
@@ -283,6 +308,17 @@ export async function cloudStartTournament(payload: {
   return callCloudFunction('startTournament', payload);
 }
 
+export async function cloudScoreLock(payload: {
+  tournamentId: string;
+  roundIndex: number;
+  matchIndex: number;
+  action: 'acquire' | 'heartbeat' | 'release' | 'status';
+  lockSessionId?: string;
+  force?: boolean;
+}): Promise<CloudResult<{ state?: string; lockSessionId?: string; ownerName?: string }>> {
+  return callCloudFunction('scoreLock', payload);
+}
+
 export async function cloudSubmitScore(payload: {
   tournamentId: string;
   roundIndex: number;
@@ -290,7 +326,40 @@ export async function cloudSubmitScore(payload: {
   scoreA: number;
   scoreB: number;
 }): Promise<CloudResult> {
-  return callCloudFunction('submitScore', payload);
+  if (isH5Preview()) {
+    return { ok: true, offlineFallback: true };
+  }
+  // 线上 submitScore 事务强制校验 score_locks，先获取录分锁再提交
+  const lockSessionId = makeClientRequestId('lock');
+  const lockRes = await cloudScoreLock({
+    tournamentId: payload.tournamentId,
+    roundIndex: payload.roundIndex,
+    matchIndex: payload.matchIndex,
+    action: 'acquire',
+    lockSessionId
+  });
+  if (!lockRes.ok) {
+    return {
+      ok: false,
+      code: lockRes.code,
+      error: lockRes.error || '获取录分锁失败，请重试'
+    };
+  }
+  const effectiveSessionId = lockRes.data?.lockSessionId || lockSessionId;
+  return callCloudFunction('submitScore', {
+    ...payload,
+    lockSessionId: effectiveSessionId
+  });
+}
+
+export async function cloudManagePairTeams(payload: {
+  tournamentId: string;
+  action: 'create' | 'update' | 'delete' | 'reorder' | 'auto_generate';
+  playerIds?: string[];
+  teamId?: string;
+  name?: string;
+}): Promise<CloudResult<{ pairTeams?: Array<{ id: string; playerIds: string[]; name?: string }> }>> {
+  return callCloudFunction('managePairTeams', payload);
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -479,11 +548,7 @@ export async function fetchCompletedHistory(): Promise<CompletedTournamentSnapsh
     return [...local, ...mocks.filter((item) => !seen.has(item.id))];
   }
   try {
-    const res = await callCloudFunction<{ items?: Array<Record<string, unknown>> }>(
-      'getMyTournaments',
-      {}
-    );
-    const rawItems = Array.isArray(res.data?.items) ? res.data.items : [];
+    const rawItems = await fetchAllMyTournamentSummariesRaw(3);
     const finishedIds = rawItems
       .filter((item) => String(item.status || '').trim().toLowerCase() === 'finished')
       .map((item) => String(item.id || item._id || '').trim())
@@ -524,7 +589,7 @@ export async function fetchCompletedTournamentById(
   }
   const all = await fetchCompletedHistory();
   if (!cleanId) return all[0] || null;
-  return all.find((item) => item.id === cleanId) || (isH5Preview() ? all[0] || null : null);
+  return all.find((item) => item.id === cleanId) || null;
 }
 
 export async function fetchMyPerformanceStats(
@@ -651,6 +716,7 @@ export async function cloudUpdateSettings(payload: {
   courts?: number;
   pointsPerGame?: 11 | 15 | 21;
   totalMatches?: number;
+  playerGenderPatch?: Record<string, PlayerGender>;
 }): Promise<CloudResult> {
   return callCloudFunction('updateSettings', payload);
 }

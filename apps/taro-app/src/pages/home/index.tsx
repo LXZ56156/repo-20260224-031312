@@ -171,17 +171,33 @@ export default function HomePage() {
         avatar: userProfile.avatar
       });
       if (!res.ok) {
+        if (res.code === 'PROFILE_MINIMUM_REQUIRED') {
+          Taro.showModal({
+            title: '请先完善球友名片',
+            content: '加入云端球局需要先设置昵称与性别，是否前往「我的」完善？',
+            confirmText: '去设置',
+            success: (modalRes) => {
+              if (modalRes.confirm) {
+                Taro.switchTab({ url: '/pages/stats/index' });
+              }
+            }
+          });
+          return;
+        }
         Taro.showToast({ title: res.error || '加入球局失败', icon: 'none' });
         return;
       }
       setInviteInput('');
       if (res.data?.tournament) {
-        tournamentStore.loadTournamentSummaryIntoActive(res.data.tournament);
+        // 小程序端 cloudJoinTournament 内部已水合完整云端文档，仅 H5 本地模式需要回填摘要
+        if (h5) {
+          tournamentStore.loadTournamentSummaryIntoActive(res.data.tournament);
+        }
         Taro.showToast({ title: `已加入「${res.data.tournament.name}」`, icon: 'none' });
-        goLobby();
+        goLobby(res.data.tournament.id);
       } else {
         Taro.showToast({ title: '已加入球局', icon: 'success' });
-        goLobby();
+        goLobby(parsed.tournamentId);
       }
     } finally {
       setJoining(false);
@@ -304,15 +320,23 @@ export default function HomePage() {
                   className='flex-1'
                   onClick={() => void goTournament(activeMatch)}
                 >
-                  {activeMatch.status === 'draft' ? '进入大厅导名单' : '进入赛程与录分'}
+                  {activeMatch.status === 'draft'
+                    ? '进入大厅导名单'
+                    : activeMatch.status === 'finished'
+                    ? '查看战绩复盘'
+                    : '进入赛程与录分'}
                 </AppButton>
                 <AppButton
                   variant='secondary'
                   size='md'
                   className='w-[96px] flex-shrink-0'
-                  onClick={() => void goTournament(activeMatch, 'lobby')}
+                  onClick={() =>
+                    activeMatch.status === 'finished'
+                      ? goLaunch()
+                      : void goTournament(activeMatch, 'lobby')
+                  }
                 >
-                  名单大厅
+                  {activeMatch.status === 'finished' ? '发起新局' : '名单大厅'}
                 </AppButton>
               </View>
             </View>

@@ -102,7 +102,9 @@ function MatchScoreCard({
     () => getBenchPlayersForMatch(allPlayers, match),
     [allPlayers, match]
   );
-  const onCourtPlayers = [match.teamA[0], match.teamA[1], match.teamB[0], match.teamB[1]];
+  const onCourtPlayers = [match.teamA[0], match.teamA[1], match.teamB[0], match.teamB[1]].filter(
+    (p) => Boolean(p && String(p.name || '').trim() && !p.id.endsWith('__single_pad'))
+  );
   const activeOutId = onCourtPlayers.some((p) => p.id === selectedOutId)
     ? selectedOutId
     : (onCourtPlayers[0]?.id || '');
@@ -355,12 +357,20 @@ export default function MatchPage() {
 
   useEffect(() => {
     const targetId = router.params?.id ? decodeURIComponent(router.params.id) : '';
+    let cancelled = false;
     if (!h5 && targetId && tournament.id !== targetId) {
       void fetchTournamentDetail(targetId).then((detail) => {
-        if (detail) tournamentStore.hydrateFromCloudDoc(detail);
+        if (!cancelled && detail) tournamentStore.hydrateFromCloudDoc(detail);
       });
     }
+    return () => {
+      cancelled = true;
+    };
   }, [h5, router.params?.id, tournament.id]);
+
+  useEffect(() => {
+    setRoundFilter('all');
+  }, [tournament.id]);
 
   const roundNumbers = useMemo(() => {
     const set = new Set<number>();
@@ -818,7 +828,7 @@ export default function MatchPage() {
             variant='ghost'
             size='md'
             className='flex-1'
-            onClick={() => Taro.navigateTo({ url: '/pages/lobby/index' })}
+            onClick={() => Taro.redirectTo({ url: `/pages/lobby/index?id=${encodeURIComponent(tournament.id)}` })}
           >
             调整名单
           </AppButton>

@@ -48,6 +48,7 @@ const MODE_LABEL_MAP: Record<string, NormalizedModeInfo> = {
   fixed_pair: { mode: 'fixed_pair_rr', modeLabel: '固搭循环', isSingles: false },
   squad_doubles: { mode: 'squad_doubles', modeLabel: '小队双打', isSingles: false },
   squad: { mode: 'squad_doubles', modeLabel: '小队双打', isSingles: false },
+  singles_round_robin: { mode: 'multi_rotate', modeLabel: '单打循环', isSingles: true },
   singles_rr: { mode: 'multi_rotate', modeLabel: '单打循环', isSingles: true },
   singles: { mode: 'multi_rotate', modeLabel: '单打循环', isSingles: true }
 };
@@ -316,8 +317,10 @@ export function normalizeCloudRoundsToMatches(
       const { scoreA, scoreB } = extractMatchScores(mRec);
       const rawStatus = String(mRec.status || '').trim().toLowerCase();
 
-      let status: 'pending' | 'playing' | 'finished' = 'pending';
-      if (rawStatus === 'finished' || rawStatus === 'completed' || rawStatus === 'done') {
+      let status: 'pending' | 'playing' | 'finished' | 'canceled' = 'pending';
+      if (rawStatus === 'canceled' || rawStatus === 'cancelled') {
+        status = 'canceled';
+      } else if (rawStatus === 'finished' || rawStatus === 'completed' || rawStatus === 'done') {
         status = 'finished';
       } else if (rawStatus === 'playing' || rawStatus === 'ongoing') {
         status = 'playing';

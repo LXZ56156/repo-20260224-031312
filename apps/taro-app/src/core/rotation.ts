@@ -20,7 +20,7 @@ export interface DoublesMatch {
   teamB: [RosterPlayer, RosterPlayer];
   scoreA: number;
   scoreB: number;
-  status: 'pending' | 'playing' | 'finished';
+  status: 'pending' | 'playing' | 'finished' | 'canceled';
 }
 
 export interface PlayerStanding {
@@ -44,6 +44,35 @@ export interface SquadTotals {
 
 export interface ScheduleOptions {
   preferMixedDoubles?: boolean;
+  existingMatches?: DoublesMatch[];
+}
+
+function seedStatsFromMatches(
+  existingMatches: DoublesMatch[] | undefined,
+  playCount: Map<string, number>,
+  partnerCount: Map<string, number>,
+  pairKey: (a: string, b: string) => string
+): number {
+  if (!Array.isArray(existingMatches) || existingMatches.length === 0) return 0;
+  let maxRound = 0;
+  for (const m of existingMatches) {
+    if (m.round > maxRound) maxRound = m.round;
+    if (m.status === 'canceled') continue;
+    for (const p of [...m.teamA, ...m.teamB]) {
+      if (p.id && playCount.has(p.id)) {
+        playCount.set(p.id, (playCount.get(p.id) || 0) + 1);
+      }
+    }
+    if (m.teamA[0].id && m.teamA[1].id) {
+      const kA = pairKey(m.teamA[0].id, m.teamA[1].id);
+      partnerCount.set(kA, (partnerCount.get(kA) || 0) + 1);
+    }
+    if (m.teamB[0].id && m.teamB[1].id) {
+      const kB = pairKey(m.teamB[0].id, m.teamB[1].id);
+      partnerCount.set(kB, (partnerCount.get(kB) || 0) + 1);
+    }
+  }
+  return maxRound;
 }
 
 /**
@@ -66,6 +95,7 @@ export function generateDoublesSchedule(
   for (const p of players) playCount.set(p.id, 0);
 
   const pairKey = (a: string, b: string) => (a < b ? `${a}::${b}` : `${b}::${a}`);
+  const roundOffset = seedStatsFromMatches(options.existingMatches, playCount, partnerCount, pairKey);
   const getPartnerPenalty = (a: string, b: string) => partnerCount.get(pairKey(a, b)) || 0;
   const getGenderMismatchPenalty = (
     teamA: [RosterPlayer, RosterPlayer],
@@ -82,12 +112,13 @@ export function generateDoublesSchedule(
   const matches: DoublesMatch[] = [];
 
   for (let round = 1; round <= roundsCount; round += 1) {
+    const effectiveRound = roundOffset + round;
     // Sort by least played first, with deterministic round-based tie-breaker
     const sorted = [...players].sort((a, b) => {
       const diff = (playCount.get(a.id) || 0) - (playCount.get(b.id) || 0);
       if (diff !== 0) return diff;
-      const idxA = (players.indexOf(a) + round * 3) % players.length;
-      const idxB = (players.indexOf(b) + round * 3) % players.length;
+      const idxA = (players.indexOf(a) + effectiveRound * 5) % players.length;
+      const idxB = (players.indexOf(b) + effectiveRound * 5) % players.length;
       return idxA - idxB;
     });
 
@@ -158,7 +189,8 @@ export function generateDoublesSchedule(
 export function generateFixedPairSchedule(
   players: RosterPlayer[],
   courtCount: number,
-  roundsCount: number
+  roundsCount: number,
+  options: ScheduleOptions = {}
 ): DoublesMatch[] {
   const pairCount = Math.floor(players.length / 2);
   if (pairCount < 2 || roundsCount <= 0) return [];
@@ -176,36 +208,50 @@ export function generateFixedPairSchedule(
   const n = slots.length;
   const maxCourts = Math.max(1, Math.min(courtCount, Math.floor(pairs.length / 2)));
 
-  const matches: DoublesMatch[] = [];
+  // Pre-build a full circle-method matchup queue, splitting each cycle round into court-sized batches
+  // so no pairings are dropped when courtCount < pairs.length / 2.
   const rotation = slots.slice(1);
+  const existingRounds = Array.isArray(options.existingMatches) && options.existingMatches.length > 0
+    ? options.existingMatches.reduce((m, item) => Math.max(m, item.round), 0)
+    : 0;
+  const batchesNeeded = existingRounds + roundsCount;
+  const allBatches: Array<Array<[[RosterPlayer, RosterPlayer], [RosterPlayer, RosterPlayer]]>> = [];
 
-  for (let round = 1; round <= roundsCount; round += 1) {
+  while (allBatches.length < batchesNeeded) {
     const line = [slots[0], ...rotation];
-    let court = 1;
+    const roundPairings: Array<[[RosterPlayer, RosterPlayer], [RosterPlayer, RosterPlayer]]> = [];
     for (let i = 0; i < n / 2; i += 1) {
-      if (court > maxCourts) break;
       const teamA = line[i];
       const teamB = line[n - 1 - i];
       if (!teamA || !teamB) continue;
+      roundPairings.push([teamA, teamB]);
+    }
+    for (let start = 0; start < roundPairings.length; start += maxCourts) {
+      allBatches.push(roundPairings.slice(start, start + maxCourts));
+    }
+    const last = rotation.pop();
+    if (last !== undefined) {
+      rotation.unshift(last);
+    }
+  }
+
+  const matches: DoublesMatch[] = [];
+  const selectedBatches = allBatches.slice(existingRounds, existingRounds + roundsCount);
+  selectedBatches.forEach((batch, idx) => {
+    const round = idx + 1;
+    batch.forEach(([teamA, teamB], cIdx) => {
       matches.push({
-        id: `r${round}_c${court}`,
+        id: `r${round}_c${cIdx + 1}`,
         round,
-        court,
+        court: cIdx + 1,
         teamA,
         teamB,
         scoreA: 0,
         scoreB: 0,
         status: round === 1 ? 'playing' : 'pending'
       });
-      court += 1;
-    }
-
-    // Rotate clockwise (keep index 0 fixed)
-    const last = rotation.pop();
-    if (last !== undefined) {
-      rotation.unshift(last);
-    }
-  }
+    });
+  });
 
   return matches;
 }
@@ -218,7 +264,8 @@ export function generateFixedPairSchedule(
 export function generateSquadDoublesSchedule(
   players: RosterPlayer[],
   courtCount: number,
-  roundsCount: number
+  roundsCount: number,
+  options: ScheduleOptions = {}
 ): DoublesMatch[] {
   if (players.length < 4 || roundsCount <= 0) return [];
 
@@ -243,6 +290,7 @@ export function generateSquadDoublesSchedule(
   for (const p of [...squadA, ...squadB]) playCount.set(p.id, 0);
 
   const pairKey = (a: string, b: string) => (a < b ? `${a}::${b}` : `${b}::${a}`);
+  const roundOffset = seedStatsFromMatches(options.existingMatches, playCount, partnerCount, pairKey);
 
   const pickPairsFromSquad = (
     squad: RosterPlayer[],
@@ -281,8 +329,9 @@ export function generateSquadDoublesSchedule(
   const matches: DoublesMatch[] = [];
 
   for (let round = 1; round <= roundsCount; round += 1) {
-    const pairsA = pickPairsFromSquad(squadA, maxCourts, round);
-    const pairsB = pickPairsFromSquad(squadB, maxCourts, round);
+    const effectiveRound = roundOffset + round;
+    const pairsA = pickPairsFromSquad(squadA, maxCourts, effectiveRound);
+    const pairsB = pickPairsFromSquad(squadB, maxCourts, effectiveRound);
     const courtsThisRound = Math.min(pairsA.length, pairsB.length);
 
     for (let c = 0; c < courtsThisRound; c += 1) {
@@ -321,10 +370,10 @@ export function generateModeSchedule(
   options: ScheduleOptions = {}
 ): DoublesMatch[] {
   if (mode === 'fixed_pair_rr') {
-    return generateFixedPairSchedule(players, courtCount, roundsCount);
+    return generateFixedPairSchedule(players, courtCount, roundsCount, options);
   }
   if (mode === 'squad_doubles') {
-    return generateSquadDoublesSchedule(players, courtCount, roundsCount);
+    return generateSquadDoublesSchedule(players, courtCount, roundsCount, options);
   }
   return generateDoublesSchedule(players, courtCount, roundsCount, options);
 }
@@ -338,6 +387,7 @@ export function computeSquadTotals(matches: DoublesMatch[]): SquadTotals {
 
   for (const m of matches) {
     if (m.status !== 'finished') continue;
+    if (m.scoreA === m.scoreB) continue;
     finishedMatches += 1;
     pointsA += m.scoreA;
     pointsB += m.scoreB;

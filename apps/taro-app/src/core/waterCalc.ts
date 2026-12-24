@@ -35,24 +35,25 @@ export function computeWaterBalances(
   }
 
   for (const e of entries) {
-    const stake = Math.max(1, Math.floor(Number.isFinite(e.stake) ? e.stake : 1));
+    const parsedStake = Number(e.stake);
+    const stake = Math.max(1, Math.floor(Number.isFinite(parsedStake) ? parsedStake : 1));
     const winnerSet = new Set(e.winners);
     const loserSet = new Set(e.losers);
-    for (const id of winnerSet) {
-      if (loserSet.has(id)) continue;
-      const row = map.get(id);
-      if (row) {
-        row.netBottles += stake;
-        row.wins += 1;
-      }
+    const validWinners = Array.from(winnerSet).filter((id) => !loserSet.has(id) && map.has(id));
+    const validLosers = Array.from(loserSet).filter((id) => !winnerSet.has(id) && map.has(id));
+    if (validWinners.length === 0 || validLosers.length === 0) continue;
+    // 仅在有效胜负双方人数相等时计入，严格维护零和守恒
+    if (validWinners.length !== validLosers.length) continue;
+
+    for (const id of validWinners) {
+      const row = map.get(id)!;
+      row.netBottles += stake;
+      row.wins += 1;
     }
-    for (const id of loserSet) {
-      if (winnerSet.has(id)) continue;
-      const row = map.get(id);
-      if (row) {
-        row.netBottles -= stake;
-        row.losses += 1;
-      }
+    for (const id of validLosers) {
+      const row = map.get(id)!;
+      row.netBottles -= stake;
+      row.losses += 1;
     }
   }
 
