@@ -123,7 +123,6 @@ async function main() {
         await page.waitForTimeout(150);
       }
       assert(await page.getByText('我的赛事', { exact: true }).isVisible(), 'My tournaments section should be visible');
-      assert(await page.getByText('口令入局', { exact: true }).isVisible(), 'Invite code join bar should be visible');
       await page.getByText('按人数', { exact: true }).click();
       await page.waitForTimeout(150);
     });
@@ -254,17 +253,12 @@ async function main() {
       assert(await page.getByText('生成排阵开赛').isVisible(), 'Rematch should land in Lobby');
     });
 
-    await runStep('8. 首页口令入局端到端流验证', async () => {
-      await gotoHash(page, url, '#/pages/home/index');
-      const inviteInput = page.locator('input[placeholder*="粘贴球局口令"]');
-      assert(await inviteInput.isVisible(), 'Invite code input should be visible');
-      await inviteInput.fill('【羽球局:#mock_sat_01】');
-      await page.waitForTimeout(150);
-      await page.getByText('口令入局', { exact: true }).click();
+    await runStep('8. 首页分享参数直达入局端到端流验证', async () => {
+      await gotoHash(page, url, '#/pages/home/index?shareCode=mock_sat_01');
       await page.waitForTimeout(450);
       assert(
         await page.getByText(/生成排阵开赛|返回赛程/).isVisible(),
-        'Joining via invite code should land in Lobby'
+        'Joining via shareCode param should land in Lobby'
       );
     });
 

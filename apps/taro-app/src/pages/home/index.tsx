@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Input, ScrollView } from '@tarojs/components';
+import { View, Text, ScrollView } from '@tarojs/components';
 import Taro, { useDidShow, usePullDownRefresh, useRouter } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import {
@@ -9,7 +9,6 @@ import {
   SurfaceCard
 } from '@/components/ui';
 import { computeProgressPercent } from '@/core/cloudNormalizer';
-import { parseInviteCode } from '@/core/shareInvite';
 import {
   countTournamentStatuses,
   filterAndSortTournaments,
@@ -62,22 +61,12 @@ export default function HomePage() {
   const [scenarioOpen, setScenarioOpen] = useState(false);
   const [items, setItems] = useState<TournamentSummary[]>([]);
   const [loading, setLoading] = useState(true);
-  const [inviteInput, setInviteInput] = useState('');
-  const [joining, setJoining] = useState(false);
   const [statusFilter, setStatusFilter] = useState<TournamentStatusFilter>('all');
   const [sortMode, setSortMode] = useState<TournamentSortMode>('updated');
   const [openingId, setOpeningId] = useState<string>('');
   const mountedRef = useRef(false);
+  const handledShareRef = useRef('');
   const h5 = isH5Preview();
-
-  useEffect(() => {
-    const sharedCode = router.params?.shareCode || router.params?.id || '';
-    if (sharedCode) {
-      const decoded = decodeURIComponent(sharedCode);
-      setInviteInput(`【羽球局:#${decoded}】`);
-      Taro.showToast({ title: '已填入分享邀请码，点加入即可入局', icon: 'none' });
-    }
-  }, [router.params?.shareCode, router.params?.id]);
 
   const loadTournaments = useCallback(
     async (silent = false) => {
@@ -155,26 +144,23 @@ export default function HomePage() {
     }
   };
 
-  const handleJoinByCode = async () => {
-    if (joining) return;
-    const parsed = parseInviteCode(inviteInput);
-    if (!parsed.ok || !parsed.tournamentId) {
-      Taro.showToast({ title: parsed.error || '请输入有效球局口令', icon: 'none' });
-      return;
-    }
-    setJoining(true);
-    try {
-      const res = await cloudJoinTournament({
-        tournamentId: parsed.tournamentId,
-        nickName: userProfile.nickName || '球友',
-        gender: userProfile.gender,
-        avatar: userProfile.avatar
-      });
+  useEffect(() => {
+    const sharedCode = router.params?.shareCode || router.params?.id || '';
+    const decoded = sharedCode ? decodeURIComponent(sharedCode).trim() : '';
+    if (!decoded || handledShareRef.current === decoded) return;
+    handledShareRef.current = decoded;
+
+    void cloudJoinTournament({
+      tournamentId: decoded,
+      nickName: userProfile.nickName || '球友',
+      gender: userProfile.gender,
+      avatar: userProfile.avatar
+    }).then((res) => {
       if (!res.ok) {
         if (res.code === 'PROFILE_MINIMUM_REQUIRED') {
           Taro.showModal({
             title: '请先完善球友名片',
-            content: '加入云端球局需要先设置昵称与性别，是否前往「我的」完善？',
+            content: '加入球局需要先设置昵称与性别，是否前往「我的」完善？',
             confirmText: '去设置',
             success: (modalRes) => {
               if (modalRes.confirm) {
@@ -187,22 +173,12 @@ export default function HomePage() {
         Taro.showToast({ title: res.error || '加入球局失败', icon: 'none' });
         return;
       }
-      setInviteInput('');
-      if (res.data?.tournament) {
-        // 小程序端 cloudJoinTournament 内部已水合完整云端文档，仅 H5 本地模式需要回填摘要
-        if (h5) {
-          tournamentStore.loadTournamentSummaryIntoActive(res.data.tournament);
-        }
-        Taro.showToast({ title: `已加入「${res.data.tournament.name}」`, icon: 'none' });
-        goLobby(res.data.tournament.id);
-      } else {
-        Taro.showToast({ title: '已加入球局', icon: 'success' });
-        goLobby(parsed.tournamentId);
+      if (h5 && res.data?.tournament) {
+        tournamentStore.loadTournamentSummaryIntoActive(res.data.tournament);
       }
-    } finally {
-      setJoining(false);
-    }
-  };
+      goLobby(res.data?.tournament?.id || decoded);
+    });
+  }, [h5, router.params?.shareCode, router.params?.id, userProfile.nickName, userProfile.gender, userProfile.avatar]);
 
   const progressPct = activeMatch
     ? computeProgressPercent(activeMatch.finishedMatches, activeMatch.totalMatches)
@@ -346,22 +322,6 @@ export default function HomePage() {
             onAction={goLaunch}
           />
         )}
-
-        {/* 极简胶囊口令入局条 */}
-        <View className='p-1.5 pl-4 rounded-full bg-white shadow-card flex items-center gap-2 reveal reveal-2'>
-          <Input
-            value={inviteInput}
-            onInput={(e) => setInviteInput(e.detail.value)}
-            placeholder='粘贴球局口令或房间号'
-            className='flex-1 min-w-0 h-[36px] text-[13px] text-court-ink'
-          />
-          <Text
-            onClick={handleJoinByCode}
-            className='app-btn-primary px-4 h-[36px] leading-[36px] rounded-full text-[13px] font-semibold flex-shrink-0 whitespace-nowrap active:scale-95 transition-transform'
-          >
-            {joining ? '加入中...' : '口令入局'}
-          </Text>
-        </View>
 
         {/* 我的赛事 · iOS Inset Grouped List */}
         {items.length > 0 && (
