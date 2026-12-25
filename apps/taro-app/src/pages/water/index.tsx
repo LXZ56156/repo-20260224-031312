@@ -397,7 +397,7 @@ export default function WaterPage() {
               )}
             </View>
 
-            {(entries.length > 0 || conflictHint) && (
+            {(entries.length > 0 || conflictHint || winners.length > 0 || losers.length > 0) && (
               <View className='flex items-center justify-between pt-0.5 gap-2'>
                 <Text
                   className={`text-[11px] truncate ${
@@ -410,14 +410,28 @@ export default function WaterPage() {
                     ? `已就绪：${winners.length}v${losers.length}`
                     : '点选胜负方后记账，或一键沿用上局'}
                 </Text>
-                {entries.length > 0 && (
-                  <Text
-                    onClick={handleReuseLast}
-                    className='px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-semibold whitespace-nowrap flex-shrink-0 active:opacity-70'
-                  >
-                    沿用上局
-                  </Text>
-                )}
+                <View className='flex items-center gap-1.5 flex-shrink-0'>
+                  {(winners.length > 0 || losers.length > 0) && (
+                    <Text
+                      onClick={() => {
+                        setWinners([]);
+                        setLosers([]);
+                        setConflictHint('');
+                      }}
+                      className='px-2.5 py-1 rounded-full bg-court-soft text-court-muted text-[11px] font-semibold whitespace-nowrap tap-pill'
+                    >
+                      重选
+                    </Text>
+                  )}
+                  {entries.length > 0 && (
+                    <Text
+                      onClick={handleReuseLast}
+                      className='px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-semibold whitespace-nowrap tap-pill'
+                    >
+                      沿用上局
+                    </Text>
+                  )}
+                </View>
               </View>
             )}
           </View>

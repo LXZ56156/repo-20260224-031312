@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
-import { AppButton, SectionHeader, SurfaceCard, ToggleSwitch } from '@/components/ui';
+import { AppButton, SectionHeader, SegmentTabs, SurfaceCard, ToggleSwitch } from '@/components/ui';
 import { cloudCreateTournament, fetchTournamentDetail, isH5Preview } from '@/platform/cloud';
 import { useUserProfile } from '@/store/profileStore';
 import { MODE_LABELS, tournamentStore, type MatchMode } from '@/store/tournamentStore';
@@ -195,40 +195,24 @@ export default function LaunchPage() {
           <SurfaceCard className='overflow-hidden'>
             <View className='px-4 py-2.5 flex items-center justify-between gap-3'>
               <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>场地</Text>
-              <View className='grid grid-cols-4 gap-1 p-[3px] rounded-xl bg-black/[0.06] w-[212px]'>
-                {[1, 2, 3, 4].map((c) => (
-                  <Text
-                    key={c}
-                    onClick={() => setCourtCount(c)}
-                    className={`py-1.5 text-center rounded-[9px] text-[12px] tabular-nums whitespace-nowrap transition-all ${
-                      courtCount === c
-                        ? 'bg-white text-court-ink font-semibold shadow-card'
-                        : 'text-court-muted font-medium'
-                    }`}
-                  >
-                    {c}片
-                  </Text>
-                ))}
-              </View>
+              <SegmentTabs
+                size='sm'
+                className='w-[216px]'
+                value={String(courtCount)}
+                onChange={(v) => setCourtCount(Number(v))}
+                options={[1, 2, 3, 4].map((c) => ({ key: String(c), label: `${c}片` }))}
+              />
             </View>
 
             <View className='px-4 py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
               <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>分制</Text>
-              <View className='grid grid-cols-3 gap-1 p-[3px] rounded-xl bg-black/[0.06] w-[212px]'>
-                {([11, 15, 21] as const).map((pts) => (
-                  <Text
-                    key={pts}
-                    onClick={() => setPointsPerGame(pts)}
-                    className={`py-1.5 text-center rounded-[9px] text-[12px] tabular-nums whitespace-nowrap transition-all ${
-                      pointsPerGame === pts
-                        ? 'bg-white text-court-ink font-semibold shadow-card'
-                        : 'text-court-muted font-medium'
-                    }`}
-                  >
-                    {pts}分
-                  </Text>
-                ))}
-              </View>
+              <SegmentTabs
+                size='sm'
+                className='w-[216px]'
+                value={String(pointsPerGame)}
+                onChange={(v) => setPointsPerGame(Number(v) as 11 | 15 | 21)}
+                options={([11, 15, 21] as const).map((pts) => ({ key: String(pts), label: `${pts}分` }))}
+              />
             </View>
 
             {showMoreConfig && (

@@ -313,15 +313,26 @@ function MatchScoreCard({
           <View className='sheet-up mt-3 p-3 rounded-control bg-court-soft space-y-2.5'>
             <View className='flex items-center justify-between gap-2'>
               <Text className='text-[12px] font-bold text-court-ink'>极速录分</Text>
-              <Text
-                onClick={() => {
-                  setDraftA(draftB);
-                  setDraftB(draftA);
-                }}
-                className='px-2.5 py-0.5 rounded-full bg-white text-court-body text-[11px] font-semibold active:opacity-70 whitespace-nowrap'
-              >
-                ⇄ 互换左右
-              </Text>
+              <View className='flex items-center gap-1.5'>
+                <Text
+                  onClick={() => {
+                    setDraftA('0');
+                    setDraftB('0');
+                  }}
+                  className='px-2.5 py-0.5 rounded-full bg-white text-court-muted text-[11px] font-semibold active:opacity-70 whitespace-nowrap'
+                >
+                  清零
+                </Text>
+                <Text
+                  onClick={() => {
+                    setDraftA(draftB);
+                    setDraftB(draftA);
+                  }}
+                  className='px-2.5 py-0.5 rounded-full bg-white text-court-body text-[11px] font-semibold active:opacity-70 whitespace-nowrap'
+                >
+                  ⇄ 互换左右
+                </Text>
+              </View>
             </View>
 
             <View className='grid grid-cols-[1fr_auto_1fr] items-center gap-2'>
@@ -695,7 +706,7 @@ export default function MatchPage() {
 
       <View
         style={{ top: `${navTop}px` }}
-        className='sticky z-30 bg-court-bg/95 backdrop-blur-xl border-b border-court-line/50 px-4 pt-2 pb-2.5 space-y-2.5'
+        className='sticky z-30 ios-glass-bar px-4 pt-2 pb-2.5 space-y-2.5'
       >
         <View className='flex items-center justify-between px-1'>
           <Text className='text-[12px] font-semibold text-court-muted truncate mr-2 tabular-nums'>
@@ -746,6 +757,27 @@ export default function MatchPage() {
 
         {tab === 'schedule' ? (
           <View className='space-y-2.5'>
+            {tournament.status !== 'finished' &&
+              tournament.matches.length > 0 &&
+              finishedCount === tournament.matches.length && (
+                <SurfaceCard variant='hero' className='p-3.5 flex items-center justify-between gap-2.5 sheet-up'>
+                  <View className='min-w-0 flex-1'>
+                    <Text className='block text-[13px] font-extrabold text-brand-700'>
+                      全部 {tournament.matches.length} 场已完赛 🎉
+                    </Text>
+                    <Text className='block text-[11px] text-court-muted mt-0.5'>
+                      可归档生成战报或查看最终榜单
+                    </Text>
+                  </View>
+                  <Text
+                    onClick={handleFinishTournament}
+                    className='app-btn-primary px-3.5 py-1.5 rounded-full text-[12px] font-semibold flex-shrink-0 whitespace-nowrap tap-pill'
+                  >
+                    归档看榜
+                  </Text>
+                </SurfaceCard>
+              )}
+
             {tournament.status === 'finished' && (
               <SurfaceCard variant='hero' className='p-3.5 flex items-center justify-between gap-2 reveal reveal-1'>
                 <View className='min-w-0 flex-1'>
@@ -767,57 +799,48 @@ export default function MatchPage() {
             )}
 
             {tournament.matches.length > 0 && (
-              <View className='relative'>
-                <ScrollView
-                  scrollX
-                  enableFlex
-                  showScrollbar={false}
-                  className='w-full whitespace-nowrap no-scrollbar'
-                >
-                  <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5'>
+              <ScrollView
+                scrollX
+                enableFlex
+                showScrollbar={false}
+                className='w-full whitespace-nowrap no-scrollbar scroll-fade-right'
+              >
+                <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5'>
+                  <Text
+                    onClick={() => setRoundFilter('all')}
+                    className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 tap-pill ${
+                      roundFilter === 'all'
+                        ? 'bg-court-ink text-white shadow-card'
+                        : 'ios-glass-pill text-court-body'
+                    }`}
+                  >
+                    全部 ({tournament.matches.length})
+                  </Text>
+                  <Text
+                    onClick={() => setRoundFilter('pending')}
+                    className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 tap-pill ${
+                      roundFilter === 'pending'
+                        ? 'bg-court-ink text-white shadow-card'
+                        : 'ios-glass-pill text-court-body'
+                    }`}
+                  >
+                    待录分 ({tournament.matches.length - finishedCount})
+                  </Text>
+                  {roundNumbers.map((r) => (
                     <Text
-                      onClick={() => setRoundFilter('all')}
-                      className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
-                        roundFilter === 'all'
-                          ? 'bg-court-ink text-white'
-                          : 'bg-white text-court-muted shadow-card'
+                      key={r}
+                      onClick={() => setRoundFilter(r)}
+                      className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap flex-shrink-0 tap-pill ${
+                        roundFilter === r
+                          ? 'bg-brand-500 text-white shadow-card'
+                          : 'ios-glass-pill text-court-body'
                       }`}
                     >
-                      全部 ({tournament.matches.length})
+                      第{r}轮
                     </Text>
-                    <Text
-                      onClick={() => setRoundFilter('pending')}
-                      className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
-                        roundFilter === 'pending'
-                          ? 'bg-court-ink text-white'
-                          : 'bg-white text-court-muted shadow-card'
-                      }`}
-                    >
-                      待录分 ({tournament.matches.length - finishedCount})
-                    </Text>
-                    {roundNumbers.map((r) => (
-                      <Text
-                        key={r}
-                        onClick={() => setRoundFilter(r)}
-                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
-                          roundFilter === r
-                            ? 'bg-brand-500 text-white shadow-card'
-                            : 'bg-white text-court-muted shadow-card'
-                        }`}
-                      >
-                        第{r}轮
-                      </Text>
-                    ))}
-                  </View>
-                </ScrollView>
-                <View
-                  className='pointer-events-none absolute top-0 right-0 bottom-0 w-8'
-                  style={{
-                    background:
-                      'linear-gradient(90deg, rgba(242,242,247,0) 0%, #F2F2F7 100%)'
-                  }}
-                />
-              </View>
+                  ))}
+                </View>
+              </ScrollView>
             )}
 
             {visibleMatches.length === 0 ? (
@@ -958,8 +981,10 @@ export default function MatchPage() {
                         key={row.player.id}
                         className={`rounded-control text-center ${
                           rank === 1
-                            ? 'bg-white shadow-card px-2.5 py-3.5'
-                            : 'bg-court-soft/80 px-2 py-2.5'
+                            ? 'bg-white/90 border border-white shadow-card px-2.5 py-3.5 podium-rise-1'
+                            : rank === 2
+                            ? 'bg-white/60 border border-white/70 px-2 py-2.5 podium-rise-2'
+                            : 'bg-white/60 border border-white/70 px-2 py-2.5 podium-rise-3'
                         }`}
                       >
                         <View

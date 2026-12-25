@@ -2,7 +2,12 @@
 
 - **活跃分支**：`v7/taro4`（工作树 `D:\projects\badminton-miniapp\worktrees\v7-taro4`）
 - **线上基线**：`main` 严格锁定 `702625a`（`6.1.2-702625a`，2026-09-14 发布），禁止触碰
-- **当前阶段**：**Milestone 20 已封板（审美与真实体验盲审打磨循环 · Round 1 → Round 2 → Round 3 全量收口并通过全门禁与双端构建）**
+- **当前阶段**：**Milestone 21 已封板（Apple iOS 26 Liquid Glass 液态毛玻璃体系升级、动效跃升与全站防流失打磨）**
+  - **M21（本轮完成 iOS 26 Liquid Glass 全站材质升级 + 防流失闭环）**：
+    1. **Apple iOS 26 Liquid Glass 材质与光晕画布**：升级 `app.css` 与 `SafeNavBar` / `StickyActionBar` / H5 TabBar / 全部卡片与胶囊为饱和液态毛玻璃（`backdrop-filter: saturate(190%~200%) blur(20~28px)` + `1px` 白色高光折射描边 + 内顶光反射），搭配浅云翡翠/天蓝径向光晕画布，横向筛选条采用真正透明羽化 `mask-image` 消除色差接缝。
+    2. **UI 原语与动效升级**：新增 `SkeletonCard` GPU 微光骨架屏原语替换 `home` / `stats` / `history-detail` 生硬「加载中...」；升级 `SegmentTabs` 支持 `sm`/`md` 尺寸并接入 `launch` 场地/分制实现 1:1 iOS 弹簧滑块；新增 `.tap-pill` 弹簧触控与领奖台 `.podium-rise-1/2/3` 错峰升起动效。
+    3. **全站防用户流失体验补齐**：`match` 全部场次完赛后顶部自动弹出「全部场次已完赛 🎉」一键归档看榜引导，极速录分面板新增「清零」快捷回退；`lobby` 未满 4 人开赛按钮降饱和待就绪态、固搭模式奇数人温和提示「1人待配对」；`water` 新增一键「重选」清空勾选；`aa-calc` 设垫付人即时弹轻 Toast 并升级液态玻璃吸顶汇总条；`stats` 历史为空时提供「去发起」冷启动闭环入口。
+  - **M20（`01679b4`）**：完成审美与真实体验盲审打磨循环（Round 1 → Round 2 → Round 3）：
   - **M20 Round 3（本轮完成视觉抽检 + 真人盲审复核 + 自主打磨收口）**：
     1. **跨端复制反馈零静默**：新增 `src/platform/clipboard.ts`（`copyTextWithToast`），在 H5 剪贴板权限受限时自动 `textarea + execCommand('copy')` 降级并必弹 Toast，统一接入 `aa-calc`、`water`、`lobby`、`match`、`stats`、`history-detail` 全部 6 处复制入口。
     2. **赛事大厅 `lobby` & 打水 `water`**：`lobby` 统一顶部「进行中」状态徽标为玉绿语义、重构 2 列名单卡片紧凑布局（`PlayerAvatar size='xs'` + `w-5 h-5` 删除按钮）根治 3~5 字姓名截断；`water` 新增 `.app-btn-muted` 修复未就绪「记一笔」按钮文字偏黑问题，并在互斥点选时同步弹出 Toast + 行内高亮提示。

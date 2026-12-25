@@ -6,6 +6,7 @@ import { GenderBadge } from '@/components/GenderBadge';
 import {
   AppButton,
   SectionHeader,
+  SkeletonCard,
   StickyActionBar,
   SurfaceCard
 } from '@/components/ui';
@@ -146,9 +147,10 @@ export default function HistoryDetailPage() {
 
       <View className='px-4 pt-2 space-y-4'>
         {loading ? (
-          <SurfaceCard className='p-5'>
-            <Text className='text-[14px] text-court-muted'>正在加载球局档案...</Text>
-          </SurfaceCard>
+          <View className='space-y-3'>
+            <SkeletonCard variant='hero' />
+            <SkeletonCard variant='list' />
+          </View>
         ) : !snap ? (
           <SurfaceCard className='p-5'>
             <Text className='text-[14px] text-court-muted'>未找到对应的历史球局</Text>

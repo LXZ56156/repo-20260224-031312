@@ -7,6 +7,7 @@ import {
   AppButton,
   SectionHeader,
   SegmentTabs,
+  SkeletonCard,
   SurfaceCard
 } from '@/components/ui';
 import {
@@ -209,36 +210,28 @@ export default function StatsPage() {
         />
 
         {playerCandidates.length > 1 && (
-          <View className='relative'>
-            <ScrollView
-              scrollX
-              enableFlex
-              showScrollbar={false}
-              className='w-full whitespace-nowrap no-scrollbar'
-            >
-              <View className='inline-flex items-center gap-1.5 pr-7 pb-0.5'>
-                {playerCandidates.map((name) => (
-                  <Text
-                    key={name}
-                    onClick={() => setSelectedPlayer(name)}
-                    className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
-                      selectedPlayer === name
-                        ? 'bg-court-ink text-white'
-                        : 'bg-white text-court-muted shadow-card'
-                    }`}
-                  >
-                    {name}
-                  </Text>
-                ))}
-              </View>
-            </ScrollView>
-            <View
-              className='pointer-events-none absolute top-0 right-0 bottom-0 w-6'
-              style={{
-                background: 'linear-gradient(90deg, rgba(242,242,247,0) 0%, #F2F2F7 100%)'
-              }}
-            />
-          </View>
+          <ScrollView
+            scrollX
+            enableFlex
+            showScrollbar={false}
+            className='w-full whitespace-nowrap no-scrollbar scroll-fade-right'
+          >
+            <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5'>
+              {playerCandidates.map((name) => (
+                <Text
+                  key={name}
+                  onClick={() => setSelectedPlayer(name)}
+                  className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 tap-pill ${
+                    selectedPlayer === name
+                      ? 'bg-court-ink text-white shadow-card'
+                      : 'ios-glass-pill text-court-body'
+                  }`}
+                >
+                  {name}
+                </Text>
+              ))}
+            </View>
+          </ScrollView>
         )}
 
         {/* Apple Fitness 风格个人战绩 Hero */}
@@ -477,14 +470,20 @@ export default function StatsPage() {
             }
           />
           {loading ? (
-            <SurfaceCard className='p-4'>
-              <Text className='text-[13px] text-court-muted'>加载中...</Text>
-            </SurfaceCard>
+            <SkeletonCard variant='list' />
           ) : filteredHistory.length === 0 ? (
-            <SurfaceCard className='p-4'>
+            <SurfaceCard className='p-4 flex items-center justify-between gap-3'>
               <Text className='text-[13px] text-court-muted'>
-                {windowType === 'last_30_days' ? '近 30 天暂无完赛记录' : '暂无完赛记录'}
+                {windowType === 'last_30_days' ? '近 30 天暂无完赛记录' : '还没有完赛球局记录'}
               </Text>
+              {windowType === 'all' && (
+                <Text
+                  onClick={() => Taro.switchTab({ url: '/pages/launch/index' })}
+                  className='px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-[12px] font-semibold whitespace-nowrap flex-shrink-0 tap-pill'
+                >
+                  去发起
+                </Text>
+              )}
             </SurfaceCard>
           ) : (
             <SurfaceCard className='overflow-hidden'>

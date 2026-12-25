@@ -465,12 +465,19 @@ export default function LobbyPage() {
 
         {isFixedPairMode && (
           <SurfaceCard className='p-3.5 flex items-center justify-between gap-2'>
-            <Text className='text-[13px] font-bold text-court-ink tabular-nums'>
-              已编成 {pairCount} 组固定搭档
-            </Text>
+            <View className='flex items-center gap-2 min-w-0'>
+              <Text className='text-[13px] font-bold text-court-ink tabular-nums whitespace-nowrap'>
+                已编成 {pairCount} 组固定搭档
+              </Text>
+              {players.length % 2 === 1 && (
+                <Text className='px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold whitespace-nowrap'>
+                  1人待配对
+                </Text>
+              )}
+            </View>
             <Text
               onClick={() => tournamentStore.rotatePairOrder()}
-              className='px-3 py-1 rounded-full bg-amber-50 text-[11px] font-bold text-amber-700 whitespace-nowrap active:opacity-70'
+              className='px-3 py-1 rounded-full bg-amber-50 text-[11px] font-bold text-amber-700 whitespace-nowrap active:opacity-70 flex-shrink-0'
             >
               轮换搭档
             </Text>
@@ -677,6 +684,13 @@ export default function LobbyPage() {
           </View>
           <AppButton
             size='md'
+            variant={
+              tournament.status === 'finished' ||
+              tournament.status === 'running' ||
+              players.length >= 4
+                ? 'primary'
+                : 'muted'
+            }
             primaryCta
             disabled={starting}
             className='w-[156px]'

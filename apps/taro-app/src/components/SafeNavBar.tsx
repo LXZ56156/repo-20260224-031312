@@ -64,7 +64,7 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
     <>
       <View
         style={{ height: `${totalHeight}px` }}
-        className='fixed top-0 left-0 right-0 z-40 bg-court-bg/95 backdrop-blur-xl border-b border-court-line/60'
+        className='fixed top-0 left-0 right-0 z-40 ios-glass-bar'
       >
         <View
           style={{ height: `${metrics.statusBarHeight}px` }}
@@ -85,7 +85,7 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
           >
             {showBack && (
               <View
-                className='w-8 h-8 -ml-1 rounded-full bg-white/90 shadow-card flex items-center justify-center active:scale-90 transition-transform flex-shrink-0'
+                className='w-8 h-8 -ml-1 rounded-full ios-glass-pill flex items-center justify-center active:scale-90 transition-transform flex-shrink-0'
                 onClick={handleBack}
               >
                 <Text className='text-[19px] font-medium text-court-ink leading-none -mt-0.5'>‹</Text>
@@ -111,7 +111,7 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
           {h5 && (
             <View
               aria-label='WeChat Capsule Placeholder'
-              className='w-[87px] h-[32px] rounded-full bg-white/80 border border-black/10 flex items-center justify-around px-2 flex-shrink-0 select-none'
+              className='w-[87px] h-[32px] rounded-full ios-glass-pill flex items-center justify-around px-2 flex-shrink-0 select-none'
             >
               <Text className='text-[12px] font-bold text-court-ink/75 tracking-widest'>•••</Text>
               <View className='w-[1px] h-3.5 bg-black/10' />

@@ -145,9 +145,17 @@ export default function AACalcPage() {
     );
   };
 
-  const togglePayer = (id: string, isCurrentlyPayer: boolean) => {
+  const togglePayer = (id: string, isCurrentlyPayer: boolean, name?: string) => {
     const targetId = String(id || '');
-    setPayerId(isCurrentlyPayer ? '' : targetId);
+    const nextId = isCurrentlyPayer ? '' : targetId;
+    setPayerId(nextId);
+    if (name) {
+      Taro.showToast({
+        title: nextId ? `已设 ${name} 为垫付人` : '已取消垫付人',
+        icon: 'none',
+        duration: 1400
+      });
+    }
   };
 
   const removeMember = (id: string) => {
@@ -191,7 +199,7 @@ export default function AACalcPage() {
       {showCompactSummary && (
         <View
           style={{ top: `${navTop}px` }}
-          className='fixed left-0 right-0 z-30 bg-court-bg/95 backdrop-blur-xl border-b border-court-line/60 px-4 py-2 flex items-center justify-between gap-2'
+          className='fixed left-0 right-0 z-30 ios-glass-bar px-4 py-2 flex items-center justify-between gap-2 sheet-up'
         >
           <View className='flex items-baseline gap-2 min-w-0'>
             <Text className='text-[12px] font-medium text-court-muted whitespace-nowrap'>
@@ -481,7 +489,7 @@ export default function AACalcPage() {
                             ×{item.weight}
                           </Text>
                           <Text
-                            onClick={() => togglePayer(item.id, item.isPayer)}
+                            onClick={() => togglePayer(item.id, item.isPayer, item.name)}
                             className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap active:scale-95 transition-transform ${
                               item.isPayer
                                 ? 'bg-blue-50 text-accent-blue'

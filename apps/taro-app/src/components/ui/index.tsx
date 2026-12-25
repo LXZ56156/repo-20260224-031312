@@ -140,24 +140,30 @@ interface SegmentTabsProps<T extends string> {
   options: Array<SegmentOption<T>>;
   value: T;
   onChange: (val: T) => void;
+  size?: 'sm' | 'md';
+  className?: string;
 }
 
 export function SegmentTabs<T extends string>({
   options,
   value,
-  onChange
+  onChange,
+  size = 'md',
+  className = ''
 }: SegmentTabsProps<T>) {
   const activeIdx = Math.max(
     0,
     options.findIndex((o) => o.key === value)
   );
   const count = Math.max(1, options.length);
+  const heightCls = size === 'sm' ? 'h-[28px]' : 'h-[32px]';
+  const textCls = size === 'sm' ? 'text-[12px]' : 'text-[13px]';
 
   return (
-    <View className='p-[3px] rounded-xl bg-black/[0.06]'>
+    <View className={`p-[3px] rounded-xl bg-slate-900/[0.055] border border-white/65 ${className}`}>
       <View className='relative flex items-center'>
         <View
-          className='seg-indicator absolute top-0 bottom-0 left-0 rounded-[9px] bg-white shadow-card pointer-events-none'
+          className='seg-indicator absolute top-0 bottom-0 left-0 rounded-[9px] bg-white/90 border border-white shadow-card pointer-events-none'
           style={{
             width: `${100 / count}%`,
             transform: `translateX(${activeIdx * 100}%)`
@@ -169,10 +175,10 @@ export function SegmentTabs<T extends string>({
             <View
               key={opt.key}
               onClick={() => onChange(opt.key)}
-              className='relative z-10 flex-1 h-[32px] rounded-[9px] flex items-center justify-center'
+              className={`relative z-10 flex-1 ${heightCls} rounded-[9px] flex items-center justify-center`}
             >
               <Text
-                className={`text-[13px] whitespace-nowrap transition-colors duration-150 ${
+                className={`${textCls} tabular-nums whitespace-nowrap transition-colors duration-150 ${
                   active ? 'font-semibold text-court-ink' : 'font-medium text-court-muted'
                 }`}
               >
@@ -242,9 +248,41 @@ interface StickyActionBarProps {
 
 export function StickyActionBar({ children }: StickyActionBarProps) {
   return (
-    <View className='fixed left-0 right-0 bottom-0 z-20 bg-court-bg/95 backdrop-blur-xl border-t border-court-line/60 shadow-sticky px-4 pt-3 safe-bottom-bar'>
+    <View className='fixed left-0 right-0 bottom-0 z-20 ios-glass-bottom px-4 pt-3 safe-bottom-bar'>
       {children}
     </View>
+  );
+}
+
+interface SkeletonCardProps {
+  variant?: 'hero' | 'list';
+}
+
+export function SkeletonCard({ variant = 'list' }: SkeletonCardProps) {
+  if (variant === 'hero') {
+    return (
+      <SurfaceCard variant='hero' className='p-5 space-y-4'>
+        <View className='flex items-center justify-between'>
+          <View className='h-3.5 w-24 rounded-full skeleton-shimmer' />
+          <View className='h-5 w-14 rounded-full skeleton-shimmer' />
+        </View>
+        <View className='space-y-2'>
+          <View className='h-6 w-3/4 rounded-lg skeleton-shimmer' />
+          <View className='h-3.5 w-1/2 rounded-full skeleton-shimmer' />
+        </View>
+        <View className='h-2 w-full rounded-full skeleton-shimmer' />
+        <View className='flex items-center gap-2.5 pt-1'>
+          <View className='h-[45px] flex-1 rounded-full skeleton-shimmer' />
+          <View className='h-[45px] w-[104px] rounded-full skeleton-shimmer' />
+        </View>
+      </SurfaceCard>
+    );
+  }
+  return (
+    <SurfaceCard className='p-4 space-y-3'>
+      <View className='h-4 w-2/3 rounded-md skeleton-shimmer' />
+      <View className='h-3 w-1/2 rounded-full skeleton-shimmer' />
+    </SurfaceCard>
   );
 }
 

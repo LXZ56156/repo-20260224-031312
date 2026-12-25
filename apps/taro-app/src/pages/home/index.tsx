@@ -6,6 +6,7 @@ import {
   AppButton,
   EmptyState,
   SectionHeader,
+  SkeletonCard,
   SurfaceCard
 } from '@/components/ui';
 import { computeProgressPercent } from '@/core/cloudNormalizer';
@@ -199,7 +200,7 @@ export default function HomePage() {
                   return next;
                 })
               }
-              className='px-2.5 py-1 rounded-full bg-white text-court-muted text-[11px] font-semibold shadow-card whitespace-nowrap active:opacity-75'
+              className='px-2.5 py-1 rounded-full ios-glass-pill text-court-body text-[11px] font-semibold whitespace-nowrap tap-pill'
             >
               {scenarioOpen ? '收起' : '演示'}
             </Text>
@@ -209,7 +210,7 @@ export default function HomePage() {
 
       <View className='px-4 pt-2 space-y-4'>
         {h5 && scenarioOpen && (
-          <View className='sheet-up flex items-center justify-between px-3.5 py-2.5 rounded-card bg-white shadow-card'>
+          <View className='sheet-up flex items-center justify-between px-3.5 py-2.5 rounded-card card-jade-surface'>
             <Text className='text-[12px] text-court-muted font-medium'>预览场景</Text>
             <View className='flex items-center gap-1.5'>
               {(['active', 'large', 'empty'] as PreviewScenario[]).map((key) => (
@@ -235,9 +236,10 @@ export default function HomePage() {
 
         {/* Apple Card 风格焦点球局 Hero（纯白大圆角、零嵌套边框、清晰视觉锚点） */}
         {loading ? (
-          <SurfaceCard className='p-5'>
-            <Text className='text-[14px] text-court-muted'>加载中...</Text>
-          </SurfaceCard>
+          <View className='space-y-3'>
+            <SkeletonCard variant='hero' />
+            <SkeletonCard variant='list' />
+          </View>
         ) : activeMatch ? (
           <SurfaceCard variant='hero' className='p-5 relative overflow-hidden reveal reveal-1'>
             <View className='flex items-center justify-between gap-2'>
@@ -383,10 +385,10 @@ export default function HomePage() {
                       <Text
                         key={opt.key}
                         onClick={() => setStatusFilter(opt.key)}
-                        className={`px-3 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 tabular-nums transition-colors ${
+                        className={`px-3 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 tabular-nums tap-pill ${
                           active
-                            ? 'bg-court-ink text-white'
-                            : 'bg-white text-court-body shadow-card'
+                            ? 'bg-court-ink text-white shadow-card'
+                            : 'ios-glass-pill text-court-body'
                         }`}
                       >
                         {opt.label} {count}
