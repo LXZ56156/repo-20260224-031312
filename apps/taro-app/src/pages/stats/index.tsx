@@ -238,7 +238,10 @@ export default function StatsPage() {
         )}
 
         {/* Apple Fitness 风格个人战绩 Hero */}
-        <SurfaceCard variant='hero' className='p-5 reveal reveal-1'>
+        <SurfaceCard
+          variant={stats.matchesPlayed > 0 && winPct < 50 ? 'default' : 'hero'}
+          className='p-5 rounded-hero reveal reveal-1'
+        >
           <View className='flex items-center justify-between gap-2.5'>
             <View className='flex items-center gap-3 min-w-0 flex-1'>
               <View className='w-[46px] h-[46px] rounded-full bg-brand-50 flex items-center justify-center flex-shrink-0'>
@@ -410,6 +413,7 @@ export default function StatsPage() {
             <View className='space-y-3'>
               {stats.partnerSynergy.slice(0, 3).map((p, idx) => {
                 const pPct = Math.round(p.winRate * 100);
+                const pLow = pPct < 50;
                 const pDiff = p.pointDiff > 0 ? `+${p.pointDiff}` : `${p.pointDiff}`;
                 return (
                   <View key={p.partnerName} className='space-y-1.5'>
@@ -425,13 +429,29 @@ export default function StatsPage() {
                           {p.matches} 局
                         </Text>
                       </View>
-                      <Text className='text-[12px] font-bold text-court-ink tabular-nums flex-shrink-0'>
-                        {pPct}% · {pDiff}
+                      <Text className='text-[12px] font-bold tabular-nums flex-shrink-0'>
+                        <Text className={pLow ? 'text-accent-gold' : 'text-brand-600'}>
+                          {pPct}%
+                        </Text>
+                        <Text className='text-court-muted/60'> · </Text>
+                        <Text
+                          className={
+                            p.pointDiff > 0
+                              ? 'text-court-ink'
+                              : p.pointDiff < 0
+                              ? 'text-accent-rose'
+                              : 'text-court-muted'
+                          }
+                        >
+                          {pDiff}
+                        </Text>
                       </Text>
                     </View>
                     <View className='h-[5px] rounded-full bg-court-soft overflow-hidden'>
                       <View
-                        className='h-full rounded-full bg-brand-500'
+                        className={`h-full rounded-full ${
+                          pLow ? 'bg-court-muted/50' : 'bg-brand-500'
+                        }`}
                         style={{ width: `${pPct}%` }}
                       />
                     </View>
@@ -476,13 +496,10 @@ export default function StatsPage() {
                     <Text className='block text-[15px] font-semibold text-court-ink truncate'>
                       {snap.name}
                     </Text>
-                    <View className='mt-1 flex items-center gap-1.5 text-[12px] text-court-muted tabular-nums flex-wrap'>
+                    <View className='mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-court-muted tabular-nums'>
                       <Text className='whitespace-nowrap'>{snap.modeLabel}</Text>
-                      <Text>·</Text>
                       <Text className='whitespace-nowrap'>{snap.pointsPerGame}分制</Text>
-                      <Text>·</Text>
                       <Text className='whitespace-nowrap'>{snap.matches.length}局</Text>
-                      <Text>·</Text>
                       <Text className='whitespace-nowrap'>{snap.updatedAtLabel}</Text>
                     </View>
                   </View>

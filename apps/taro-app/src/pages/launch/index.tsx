@@ -129,7 +129,7 @@ export default function LaunchPage() {
   };
 
   return (
-    <View className='min-h-screen bg-court-bg pb-24'>
+    <View className='min-h-screen bg-court-bg pb-28'>
       <SafeNavBar title='发起' />
 
       <View className='px-4 pt-1.5 space-y-3.5'>
@@ -141,8 +141,14 @@ export default function LaunchPage() {
             className='px-4 py-3.5 flex items-center justify-between gap-3'
           >
             <View className='flex items-center gap-3 min-w-0 flex-1'>
-              <View className='w-10 h-10 rounded-[13px] bg-brand-50 flex items-center justify-center flex-shrink-0'>
-                <Text className='text-[19px]'>💧</Text>
+              <View className='w-10 h-10 rounded-[12px] bg-brand-50 flex items-center justify-center flex-shrink-0'>
+                <View
+                  className='w-[14px] h-[14px] bg-brand-500'
+                  style={{
+                    borderRadius: '0 50% 50% 50%',
+                    transform: 'translateY(1.5px) rotate(45deg)'
+                  }}
+                />
               </View>
               <Text className='text-[16px] font-bold text-court-ink tracking-tight truncate'>
                 快速打水
@@ -161,8 +167,10 @@ export default function LaunchPage() {
             className='px-4 py-3 flex items-center justify-between gap-3'
           >
             <View className='flex items-center gap-3 min-w-0 flex-1'>
-              <View className='w-9 h-9 rounded-[11px] bg-accent-blueSoft flex items-center justify-center flex-shrink-0'>
-                <Text className='text-[15px] font-bold text-accent-blue'>¥</Text>
+              <View className='w-10 h-10 rounded-[12px] bg-accent-blueSoft flex items-center justify-center flex-shrink-0'>
+                <View className='w-[20px] h-[20px] rounded-full bg-accent-blue flex items-center justify-center'>
+                  <Text className='text-[11px] font-bold text-white leading-none tabular-nums'>¥</Text>
+                </View>
               </View>
               <Text className='text-[15px] font-semibold text-court-ink truncate'>费用 AA 计算</Text>
             </View>
@@ -225,7 +233,7 @@ export default function LaunchPage() {
 
             {showMoreConfig && (
               <>
-                <View className='sheet-up px-4 py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
+                <View className='px-4 py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
                   <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>名称</Text>
                   <Input
                     value={title}
@@ -236,7 +244,7 @@ export default function LaunchPage() {
                   />
                 </View>
 
-                <View className='sheet-up px-4 py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
+                <View className='px-4 py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
                   <Text className='text-[14px] font-medium text-court-ink'>混双均衡</Text>
                   <ToggleSwitch checked={preferMixedDoubles} onChange={setPreferMixedDoubles} />
                 </View>

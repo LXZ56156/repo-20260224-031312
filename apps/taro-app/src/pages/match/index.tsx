@@ -60,6 +60,28 @@ function getQuickScorePresets(pointsPerGame: 11 | 15 | 21): Array<[number, numbe
   ];
 }
 
+function getNavTopOffset(): number {
+  if (isH5Preview()) return 90;
+  try {
+    const win =
+      typeof Taro.getWindowInfo === 'function'
+        ? Taro.getWindowInfo()
+        : Taro.getSystemInfoSync();
+    const statusBarHeight = Math.max(20, win?.statusBarHeight ?? 44);
+    const menu =
+      typeof Taro.getMenuButtonBoundingClientRect === 'function'
+        ? Taro.getMenuButtonBoundingClientRect()
+        : null;
+    if (menu && menu.height > 0 && menu.top >= statusBarHeight) {
+      const gap = menu.top - statusBarHeight;
+      return statusBarHeight + Math.max(40, menu.height + gap * 2);
+    }
+    return statusBarHeight + 44;
+  } catch {
+    return 88;
+  }
+}
+
 function clampScoreInput(raw: string): number {
   const digits = raw.replace(/[^\d]/g, '');
   if (!digits) return 0;
@@ -142,6 +164,7 @@ function MatchScoreCard({
 
   const isFinished = match.status === 'finished';
   const isTied = match.scoreA === match.scoreB;
+  const isDraftTied = clampScoreInput(draftA) === clampScoreInput(draftB);
   const aWinning = match.scoreA > match.scoreB;
   const bWinning = match.scoreB > match.scoreA;
   const losePts = pointsPerGame === 11 ? 7 : pointsPerGame === 15 ? 11 : 15;
@@ -173,7 +196,7 @@ function MatchScoreCard({
     const numA = clampScoreInput(draftA);
     const numB = clampScoreInput(draftB);
     if (finish && numA === numB) {
-      Taro.showToast({ title: '羽球不能平局，请先决出胜负', icon: 'none' });
+      Taro.showToast({ title: '羽毛球不能平局完赛，请先分出胜负', icon: 'none' });
       return;
     }
     triggerLightHaptic();
@@ -302,7 +325,7 @@ function MatchScoreCard({
                 value={draftA}
                 maxlength={2}
                 onInput={(e) => setDraftA(e.detail.value.replace(/[^\d]/g, ''))}
-                className='h-[40px] rounded-control bg-white text-center text-[20px] font-black text-court-ink tabular-nums'
+                className='h-[44px] rounded-control bg-white text-center text-[22px] font-black text-court-ink tabular-nums'
               />
               <Text className='text-[16px] font-bold text-court-muted'>:</Text>
               <Input
@@ -310,7 +333,7 @@ function MatchScoreCard({
                 value={draftB}
                 maxlength={2}
                 onInput={(e) => setDraftB(e.detail.value.replace(/[^\d]/g, ''))}
-                className='h-[40px] rounded-control bg-white text-center text-[20px] font-black text-court-ink tabular-nums'
+                className='h-[44px] rounded-control bg-white text-center text-[22px] font-black text-court-ink tabular-nums'
               />
             </View>
 
@@ -324,7 +347,7 @@ function MatchScoreCard({
                   }}
                   className='py-1.5 text-center rounded-full bg-white text-court-ink text-[12px] font-bold tabular-nums whitespace-nowrap active:scale-95 transition-transform'
                 >
-                  {a}:{b}
+                  {a} : {b}
                 </Text>
               ))}
             </View>
@@ -338,7 +361,11 @@ function MatchScoreCard({
               </Text>
               <Text
                 onClick={() => handleApplyQuickScore(true)}
-                className='app-btn-primary h-[38px] leading-[38px] text-center rounded-full text-[13px] font-semibold active:scale-95 transition-transform whitespace-nowrap'
+                className={`h-[38px] leading-[38px] text-center rounded-full text-[13px] font-semibold active:scale-95 transition-transform whitespace-nowrap ${
+                  isDraftTied
+                    ? 'bg-black/[0.06] text-court-muted'
+                    : 'app-btn-primary'
+                }`}
               >
                 确认并完赛
               </Text>
@@ -530,6 +557,7 @@ export default function MatchPage() {
   const [tab, setTab] = useState<'schedule' | 'standings'>('schedule');
   const [roundFilter, setRoundFilter] = useState<'all' | 'pending' | number>('all');
   const h5 = isH5Preview();
+  const navTop = useMemo(() => getNavTopOffset(), []);
 
   useEffect(() => {
     const targetId = router.params?.id ? decodeURIComponent(router.params.id) : '';
@@ -663,7 +691,10 @@ export default function MatchPage() {
     <View className='min-h-screen bg-court-bg pb-28'>
       <SafeNavBar title='赛程与录分' showBack />
 
-      <View className='px-4 pt-2 space-y-3'>
+      <View
+        style={{ top: `${navTop}px` }}
+        className='sticky z-30 bg-court-bg/95 backdrop-blur-xl border-b border-court-line/50 px-4 pt-2 pb-2.5 space-y-2.5'
+      >
         <View className='flex items-center justify-between px-1'>
           <Text className='text-[12px] font-semibold text-court-muted truncate mr-2 tabular-nums'>
             {tournament.modeLabel} · {finishedCount}/{tournament.matches.length} 场 · {tournament.pointsPerGame}分制
@@ -671,6 +702,17 @@ export default function MatchPage() {
           <SyncStatusBadge status={tournament.syncStatus} message={tournament.syncMessage} />
         </View>
 
+        <SegmentTabs
+          value={tab}
+          onChange={setTab}
+          options={[
+            { key: 'schedule', label: `现场赛程 (${tournament.matches.length})` },
+            { key: 'standings', label: '实时战绩榜' }
+          ]}
+        />
+      </View>
+
+      <View className='px-4 pt-3 space-y-3'>
         {squadTotals && (
           <SurfaceCard className='p-3.5 flex items-center justify-between'>
             <View className='text-left'>
@@ -697,15 +739,6 @@ export default function MatchPage() {
           </SurfaceCard>
         )}
 
-        <SegmentTabs
-          value={tab}
-          onChange={setTab}
-          options={[
-            { key: 'schedule', label: `现场赛程 (${tournament.matches.length})` },
-            { key: 'standings', label: '实时战绩榜' }
-          ]}
-        />
-
         {tab === 'schedule' ? (
           <View className='space-y-2.5'>
             {tournament.status === 'finished' && (
@@ -729,48 +762,57 @@ export default function MatchPage() {
             )}
 
             {tournament.matches.length > 0 && (
-              <ScrollView
-                scrollX
-                enableFlex
-                showScrollbar={false}
-                className='w-full whitespace-nowrap no-scrollbar'
-              >
-                <View className='inline-flex items-center gap-1.5 pr-4 pb-0.5'>
-                  <Text
-                    onClick={() => setRoundFilter('all')}
-                    className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
-                      roundFilter === 'all'
-                        ? 'bg-court-ink text-white'
-                        : 'bg-white text-court-muted shadow-card'
-                    }`}
-                  >
-                    全部 ({tournament.matches.length})
-                  </Text>
-                  <Text
-                    onClick={() => setRoundFilter('pending')}
-                    className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
-                      roundFilter === 'pending'
-                        ? 'bg-court-ink text-white'
-                        : 'bg-white text-court-muted shadow-card'
-                    }`}
-                  >
-                    待录分 ({tournament.matches.length - finishedCount})
-                  </Text>
-                  {roundNumbers.map((r) => (
+              <View className='relative'>
+                <ScrollView
+                  scrollX
+                  enableFlex
+                  showScrollbar={false}
+                  className='w-full whitespace-nowrap no-scrollbar'
+                >
+                  <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5'>
                     <Text
-                      key={r}
-                      onClick={() => setRoundFilter(r)}
-                      className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
-                        roundFilter === r
-                          ? 'bg-brand-500 text-white shadow-card'
+                      onClick={() => setRoundFilter('all')}
+                      className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
+                        roundFilter === 'all'
+                          ? 'bg-court-ink text-white'
                           : 'bg-white text-court-muted shadow-card'
                       }`}
                     >
-                      第{r}轮
+                      全部 ({tournament.matches.length})
                     </Text>
-                  ))}
-                </View>
-              </ScrollView>
+                    <Text
+                      onClick={() => setRoundFilter('pending')}
+                      className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
+                        roundFilter === 'pending'
+                          ? 'bg-court-ink text-white'
+                          : 'bg-white text-court-muted shadow-card'
+                      }`}
+                    >
+                      待录分 ({tournament.matches.length - finishedCount})
+                    </Text>
+                    {roundNumbers.map((r) => (
+                      <Text
+                        key={r}
+                        onClick={() => setRoundFilter(r)}
+                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
+                          roundFilter === r
+                            ? 'bg-brand-500 text-white shadow-card'
+                            : 'bg-white text-court-muted shadow-card'
+                        }`}
+                      >
+                        第{r}轮
+                      </Text>
+                    ))}
+                  </View>
+                </ScrollView>
+                <View
+                  className='pointer-events-none absolute top-0 right-0 bottom-0 w-8'
+                  style={{
+                    background:
+                      'linear-gradient(90deg, rgba(242,242,247,0) 0%, #F2F2F7 100%)'
+                  }}
+                />
+              </View>
             )}
 
             {visibleMatches.length === 0 ? (
@@ -820,7 +862,7 @@ export default function MatchPage() {
                       .matches.find((item) => item.id === id);
                     if (!current || current.status === 'finished') return;
                     if (current.scoreA === current.scoreB) {
-                      Taro.showToast({ title: '羽球不能平局，请先决出胜负', icon: 'none' });
+                      Taro.showToast({ title: '羽毛球不能平局完赛，请先分出胜负', icon: 'none' });
                       return;
                     }
                     tournamentStore.toggleMatchFinished(id);

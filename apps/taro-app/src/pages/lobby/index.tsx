@@ -390,7 +390,7 @@ export default function LobbyPage() {
   });
 
   return (
-    <View className='min-h-screen bg-court-bg pb-36'>
+    <View className='min-h-screen bg-court-bg pb-40'>
       <SafeNavBar title='赛事大厅' showBack />
 
       <View className='px-4 pt-3 space-y-3.5'>
@@ -512,14 +512,6 @@ export default function LobbyPage() {
                       )}
                     </View>
                   </View>
-                  {validEntries.length > 0 && (
-                    <Text
-                      onClick={handleConfirmImport}
-                      className='px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold whitespace-nowrap flex-shrink-0 active:opacity-70'
-                    >
-                      导入 {validEntries.length} 人
-                    </Text>
-                  )}
                 </View>
 
                 <View className='flex flex-wrap gap-2'>

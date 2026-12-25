@@ -113,7 +113,7 @@ function drawPosterToContext(
   // Subtitle & stats
   ctx.fillStyle = '#94A3B8';
   ctx.font = `500 24px ${fontSans}`;
-  ctx.fillText(`${data.subtitle}  ·  ${data.statsLine}`, 48, 170);
+  ctx.fillText(`${data.subtitle} · ${data.statsLine}`, 48, 170);
 
   let cursorY = 206;
 

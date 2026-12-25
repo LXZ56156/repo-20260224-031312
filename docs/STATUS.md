@@ -2,8 +2,16 @@
 
 - **活跃分支**：`v7/taro4`（工作树 `D:\projects\badminton-miniapp\worktrees\v7-taro4`）
 - **线上基线**：`main` 严格锁定 `702625a`（`6.1.2-702625a`，2026-09-14 发布），禁止触碰
-- **当前阶段**：**Milestone 19 已完成（真机微信云契约全面修复、防 NaN 归一化层与全链路模拟优化）**
-  - **M19（本轮）**：针对真机扫码暴露的微信云端字段失配与 Mock 泄漏问题进行全链路根治：
+- **当前阶段**：**Milestone 20 进行中（审美与真实体验盲审打磨循环 · 已完成 Round 1 与 Round 2，待 Round 3 盲审复核）**
+  - **M20 Round 2（本轮代码已过全部 5 门禁，待新会话做视觉抽检 + Round 3 盲审复核）**：基于第 2 轮真人盲审报告精修全站 P0/P1/P2（涉及 `app.css`、`posterCanvas.ts` 及全部 8 页）：
+    1. **全局与战报**：`app.css` 隐藏 H5 `html/body` 桌面级粗滚动条消除左右留白不对称；`posterCanvas.ts` 副标题多余双空格修正为单空格。
+    2. **首页 `home` / 发起 `launch` / 大厅 `lobby`**：`home` 切预览场景重置筛选并滚回顶部防止停留在下半屏空白、筛选条右缘加渐隐遮罩、`【`/`（` 开头标题光学左对齐；`launch` 统一左侧几何徽标（去 `💧` emoji）、展开「更多设置」提升对比度并加 `pb-28`；`lobby` 移除预览右上角重复导入胶囊并增至 `pb-40` 防贴底栏。
+    3. **赛程 `match`**：统一 `现场赛程` / `实时战绩榜` 吸顶容器防副标题半腰裁切；平局时极速面板「确认并完赛」置灰降饱和但保留点击弹出 Toast `羽毛球不能平局完赛，请先分出胜负`；输入框居中放大 `tabular-nums`、预设冒号加微距、轮次条右缘渐隐遮罩。
+    4. **打水 `water` / AA `aa-calc` / 我的 `stats` / 历史详情 `history-detail`**：`water` 改为 3 列网格 + 右上角浮标消除 3~4 字姓名截断、移除重复顶部净额横条、补齐互斥 Toast 与未就绪主按钮降饱和态；`aa-calc` 中性化 `×0` 免分摊标签、Hero 动态显示 `（Y人分摊）`、滚动后顶部吸顶紧凑汇总条；`stats` 低胜率（`<50%`）去除主卡绿光晕与搭档亮绿进度条、档案副标题改 Flex 标签组消灭孤儿点号；`history-detail` 长图预览加底部渐隐遮罩与下滑/长按轻提示。
+  - **M20 Round 1（`6ddb978`）**：基于首轮代码审计 + 真人盲审完成全站重构与根因修复：
+    1. **核心与原语**：`SafeNavBar` 改 `fixed` + 磨砂不透明底色与等高 spacer 根治滚动穿透撞字、移除状态栏旁漂浮 `v7`；`StickyActionBar` / `GenderBadge` 统一 Design Token 去魔法色值与多余边框；`cloud.ts` 对齐 `mock_sun_03`（8人6局）、`mock_wed_02`（8人）、`mock_club_24`（24人）口径；`rotation.ts` 引入 8 人 2 场地 $K_8$ 1-因子分解实现 4~7 轮 **0 重复搭档**（+ 单测）；`performanceStats.ts` 黄金搭档引入拉普拉斯平滑置信度排序（+ 单测）。
+    2. **8 页体验升级**：`app.css` 修复 Taro H5 `<Textarea>` 高度溢出与拖拽柄、`index.html` 加内联 SVG favicon 消除 dev 404；`launch` 消除双绿竞争；`lobby` 去预填示例误导 + 新增单人快加入口；`match` 新增点击比分极速录分面板（直输/快选/互换左右）、显式「改分」入口、统一 2-1-3 阶梯领奖台；`water` 快记置顶、同人互斥置灰、提交自动清选+沿用上局及持久化 `extraPlayers`；`aa-calc` 两行重构根治金额截断、展示尾差规则与「标准份」、新增用球快填；`stats` 同步 30 天筛选与全员性别徽标；`history-detail` 双行竖排比分防 3 字人名截断、统一 Inset Grouped 列表、战报弹窗单一「完成」关闭按钮。
+  - **M19（`5ab8ca9`）**：针对真机扫码暴露的微信云端字段失配与 Mock 泄漏问题进行全链路根治：
     1. **新增纯逻辑云端归一化层 `src/core/cloudNormalizer.ts`（+ 5 项单测）**：统一对齐 `getMyTournaments` 原始返回字段（`completedMatches`、`updatedAt` ISO 字符串、缺失的 `modeLabel`/`playerCount`/`courtCount`）与 CloudBase `tournaments` 完整文档（兼容 `players` 对象/ID、`rounds[].matches[]` 字符串 ID 队阵、多种 `score` 嵌套格式与 `singles_rr` 单打模式），内置 `computeProgressPercent` 与相对时间格式化，彻底消灭 `NaN%`、空胶囊、`· 人 ·`；
     2. **真实云端全量文档拉取与水合（`src/platform/cloud.ts` + `tournamentStore.ts`）**：`fetchMyTournaments` 批量查询 `tournaments` 集合补全真实人数/场地/赛程进度；新增 `fetchTournamentDetail(id)`，首页点进任何球局（含 Hero「名单大厅」按钮）先拉取真实云端文档并保留 `cloudId`；`fetchCompletedHistory` / `fetchCompletedTournamentById` 在真机端拉取并合并云端已完赛球局，修复「我的」页历史空白与历史详情打不开；
     3. **写操作云函数契约精准对齐**：`launch` 真机建局传入真实用户 `nickname`/`creatorGender`/`avatar` 并以真实创建者初始化（不再塞入 4 名假人）；`lobby` 真机不再预填假接龙示例，开赛前先同步 `updateSettings` 再调用 `startTournament` 并回拉真实云端排阵；`match` 仅在完赛且非平局时携带真实 `cloudRoundIndex`/`cloudMatchIndex` 调用 `submitScore`（不再每次 `+1`/`-1` 误报同步失败），并拦截平局误点完赛；
@@ -18,18 +26,23 @@
   - **M15（`1baee86` → `286ad67`）**：双端闭环与云契约补全（`cloud.ts`、H5 + Weapp 离屏 2D Canvas 战报、`useShareAppMessage`、`preview-ci.mjs`）。
   - **M14（`cbd8edd`）**：`SafeNavBar` 真实胶囊坐标适配、UI 原语库、8 页重构与 `<CustomWrapper>` 局部渲染隔离。
   - **M13（`e56ef29`）**：文档瘦身（`1 + 4` 活文档）+ 三层自动化验收基建（`arch-check.mjs` / `visual-audit.mjs` / `verify.mjs` / 14 态 Review Board）。
-- **最新自动化门禁结果（全绿）**：
-  - `arch:check`：54 个 TS/TSX 文件、8 个注册页面、16 条路由链接，**0 违规**
+- **最新自动化门禁结果（Round 2 全绿）**：
+  - `arch:check`：54 个 TS/TSX 文件、8 个注册页面、15 条路由链接，**0 违规**
   - `typecheck`：`tsc --noEmit` **0 错误**
-  - `test`：16 个测试文件、**54/54 通过**（含 M19 新增 5 项真实云端契约归一化与防 NaN 单测）
+  - `test`：16 个测试文件、**61/61 通过**（含 8 人 2 场 0 重复搭档与黄金搭档平滑排序单测）
   - `e2e:smoke`：**8/8 端到端链路通过，0 运行时错误**
   - `visual:audit`：**14/14 视口状态全部通过**（390×844 & 430×932，0px 横向溢出、0 胶囊重叠、0 小热区主按钮）
-  - 双端生产构建：`build:weapp`（6.76s）与 `build:h5`（24.23s）均 0 错误通过
+  - 双端生产构建：`build:weapp`（5.34s）与 `build:h5`（16.24s）均 0 错误通过
+  - 注：当前环境无 `pnpm` 命令，`npm run verify` 内调用 `pnpm.cmd` 会失败，需改用 `npm run arch:check && npm run typecheck && npm run test && node scripts/e2e-smoke.mjs && node scripts/visual-audit.mjs`（新会话可顺手修复 `scripts/verify.mjs`）。
 
 ## 历史里程碑摘要
 - **M1–M5** (`214a838` → `bf4739c`)：Taro 4 + React 18 + TS + Vite 4 + Tailwind + `weapp-tailwindcss` 工程骨架、3 种赛制（多人轮转 / 固搭循环 / 红蓝小队）、11/15/21 分制、`SafeNavBar`、`tournamentStore`、乐观云同步、独立打水记账。
 - **M6–M12** (`ddf0774` → `0bb9350`)：个人战绩页、历史详情页 + 离屏 Canvas 高清战报长图、球友名片云同步、现场换搭档/中途替补/加赛一轮/待录分筛选、排阵公平度体检、AA 场租快填、微信群邀请口令与口令入局、全仓深度审计与 24 人 4 场地压力不变量测试。
 
-## 当前验收状态
-1. **桌面一页式验收看板**：`D:\projects\badminton-miniapp\worktrees\v7-taro4\apps\taro-app\.visual-qa\review-board.html`（已通过 M19 14 态验证）。
-2. **真机体验码（待授权生成 M19 新码）**：确认后即可执行 `node scripts/preview-ci.mjs --confirm-preview` 生成 M19 真机体验码（不触碰 `main` 与线上云函数）。
+## 当前验收状态与新会话交接（Next Steps）
+1. **未完成项**：
+   - Round 2 的 14 张最新 `.visual-qa/*.png` 尚未人工/多模态审图（特别是 `match` 统一吸顶条、`aa-calc` 吸顶汇总、`water` 3 列网格、`launch` 几何水滴徽标）；
+   - 尚未执行 **Round 3 真人视角盲审**（重启 `npm run dev:h5` 后用 `browser` 子代理完整复测）；
+   - 确认稳定后可刷新 `.visual-qa/baseline/`；`scripts/verify.mjs` 兼容 `npm`（无 `pnpm` 时回退）待顺手处理。
+2. **桌面一页式验收看板**：`D:\projects\badminton-miniapp\worktrees\v7-taro4\apps\taro-app\.visual-qa\review-board.html`（已由 Round 2 `visual-audit` 生成）。
+3. **真机体验码（待授权）**：确认后执行 `node scripts/preview-ci.mjs --confirm-preview`（不触碰 `main` 与线上云函数）。

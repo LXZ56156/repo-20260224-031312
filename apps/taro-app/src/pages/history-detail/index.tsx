@@ -447,13 +447,27 @@ export default function HistoryDetailPage() {
             <Text className='block text-[15px] font-bold text-court-ink'>
               高清战报长图预览
             </Text>
-            <ScrollView
-              scrollY
-              showScrollbar={false}
-              className='max-h-[62vh] rounded-control overflow-hidden no-scrollbar'
-            >
-              <Image src={posterUrl} mode='widthFix' className='w-full block' />
-            </ScrollView>
+            <View className='relative rounded-control overflow-hidden'>
+              <ScrollView
+                scrollY
+                showScrollbar={false}
+                className='max-h-[58vh] rounded-control overflow-hidden no-scrollbar'
+              >
+                <View className='pb-3'>
+                  <Image src={posterUrl} mode='widthFix' className='w-full block' />
+                </View>
+              </ScrollView>
+              <View
+                className='pointer-events-none absolute left-0 right-0 bottom-0 h-10'
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.92) 100%)'
+                }}
+              />
+            </View>
+            <Text className='block text-center text-[11px] text-court-muted'>
+              下滑或长按图片查看/保存完整战报
+            </Text>
             <View className='flex items-center gap-2.5'>
               <AppButton
                 size='sm'

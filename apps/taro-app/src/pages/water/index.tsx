@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Input, ScrollView } from '@tarojs/components';
+import { View, Text, Input } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import {
@@ -142,10 +142,9 @@ export default function WaterPage() {
   );
 
   const togglePick = (id: string, side: 'winner' | 'loser') => {
-    const playerName = nameById.get(id) || '该球友';
     if (side === 'winner') {
       if (losers.includes(id)) {
-        Taro.showToast({ title: `「${playerName}」已选为负方，请先取消`, icon: 'none' });
+        Taro.showToast({ title: '已选为负方，不可同时选为胜方', icon: 'none' });
         return;
       }
       setWinners((prev) =>
@@ -153,7 +152,7 @@ export default function WaterPage() {
       );
     } else {
       if (winners.includes(id)) {
-        Taro.showToast({ title: `「${playerName}」已选为胜方，请先取消`, icon: 'none' });
+        Taro.showToast({ title: '已选为胜方，不可同时选为负方', icon: 'none' });
         return;
       }
       setLosers((prev) =>
@@ -235,8 +234,8 @@ export default function WaterPage() {
       <SafeNavBar title='独立打水记账' showBack />
 
       <View className='px-4 pt-2 space-y-3.5'>
-        {/* 顶部紧凑实时净额快览条 */}
-        <SurfaceCard className='px-4 py-3 space-y-2.5 reveal reveal-1'>
+        {/* 顶部紧凑笔数与结算操作条 */}
+        <SurfaceCard className='px-4 py-3 reveal reveal-1'>
           <View className='flex items-center justify-between gap-2'>
             <Text className='text-[14px] font-bold text-court-ink tabular-nums'>
               水账 · {entries.length} 笔
@@ -258,37 +257,6 @@ export default function WaterPage() {
               </Text>
             </View>
           </View>
-
-          <ScrollView
-            scrollX
-            enableFlex
-            showScrollbar={false}
-            className='w-full whitespace-nowrap no-scrollbar'
-          >
-            <View className='inline-flex items-center gap-1.5 pr-2'>
-              {balances.map((row) => (
-                <View
-                  key={`pill_${row.id}`}
-                  className='px-2.5 py-1 rounded-full bg-court-soft inline-flex items-center gap-1.5 flex-shrink-0'
-                >
-                  <Text className='text-[12px] font-semibold text-court-ink whitespace-nowrap'>
-                    {row.name}
-                  </Text>
-                  <Text
-                    className={`text-[12px] font-bold tabular-nums whitespace-nowrap ${
-                      row.netBottles > 0
-                        ? 'text-brand-600'
-                        : row.netBottles < 0
-                        ? 'text-accent-rose'
-                        : 'text-court-muted'
-                    }`}
-                  >
-                    {row.netBottles > 0 ? `+${row.netBottles}` : row.netBottles}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </ScrollView>
         </SurfaceCard>
 
         {/* 首屏核心：快记一局 */}
@@ -321,7 +289,7 @@ export default function WaterPage() {
                 已选 {winners.length}/2
               </Text>
             </View>
-            <View className='grid grid-cols-4 gap-1.5'>
+            <View className='grid grid-cols-3 gap-2 pt-0.5'>
               {players.map((p) => {
                 const active = winners.includes(p.id);
                 const disabledByOpposite = losers.includes(p.id);
@@ -329,7 +297,7 @@ export default function WaterPage() {
                   <View
                     key={`w_${p.id}`}
                     onClick={() => togglePick(p.id, 'winner')}
-                    className={`px-1.5 py-2 rounded-full flex items-center justify-center gap-0.5 transition-all duration-150 active:scale-95 ${
+                    className={`relative px-2 py-2.5 rounded-full flex items-center justify-center transition-all duration-150 active:scale-95 ${
                       active
                         ? 'bg-brand-500 text-white shadow-card'
                         : disabledByOpposite
@@ -337,11 +305,11 @@ export default function WaterPage() {
                         : 'bg-court-soft text-court-ink'
                     }`}
                   >
-                    <Text className='text-[12px] font-bold truncate'>
+                    <Text className='text-[12px] font-bold whitespace-nowrap'>
                       {active ? `✓ ${p.name}` : p.name}
                     </Text>
                     {disabledByOpposite && (
-                      <Text className='text-[9px] font-bold px-1 py-0.5 rounded bg-rose-50 text-accent-rose leading-none flex-shrink-0'>
+                      <Text className='absolute -top-1 -right-1 text-[9px] font-bold w-4 h-4 leading-4 text-center rounded-full bg-rose-50 text-accent-rose shadow-card'>
                         负
                       </Text>
                     )}
@@ -360,7 +328,7 @@ export default function WaterPage() {
                 已选 {losers.length}/2
               </Text>
             </View>
-            <View className='grid grid-cols-4 gap-1.5'>
+            <View className='grid grid-cols-3 gap-2 pt-0.5'>
               {players.map((p) => {
                 const active = losers.includes(p.id);
                 const disabledByOpposite = winners.includes(p.id);
@@ -368,7 +336,7 @@ export default function WaterPage() {
                   <View
                     key={`l_${p.id}`}
                     onClick={() => togglePick(p.id, 'loser')}
-                    className={`px-1.5 py-2 rounded-full flex items-center justify-center gap-0.5 transition-all duration-150 active:scale-95 ${
+                    className={`relative px-2 py-2.5 rounded-full flex items-center justify-center transition-all duration-150 active:scale-95 ${
                       active
                         ? 'bg-accent-rose text-white shadow-card'
                         : disabledByOpposite
@@ -376,11 +344,11 @@ export default function WaterPage() {
                         : 'bg-court-soft text-court-ink'
                     }`}
                   >
-                    <Text className='text-[12px] font-bold truncate'>
+                    <Text className='text-[12px] font-bold whitespace-nowrap'>
                       {active ? `✕ ${p.name}` : p.name}
                     </Text>
                     {disabledByOpposite && (
-                      <Text className='text-[9px] font-bold px-1 py-0.5 rounded bg-brand-50 text-brand-700 leading-none flex-shrink-0'>
+                      <Text className='absolute -top-1 -right-1 text-[9px] font-bold w-4 h-4 leading-4 text-center rounded-full bg-brand-50 text-brand-700 shadow-card'>
                         胜
                       </Text>
                     )}
@@ -394,8 +362,9 @@ export default function WaterPage() {
             <View className='flex items-center gap-2'>
               <AppButton
                 size='md'
+                variant={canRecord ? 'primary' : 'secondary'}
                 primaryCta
-                className={`flex-1 ${canRecord ? '' : 'opacity-90'}`}
+                className={`flex-1 ${canRecord ? '' : '!text-court-muted'}`}
                 onClick={handleRecord}
               >
                 记一笔（±{stake} 瓶）

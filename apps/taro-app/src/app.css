@@ -109,6 +109,20 @@ taro-input-core .weui-input {
   scrollbar-width: none;
 }
 
+/* H5 隐藏桌面级滚动条，避免挤压 390px 视口造成左右留白不对称 */
+html,
+body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 /* ============================================================
    Apple HIG iOS 18 极简浮层表面（零多余边框，靠环境光阴影分层）
    ============================================================ */

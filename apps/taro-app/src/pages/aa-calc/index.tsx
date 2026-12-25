@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { usePageScroll } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import {
   AppButton,
@@ -14,7 +14,30 @@ import {
   formatCents,
   type AAParticipantInput
 } from '@/core/aaCalc';
+import { isH5Preview } from '@/platform/cloud';
 import { useActiveTournament } from '@/store/tournamentStore';
+
+function getNavTopOffset(): number {
+  if (isH5Preview()) return 90;
+  try {
+    const win =
+      typeof Taro.getWindowInfo === 'function'
+        ? Taro.getWindowInfo()
+        : Taro.getSystemInfoSync();
+    const statusBarHeight = Math.max(20, win?.statusBarHeight ?? 44);
+    const menu =
+      typeof Taro.getMenuButtonBoundingClientRect === 'function'
+        ? Taro.getMenuButtonBoundingClientRect()
+        : null;
+    if (menu && menu.height > 0 && menu.top >= statusBarHeight) {
+      const gap = menu.top - statusBarHeight;
+      return statusBarHeight + Math.max(40, menu.height + gap * 2);
+    }
+    return statusBarHeight + 44;
+  } catch {
+    return 88;
+  }
+}
 
 const SHUTTLE_PRESETS = [
   { label: '1筒 ¥90', value: '90' },
@@ -40,6 +63,12 @@ export default function AACalcPage() {
   );
   const [payerId, setPayerId] = useState(String(tournament.players?.[0]?.id || ''));
   const [newName, setNewName] = useState('');
+  const [showCompactSummary, setShowCompactSummary] = useState(false);
+  const navTop = useMemo(() => getNavTopOffset(), []);
+
+  usePageScroll((res) => {
+    setShowCompactSummary(res.scrollTop > 110);
+  });
 
   const syncFromTournament = () => {
     const safePlayers = tournament.players || [];
@@ -88,6 +117,15 @@ export default function AACalcPage() {
     if (totalWeight <= 0) return '0.00';
     return formatCents(Math.round(result.totalCents / totalWeight));
   }, [result, hasCustomWeights]);
+
+  const activeShareCount = useMemo(() => {
+    if (!result.ok) return anonymousCount;
+    if (mode !== 'roster') return result.memberCount;
+    return result.items.filter((item) => Number(item.weight) > 0).length;
+  }, [result, mode, anonymousCount]);
+
+  const hasExemptMembers =
+    mode === 'roster' && result.ok && activeShareCount < result.memberCount;
 
   const cycleWeight = (id: string) => {
     const targetId = String(id || '');
@@ -148,13 +186,44 @@ export default function AACalcPage() {
     <View className='min-h-screen bg-court-bg pb-28'>
       <SafeNavBar title='费用 AA 计算' showBack />
 
+      {showCompactSummary && (
+        <View
+          style={{ top: `${navTop}px` }}
+          className='fixed left-0 right-0 z-30 bg-court-bg/95 backdrop-blur-xl border-b border-court-line/60 px-4 py-2 flex items-center justify-between gap-2'
+        >
+          <View className='flex items-baseline gap-2 min-w-0'>
+            <Text className='text-[12px] font-medium text-court-muted whitespace-nowrap'>
+              总费用
+            </Text>
+            <Text className='text-[15px] font-black text-court-ink tabular-nums whitespace-nowrap'>
+              ¥{result.ok ? result.totalText : '0.00'}
+            </Text>
+            {hasExemptMembers && (
+              <Text className='text-[11px] font-medium text-court-muted tabular-nums whitespace-nowrap'>
+                ({activeShareCount}人分摊)
+              </Text>
+            )}
+          </View>
+          <View className='flex items-baseline gap-1.5 flex-shrink-0'>
+            <Text className='text-[11px] font-medium text-court-muted whitespace-nowrap'>
+              {hasCustomWeights ? '标准份' : '人均'}
+            </Text>
+            <Text className='text-[15px] font-bold text-brand-600 tabular-nums whitespace-nowrap'>
+              ¥{standardShareText}
+            </Text>
+          </View>
+        </View>
+      )}
+
       <View className='px-4 pt-2 space-y-4'>
         {/* Apple 风格账单总览 Hero */}
         <SurfaceCard variant='hero' className='p-5 reveal reveal-1'>
           <View className='flex items-end justify-between gap-3'>
             <View>
               <Text className='block text-[12px] font-medium text-court-muted tabular-nums'>
-                总费用 · {result.ok ? result.memberCount : anonymousCount} 人
+                {hasExemptMembers && result.ok
+                  ? `总费用 · ${result.memberCount} 人（${activeShareCount}人分摊）`
+                  : `总费用 · ${result.ok ? result.memberCount : anonymousCount} 人`}
               </Text>
               <Text className='block mt-1.5 text-[36px] font-black text-court-ink leading-none tracking-tight tabular-nums'>
                 ¥{result.ok ? result.totalText : '0.00'}
@@ -359,7 +428,13 @@ export default function AACalcPage() {
                             </Text>
                           )}
                           {item.weight !== 1 && (
-                            <Text className='px-1.5 py-0.5 rounded bg-brand-50 text-brand-700 text-[10px] font-bold tabular-nums whitespace-nowrap flex-shrink-0'>
+                            <Text
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums whitespace-nowrap flex-shrink-0 ${
+                                item.weight === 0
+                                  ? 'bg-court-soft border border-court-line/80 text-court-muted'
+                                  : 'bg-brand-50 text-brand-700'
+                              }`}
+                            >
                               ×{item.weight}
                             </Text>
                           )}
@@ -394,7 +469,9 @@ export default function AACalcPage() {
                           <Text
                             onClick={() => cycleWeight(item.id)}
                             className={`px-2.5 py-1 rounded-full text-[11px] font-semibold tabular-nums whitespace-nowrap active:scale-95 transition-transform ${
-                              item.weight !== 1
+                              item.weight === 0
+                                ? 'bg-court-soft border border-court-line/80 text-court-muted'
+                                : item.weight !== 1
                                 ? 'bg-brand-50 text-brand-700'
                                 : 'bg-white text-court-muted'
                             }`}

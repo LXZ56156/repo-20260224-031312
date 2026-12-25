@@ -209,7 +209,11 @@ export default function HomePage() {
               {(['active', 'large', 'empty'] as PreviewScenario[]).map((key) => (
                 <Text
                   key={key}
-                  onClick={() => setScenario(key)}
+                  onClick={() => {
+                    setScenario(key);
+                    setStatusFilter('all');
+                    Taro.pageScrollTo({ scrollTop: 0, duration: 0 });
+                  }}
                   className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors ${
                     scenario === key
                       ? 'bg-brand-500 text-white'
@@ -256,7 +260,11 @@ export default function HomePage() {
               </Text>
             </View>
 
-            <Text className='block mt-2.5 text-[21px] font-bold text-court-ink leading-snug tracking-tight'>
+            <Text
+              className={`block mt-2.5 text-[21px] font-bold text-court-ink leading-snug tracking-tight ${
+                /^[【（]/.test(activeMatch.name) ? '-indent-[0.35em]' : ''
+              }`}
+            >
               {activeMatch.name}
             </Text>
 
@@ -355,32 +363,35 @@ export default function HomePage() {
             />
 
             {items.length > 1 && (
-              <ScrollView
-                scrollX
-                enableFlex
-                showScrollbar={false}
-                className='w-full whitespace-nowrap no-scrollbar'
-              >
-                <View className='inline-flex items-center gap-1.5 pr-4 pb-0.5'>
-                  {FILTER_OPTIONS.map((opt) => {
-                    const active = statusFilter === opt.key;
-                    const count = statusCounts[opt.key];
-                    return (
-                      <Text
-                        key={opt.key}
-                        onClick={() => setStatusFilter(opt.key)}
-                        className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 tabular-nums transition-colors ${
-                          active
-                            ? 'bg-court-ink text-white'
-                            : 'bg-white text-court-body shadow-card'
-                        }`}
-                      >
-                        {opt.label} {count}
-                      </Text>
-                    );
-                  })}
-                </View>
-              </ScrollView>
+              <View className='relative'>
+                <ScrollView
+                  scrollX
+                  enableFlex
+                  showScrollbar={false}
+                  className='w-full whitespace-nowrap no-scrollbar'
+                >
+                  <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5'>
+                    {FILTER_OPTIONS.map((opt) => {
+                      const active = statusFilter === opt.key;
+                      const count = statusCounts[opt.key];
+                      return (
+                        <Text
+                          key={opt.key}
+                          onClick={() => setStatusFilter(opt.key)}
+                          className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 tabular-nums transition-colors ${
+                            active
+                              ? 'bg-court-ink text-white'
+                              : 'bg-white text-court-body shadow-card'
+                          }`}
+                        >
+                          {opt.label} {count}
+                        </Text>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
+                <View className='pointer-events-none absolute right-0 top-0 bottom-0 w-7 bg-gradient-to-l from-court-bg to-transparent' />
+              </View>
             )}
 
             {visibleList.length === 0 ? (
