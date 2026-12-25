@@ -76,21 +76,34 @@ const MOCK_SCENARIOS: Record<PreviewScenario, TournamentSummary[]> = {
         { id: 'p1', name: '张三', gender: 'male' },
         { id: 'p2', name: '李四', gender: 'male' },
         { id: 'p3', name: '王五', gender: 'male' },
-        { id: 'p4', name: '赵六', gender: 'female' }
+        { id: 'p4', name: '赵六', gender: 'female' },
+        { id: 'p5', name: '周七', gender: 'male' },
+        { id: 'p6', name: '吴八', gender: 'female' },
+        { id: 'p7', name: '郑九', gender: 'male' },
+        { id: 'p8', name: '林十', gender: 'female' }
       ]
     },
     {
       id: 'mock_sun_03',
-      name: '周日午后 12 人欢乐局',
+      name: '周日午后 8 人欢乐局',
       mode: 'multi_rotate',
       modeLabel: '多人轮转',
       status: 'finished',
-      playerCount: 12,
-      finishedMatches: 18,
-      totalMatches: 18,
-      courtCount: 3,
+      playerCount: 8,
+      finishedMatches: 6,
+      totalMatches: 6,
+      courtCount: 2,
       updatedAtLabel: '12-08 已完赛',
-      players: []
+      players: [
+        { id: 'p1', name: '林子轩', gender: 'male' },
+        { id: 'p2', name: '陈思琪', gender: 'female' },
+        { id: 'p3', name: '阿杰', gender: 'male' },
+        { id: 'p4', name: '小周', gender: 'female' },
+        { id: 'p5', name: '老王', gender: 'male' },
+        { id: 'p6', name: '晓敏', gender: 'female' },
+        { id: 'p7', name: '大飞', gender: 'male' },
+        { id: 'p8', name: '佳佳', gender: 'female' }
+      ]
     }
   ],
   empty: [],
@@ -106,7 +119,7 @@ const MOCK_SCENARIOS: Record<PreviewScenario, TournamentSummary[]> = {
       totalMatches: 36,
       courtCount: 4,
       updatedAtLabel: '2 分钟前',
-      players: Array.from({ length: 16 }, (_, idx) => ({
+      players: Array.from({ length: 24 }, (_, idx) => ({
         id: `lp_${idx + 1}`,
         name: idx === 0 ? '球场暴力杀球王阿强（超长昵称）' : `球友${idx + 1}`,
         gender: idx % 2 === 0 ? 'male' : 'female'
@@ -380,7 +393,7 @@ function buildMockCompletedHistory(): CompletedTournamentSnapshot[] {
   return [
     {
       id: 'mock_sun_03',
-      name: '周日午后 12 人欢乐局',
+      name: '周日午后 8 人欢乐局',
       mode: 'multi_rotate',
       modeLabel: '多人轮转',
       courtCount: 2,

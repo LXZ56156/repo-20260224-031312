@@ -33,6 +33,23 @@ describe('generateDoublesSchedule', () => {
     expect(Math.max(...counts.values())).toBe(4);
   });
 
+  it('produces zero duplicate partners for 8 players on 2 courts across 4 to 7 rounds', () => {
+    for (const rounds of [4, 5, 6, 7]) {
+      const matches = generateDoublesSchedule(SAMPLE_PLAYERS, 2, rounds);
+      expect(matches).toHaveLength(rounds * 2);
+      const seenPairs = new Set<string>();
+      for (const m of matches) {
+        const keyA = [m.teamA[0].id, m.teamA[1].id].sort().join('::');
+        const keyB = [m.teamB[0].id, m.teamB[1].id].sort().join('::');
+        expect(seenPairs.has(keyA)).toBe(false);
+        expect(seenPairs.has(keyB)).toBe(false);
+        seenPairs.add(keyA);
+        seenPairs.add(keyB);
+      }
+      expect(seenPairs.size).toBe(rounds * 4);
+    }
+  });
+
   it('prefers gender-symmetric mixed doubles pairings when enabled', () => {
     const matches = generateDoublesSchedule(SAMPLE_PLAYERS.slice(0, 4), 1, 1, {
       preferMixedDoubles: true

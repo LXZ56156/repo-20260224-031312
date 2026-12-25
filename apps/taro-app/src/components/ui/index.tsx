@@ -241,7 +241,7 @@ interface StickyActionBarProps {
 
 export function StickyActionBar({ children }: StickyActionBarProps) {
   return (
-    <View className='fixed left-0 right-0 bottom-0 z-20 bg-[#F2F2F7]/90 backdrop-blur-xl shadow-sticky px-4 pt-3 safe-bottom-bar'>
+    <View className='fixed left-0 right-0 bottom-0 z-20 bg-court-bg/95 backdrop-blur-xl border-t border-court-line/60 shadow-sticky px-4 pt-3 safe-bottom-bar'>
       {children}
     </View>
   );

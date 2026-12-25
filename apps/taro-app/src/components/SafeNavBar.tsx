@@ -58,66 +58,69 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
     });
   };
 
-  return (
-    <View className='sticky top-0 z-30 bg-[#F2F2F7]/85 backdrop-blur-xl'>
-      <View
-        style={{ height: `${metrics.statusBarHeight}px` }}
-        className='flex items-center justify-between px-4 text-[11px] text-court-muted select-none'
-      >
-        {h5 ? (
-          <>
-            <Text className='font-semibold text-court-ink tabular-nums'>9:41</Text>
-            <Text className='text-[10px] px-2 py-0.5 rounded-full bg-white/80 text-court-muted font-medium'>
-              v7
-            </Text>
-          </>
-        ) : null}
-      </View>
+  const totalHeight = metrics.statusBarHeight + metrics.navBarHeight;
 
+  return (
+    <>
       <View
-        style={{ height: `${metrics.navBarHeight}px` }}
-        className='px-4 flex items-center justify-between gap-2.5 relative'
+        style={{ height: `${totalHeight}px` }}
+        className='fixed top-0 left-0 right-0 z-40 bg-court-bg/95 backdrop-blur-xl border-b border-court-line/60'
       >
         <View
-          style={!h5 ? { paddingRight: `${metrics.rightSafePadding}px` } : undefined}
-          className='flex items-center gap-2.5 min-w-0 flex-1'
+          style={{ height: `${metrics.statusBarHeight}px` }}
+          className='flex items-center justify-between px-4 text-[11px] text-court-muted select-none'
         >
-          {showBack && (
-            <View
-              className='w-8 h-8 -ml-1 rounded-full bg-white/90 shadow-card flex items-center justify-center active:scale-90 transition-transform flex-shrink-0'
-              onClick={handleBack}
-            >
-              <Text className='text-[19px] font-medium text-court-ink leading-none -mt-0.5'>‹</Text>
-            </View>
-          )}
-          <View className='min-w-0 flex-1'>
-            <Text
-              className={`block font-bold text-court-ink truncate leading-tight tracking-tight ${
-                showBack ? 'text-[17px]' : 'text-[22px]'
-              }`}
-            >
-              {title}
-            </Text>
-            {subtitle && (
-              <Text className='block text-[11px] text-court-muted truncate leading-tight mt-0.5 tabular-nums'>
-                {subtitle}
-              </Text>
-            )}
-          </View>
-          {rightSlot ? <View className='flex-shrink-0'>{rightSlot}</View> : null}
+          {h5 ? (
+            <Text className='font-semibold text-court-ink tabular-nums'>9:41</Text>
+          ) : null}
         </View>
 
-        {h5 && (
+        <View
+          style={{ height: `${metrics.navBarHeight}px` }}
+          className='px-4 flex items-center justify-between gap-2.5 relative'
+        >
           <View
-            aria-label='WeChat Capsule Placeholder'
-            className='w-[87px] h-[32px] rounded-full bg-white/80 border border-black/10 flex items-center justify-around px-2 flex-shrink-0 select-none'
+            style={!h5 ? { paddingRight: `${metrics.rightSafePadding}px` } : undefined}
+            className='flex items-center gap-2.5 min-w-0 flex-1'
           >
-            <Text className='text-[12px] font-bold text-court-ink/75 tracking-widest'>•••</Text>
-            <View className='w-[1px] h-3.5 bg-black/10' />
-            <Text className='text-[12px] text-court-ink/75'>◎</Text>
+            {showBack && (
+              <View
+                className='w-8 h-8 -ml-1 rounded-full bg-white/90 shadow-card flex items-center justify-center active:scale-90 transition-transform flex-shrink-0'
+                onClick={handleBack}
+              >
+                <Text className='text-[19px] font-medium text-court-ink leading-none -mt-0.5'>‹</Text>
+              </View>
+            )}
+            <View className='min-w-0 flex-1'>
+              <Text
+                className={`block font-bold text-court-ink truncate leading-tight tracking-tight ${
+                  showBack ? 'text-[17px]' : 'text-[22px]'
+                }`}
+              >
+                {title}
+              </Text>
+              {subtitle && (
+                <Text className='block text-[11px] text-court-muted truncate leading-tight mt-0.5 tabular-nums'>
+                  {subtitle}
+                </Text>
+              )}
+            </View>
+            {rightSlot ? <View className='flex-shrink-0'>{rightSlot}</View> : null}
           </View>
-        )}
+
+          {h5 && (
+            <View
+              aria-label='WeChat Capsule Placeholder'
+              className='w-[87px] h-[32px] rounded-full bg-white/80 border border-black/10 flex items-center justify-around px-2 flex-shrink-0 select-none'
+            >
+              <Text className='text-[12px] font-bold text-court-ink/75 tracking-widest'>•••</Text>
+              <View className='w-[1px] h-3.5 bg-black/10' />
+              <Text className='text-[12px] text-court-ink/75'>◎</Text>
+            </View>
+          )}
+        </View>
       </View>
-    </View>
+      <View style={{ height: `${totalHeight}px` }} className='w-full flex-shrink-0' />
+    </>
   );
 }

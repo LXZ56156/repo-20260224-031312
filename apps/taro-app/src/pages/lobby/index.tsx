@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, Textarea } from '@tarojs/components';
+import { View, Text, Input, Textarea } from '@tarojs/components';
 import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { GenderBadge } from '@/components/GenderBadge';
@@ -53,10 +53,10 @@ export default function LobbyPage() {
   const [importOpen, setImportOpen] = useState(
     h5 ? tournament.mode === 'multi_rotate' : players.length < 4
   );
-  const [rawText, setRawText] = useState(
-    h5 ? '9. 阿豪 男\n10. 梦琪(女)\n11. 小林\n12. 思思♀' : ''
-  );
+  const [rawText, setRawText] = useState('');
   const [genderOverrides, setGenderOverrides] = useState<Record<string, PlayerGender>>({});
+  const [quickName, setQuickName] = useState('');
+  const [quickGender, setQuickGender] = useState<'male' | 'female'>('male');
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
@@ -117,6 +117,52 @@ export default function LobbyPage() {
     });
   };
 
+  const syncAddedPlayersToCloud = (
+    payloadPlayers: Array<{ name: string; gender: PlayerGender }>
+  ) => {
+    const cloudId = tournamentStore.getState().cloudId;
+    if (!cloudId || payloadPlayers.length === 0) return;
+    tournamentStore.setSyncState('syncing', '同步名单中...');
+    void cloudAddPlayers({ tournamentId: cloudId, players: payloadPlayers }).then(async (res) => {
+      if (res.offlineFallback) {
+        tournamentStore.setSyncState('local', 'H5 本地预览');
+      } else if (res.ok) {
+        // 回拉云端文档以对齐云端生成的真实 guest_* playerId，确保后续删人/分队生效
+        const refreshed = await fetchTournamentDetail(cloudId);
+        if (refreshed) {
+          const currentSnap = tournamentStore.getState();
+          tournamentStore.hydrateFromCloudDoc({
+            ...refreshed,
+            courtCount: currentSnap.courtCount,
+            pointsPerGame: currentSnap.pointsPerGame,
+            roundsCount: currentSnap.roundsCount,
+            preferMixedDoubles: currentSnap.preferMixedDoubles
+          });
+        }
+        tournamentStore.setSyncState('synced', '名单已同步');
+      } else {
+        tournamentStore.setSyncState('error', '名单同步失败·已存本地');
+      }
+    });
+  };
+
+  const handleQuickAddPlayer = () => {
+    const clean = quickName.trim();
+    if (!clean) {
+      Taro.showToast({ title: '请输入球友昵称', icon: 'none' });
+      return;
+    }
+    const payload = [{ name: clean, gender: quickGender }];
+    const added = tournamentStore.appendPlayers(payload);
+    if (added === 0) {
+      Taro.showToast({ title: '该球友已在名单中', icon: 'none' });
+      return;
+    }
+    setQuickName('');
+    Taro.showToast({ title: `已添加 ${clean}`, icon: 'success' });
+    syncAddedPlayersToCloud(payload);
+  };
+
   const handleConfirmImport = () => {
     if (validEntries.length === 0) {
       Taro.showToast({ title: '没有可导入的新球友', icon: 'none' });
@@ -128,31 +174,8 @@ export default function LobbyPage() {
     setGenderOverrides({});
     setImportOpen(false);
     Taro.showToast({ title: `已导入 ${added} 人`, icon: 'success' });
-
-    const cloudId = tournamentStore.getState().cloudId;
-    if (cloudId && added > 0) {
-      tournamentStore.setSyncState('syncing', '同步名单中...');
-      void cloudAddPlayers({ tournamentId: cloudId, players: payloadPlayers }).then(async (res) => {
-        if (res.offlineFallback) {
-          tournamentStore.setSyncState('local', 'H5 本地预览');
-        } else if (res.ok) {
-          // 回拉云端文档以对齐云端生成的真实 guest_* playerId，确保后续删人/分队生效
-          const refreshed = await fetchTournamentDetail(cloudId);
-          if (refreshed) {
-            const currentSnap = tournamentStore.getState();
-            tournamentStore.hydrateFromCloudDoc({
-              ...refreshed,
-              courtCount: currentSnap.courtCount,
-              pointsPerGame: currentSnap.pointsPerGame,
-              roundsCount: currentSnap.roundsCount,
-              preferMixedDoubles: currentSnap.preferMixedDoubles
-            });
-          }
-          tournamentStore.setSyncState('synced', '名单已同步');
-        } else {
-          tournamentStore.setSyncState('error', '名单同步失败·已存本地');
-        }
-      });
+    if (added > 0) {
+      syncAddedPlayersToCloud(payloadPlayers);
     }
   };
 
@@ -319,7 +342,7 @@ export default function LobbyPage() {
         title: '确认移除球友',
         content: `赛事已开赛，移除「${playerName}」不会更改已有对阵，是否继续？`,
         confirmText: '确认移除',
-        confirmColor: '#DC2626',
+        confirmColor: '#FF3B30',
         success: (res) => {
           if (res.confirm) doRemove();
         }
@@ -367,10 +390,10 @@ export default function LobbyPage() {
   });
 
   return (
-    <View className='min-h-screen bg-court-bg pb-28'>
+    <View className='min-h-screen bg-court-bg pb-36'>
       <SafeNavBar title='赛事大厅' showBack />
 
-      <View className='px-4 pt-4 space-y-4'>
+      <View className='px-4 pt-3 space-y-3.5'>
         {/* 赛事概览卡 */}
         <SurfaceCard variant='elevated' className='p-4'>
           <View className='flex items-start justify-between gap-2'>
@@ -383,14 +406,14 @@ export default function LobbyPage() {
               </Text>
             </View>
             <View className='flex flex-col items-end gap-1.5 flex-shrink-0'>
-              <Text className='px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap'>
+              <Text className='px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 whitespace-nowrap'>
                 {tournament.status === 'running' ? '进行中' : tournament.status === 'finished' ? '已完赛' : '待开赛'}
               </Text>
               <SyncStatusBadge status={tournament.syncStatus} message={tournament.syncMessage} />
             </View>
           </View>
 
-          <View className='mt-3.5 pt-3 border-t border-court-line flex flex-wrap items-center justify-between gap-y-2'>
+          <View className='mt-3.5 pt-3 border-t border-court-line/70 flex flex-wrap items-center justify-between gap-y-2'>
             <View className='flex items-center gap-2 text-[12px] tabular-nums'>
               <Text className='font-extrabold text-court-ink'>已报名 {rosterSummary.total} 人</Text>
               <Text className='text-accent-blue font-bold'>♂ {rosterSummary.male}</Text>
@@ -402,7 +425,7 @@ export default function LobbyPage() {
             <View className='flex items-center gap-2 flex-shrink-0'>
               <Text
                 onClick={handleCopyInvite}
-                className='px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold border border-brand-100 whitespace-nowrap active:opacity-70'
+                className='px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold whitespace-nowrap active:opacity-70'
               >
                 邀请口令
               </Text>
@@ -417,19 +440,19 @@ export default function LobbyPage() {
         </SurfaceCard>
 
         {isSquadMode && (
-          <SurfaceCard className='p-3.5 border-accent-blue/30 flex items-center justify-between gap-2'>
+          <SurfaceCard className='p-3.5 flex items-center justify-between gap-2'>
             <View className='flex items-center gap-2.5 min-w-0 tabular-nums'>
-              <Text className='px-2.5 py-1 rounded-lg bg-rose-50 text-accent-rose border border-rose-200 text-[12px] font-bold whitespace-nowrap'>
+              <Text className='px-2.5 py-1 rounded-full bg-rose-50 text-accent-rose text-[12px] font-bold whitespace-nowrap'>
                 红队 {squadCounts.a} 人
               </Text>
               <Text className='text-[12px] font-extrabold text-court-muted'>VS</Text>
-              <Text className='px-2.5 py-1 rounded-lg bg-blue-50 text-accent-blue border border-blue-200 text-[12px] font-bold whitespace-nowrap'>
+              <Text className='px-2.5 py-1 rounded-full bg-accent-blueSoft text-accent-blue text-[12px] font-bold whitespace-nowrap'>
                 蓝队 {squadCounts.b} 人
               </Text>
             </View>
             <Text
               onClick={() => tournamentStore.autoBalanceSquads()}
-              className='px-3 py-1 rounded-full bg-court-soft border border-court-line text-[11px] font-bold text-court-ink whitespace-nowrap active:opacity-70'
+              className='px-3 py-1 rounded-full bg-court-soft text-[11px] font-bold text-court-ink whitespace-nowrap active:opacity-70'
             >
               一键均衡
             </Text>
@@ -437,18 +460,13 @@ export default function LobbyPage() {
         )}
 
         {isFixedPairMode && (
-          <SurfaceCard className='p-3.5 border-amber-200 flex items-center justify-between gap-2'>
-            <View className='min-w-0'>
-              <Text className='block text-[13px] font-extrabold text-court-ink tabular-nums'>
-                已编成 {pairCount} 组固定搭档
-              </Text>
-              <Text className='block text-[11px] text-court-muted mt-0.5'>
-                按名单顺序两两成对，循环交手不拆对
-              </Text>
-            </View>
+          <SurfaceCard className='p-3.5 flex items-center justify-between gap-2'>
+            <Text className='text-[13px] font-bold text-court-ink tabular-nums'>
+              已编成 {pairCount} 组固定搭档
+            </Text>
             <Text
               onClick={() => tournamentStore.rotatePairOrder()}
-              className='px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-700 whitespace-nowrap active:opacity-70'
+              className='px-3 py-1 rounded-full bg-amber-50 text-[11px] font-bold text-amber-700 whitespace-nowrap active:opacity-70'
             >
               轮换搭档
             </Text>
@@ -457,7 +475,7 @@ export default function LobbyPage() {
 
         {/* 群主批量导入 */}
         {importOpen && (
-          <SurfaceCard variant='tinted' className='p-4 space-y-3 sheet-up'>
+          <SurfaceCard className='p-4 space-y-3 sheet-up'>
             <View className='flex items-center justify-between gap-2'>
               <Text className='text-[15px] font-bold text-court-ink'>粘贴接龙导入</Text>
               <Text
@@ -465,35 +483,43 @@ export default function LobbyPage() {
                   setRawText(SAMPLE_WECHAT_RELAY);
                   setGenderOverrides({});
                 }}
-                className='text-[12px] font-semibold px-3 py-1 rounded-full bg-court-soft text-brand-600 whitespace-nowrap flex-shrink-0'
+                className='text-[12px] font-semibold px-3 py-1 rounded-full bg-court-soft text-brand-600 whitespace-nowrap flex-shrink-0 active:opacity-70'
               >
                 填示例
               </Text>
             </View>
 
-            <View className='rounded-control bg-court-soft p-3'>
-              <Textarea
-                value={rawText}
-                onInput={(e) => setRawText(e.detail.value)}
-                placeholder='粘贴微信群接龙名单，自动识别性别'
-                maxlength={2000}
-                className='w-full h-[92px] bg-transparent text-[13px] text-court-ink leading-relaxed box-border'
-              />
-            </View>
+            <Textarea
+              value={rawText}
+              onInput={(e) => setRawText(e.detail.value)}
+              placeholder='粘贴微信群接龙名单，自动识别性别'
+              maxlength={2000}
+              className='w-full h-[92px] p-3 rounded-control bg-court-soft resize-none text-[13px] text-court-ink leading-relaxed box-border'
+            />
 
             {parsedEntries.length > 0 && (
               <View className='space-y-2.5 pt-1'>
-                <View className='flex items-center justify-between text-[12px] tabular-nums'>
-                  <Text className='font-bold text-court-ink'>
-                    识别预览（新增 {validEntries.length} 人）
-                  </Text>
-                  <View className='flex items-center gap-1.5 text-[11px]'>
-                    <Text className='text-accent-blue font-bold'>男 {previewSummary.male}</Text>
-                    <Text className='text-accent-rose font-bold'>女 {previewSummary.female}</Text>
-                    {previewSummary.unknown > 0 && (
-                      <Text className='text-accent-gold font-bold'>待定 {previewSummary.unknown}</Text>
-                    )}
+                <View className='flex items-center justify-between gap-2 text-[12px] tabular-nums'>
+                  <View className='flex items-center gap-2 min-w-0 flex-wrap'>
+                    <Text className='font-bold text-court-ink'>
+                      识别预览（+{validEntries.length}）
+                    </Text>
+                    <View className='flex items-center gap-1.5 text-[11px]'>
+                      <Text className='text-accent-blue font-bold'>男 {previewSummary.male}</Text>
+                      <Text className='text-accent-rose font-bold'>女 {previewSummary.female}</Text>
+                      {previewSummary.unknown > 0 && (
+                        <Text className='text-accent-gold font-bold'>待定 {previewSummary.unknown}</Text>
+                      )}
+                    </View>
                   </View>
+                  {validEntries.length > 0 && (
+                    <Text
+                      onClick={handleConfirmImport}
+                      className='px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold whitespace-nowrap flex-shrink-0 active:opacity-70'
+                    >
+                      导入 {validEntries.length} 人
+                    </Text>
+                  )}
                 </View>
 
                 <View className='flex flex-wrap gap-2'>
@@ -501,10 +527,10 @@ export default function LobbyPage() {
                     <View
                       key={entry.id}
                       onClick={() => !entry.duplicate && handleTogglePreviewGender(entry)}
-                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-control border ${
+                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-control ${
                         entry.duplicate
-                          ? 'bg-court-soft border-court-line opacity-50'
-                          : 'bg-white border-court-line active:scale-95'
+                          ? 'bg-court-soft opacity-50'
+                          : 'bg-court-soft active:scale-95 transition-transform'
                       }`}
                     >
                       <Text className='text-[13px] font-bold text-court-ink max-w-[110px] truncate'>
@@ -520,17 +546,17 @@ export default function LobbyPage() {
                 </View>
 
                 {previewSummary.unknown > 0 && (
-                  <View className='flex items-center gap-2 pt-1'>
+                  <View className='flex items-center gap-2 pt-0.5'>
                     <Text className='text-[11px] text-court-muted'>待定快捷设置：</Text>
                     <Text
                       onClick={() => handleBatchUnknown('male')}
-                      className='text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-accent-blue border border-blue-200 whitespace-nowrap'
+                      className='text-[11px] font-bold px-2.5 py-1 rounded-full bg-accent-blueSoft text-accent-blue whitespace-nowrap active:opacity-70'
                     >
                       全设 ♂ 男
                     </Text>
                     <Text
                       onClick={() => handleBatchUnknown('female')}
-                      className='text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-accent-rose border border-rose-200 whitespace-nowrap'
+                      className='text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-accent-rose whitespace-nowrap active:opacity-70'
                     >
                       全设 ♀ 女
                     </Text>
@@ -539,11 +565,46 @@ export default function LobbyPage() {
               </View>
             )}
 
-            <AppButton block size='md' onClick={handleConfirmImport}>
+            <AppButton
+              variant='dark'
+              block
+              size='md'
+              disabled={validEntries.length === 0}
+              onClick={handleConfirmImport}
+            >
               确认导入 {validEntries.length > 0 ? `${validEntries.length} 名球友` : ''}
             </AppButton>
           </SurfaceCard>
         )}
+
+        {/* 单人快加入口 */}
+        <SurfaceCard className='px-3 py-2 flex items-center gap-2'>
+          <Input
+            value={quickName}
+            maxlength={16}
+            confirmType='done'
+            onInput={(e) => setQuickName(e.detail.value)}
+            onConfirm={handleQuickAddPlayer}
+            placeholder='补录 1 位球友昵称'
+            className='flex-1 min-w-0 h-[36px] px-2.5 rounded-control bg-court-soft text-[13px] text-court-ink'
+          />
+          <Text
+            onClick={() => setQuickGender((g) => (g === 'male' ? 'female' : 'male'))}
+            className={`w-[36px] h-[36px] rounded-full flex items-center justify-center text-[13px] font-bold flex-shrink-0 active:scale-95 transition-transform ${
+              quickGender === 'male'
+                ? 'bg-accent-blueSoft text-accent-blue'
+                : 'bg-rose-50 text-accent-rose'
+            }`}
+          >
+            {quickGender === 'male' ? '♂' : '♀'}
+          </Text>
+          <Text
+            onClick={handleQuickAddPlayer}
+            className='h-[36px] px-3.5 rounded-full bg-brand-50 text-brand-700 flex items-center justify-center text-[12px] font-bold flex-shrink-0 whitespace-nowrap active:scale-95 transition-transform'
+          >
+            + 加人
+          </Text>
+        </SurfaceCard>
 
         {/* 参赛名单 */}
         <View className='space-y-2.5 reveal reveal-2'>
@@ -552,10 +613,10 @@ export default function LobbyPage() {
             right={
               <Text className='text-[11px] text-court-muted'>
                 {isSquadMode
-                  ? '点红/蓝切换小队'
+                  ? '点红/蓝切换'
                   : isFixedPairMode
-                  ? '两两相邻为固定搭档'
-                  : '点性别标签可切换'}
+                  ? '相邻为搭档'
+                  : '点性别切换'}
               </Text>
             }
           />
@@ -588,10 +649,10 @@ export default function LobbyPage() {
                     {isSquadMode ? (
                       <Text
                         onClick={() => handleTogglePlayerSquad(p.id, isSquadA ? 'B' : 'A')}
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap active:scale-95 transition-transform ${
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap active:scale-95 transition-transform ${
                           isSquadA
-                            ? 'bg-rose-50 text-accent-rose border-rose-200'
-                            : 'bg-accent-blueSoft text-accent-blue border-blue-200'
+                            ? 'bg-rose-50 text-accent-rose'
+                            : 'bg-accent-blueSoft text-accent-blue'
                         }`}
                       >
                         {isSquadA ? '红队' : '蓝队'}
@@ -614,22 +675,15 @@ export default function LobbyPage() {
       <StickyActionBar>
         <View className='flex items-center gap-3'>
           <View className='flex-1 min-w-0'>
-            <Text className='block text-[13px] font-extrabold text-court-ink tabular-nums'>
-              {players.length >= 4 ? `已就绪（${players.length} 人）` : `还差 ${4 - players.length} 人`}
-            </Text>
-            <Text className='block text-[11px] text-court-muted truncate'>
-              {isSquadMode
-                ? '红蓝对决 · 均衡上场'
-                : isFixedPairMode
-                ? '固搭循环 · 两两交手'
-                : '自动避重搭档 · 均衡轮休'}
+            <Text className='block text-[14px] font-bold text-court-ink tabular-nums'>
+              {players.length >= 4 ? `已就绪 · ${players.length} 人` : `还差 ${4 - players.length} 人`}
             </Text>
           </View>
           <AppButton
             size='md'
             primaryCta
             disabled={starting}
-            className='w-[152px]'
+            className='w-[156px]'
             onClick={handleStartMatch}
           >
             {tournament.status === 'finished'

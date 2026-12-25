@@ -54,6 +54,27 @@ textarea {
   background: transparent;
 }
 
+/* 修复 Taro H5 <Textarea> 内部 taro-textarea 默认高度溢出、白底与拖拽柄 */
+taro-textarea-core {
+  display: block;
+  overflow: hidden;
+}
+
+taro-textarea-core textarea,
+taro-textarea-core .taro-textarea {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  resize: none !important;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  font-family: inherit !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+  color: inherit !important;
+}
+
 /* 修复 Taro H5 <Input> 内部 weui-input 文字偏上，严格垂直居中 */
 taro-input-core {
   display: flex;

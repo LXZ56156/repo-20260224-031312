@@ -8,8 +8,19 @@ import {
   StickyActionBar,
   SurfaceCard
 } from '@/components/ui';
-import { calculateAA, buildBillText, type AAParticipantInput } from '@/core/aaCalc';
+import {
+  calculateAA,
+  buildBillText,
+  formatCents,
+  type AAParticipantInput
+} from '@/core/aaCalc';
 import { useActiveTournament } from '@/store/tournamentStore';
+
+const SHUTTLE_PRESETS = [
+  { label: '1筒 ¥90', value: '90' },
+  { label: '2筒 ¥180', value: '180' },
+  { label: '3筒 ¥270', value: '270' }
+];
 
 export default function AACalcPage() {
   const tournament = useActiveTournament();
@@ -17,18 +28,31 @@ export default function AACalcPage() {
   const [shuttleFee, setShuttleFee] = useState('90');
   const [extraFee, setExtraFee] = useState('');
   const [mode, setMode] = useState<'count' | 'roster'>('roster');
-  const [anonymousCount, setAnonymousCount] = useState(Math.max(4, tournament.players.length));
-  const [participants, setParticipants] = useState<AAParticipantInput[]>(() =>
-    tournament.players.map((p) => ({ id: p.id, name: p.name, weight: 1 }))
+  const [anonymousCount, setAnonymousCount] = useState(
+    Math.max(4, (tournament.players || []).length)
   );
-  const [payerId, setPayerId] = useState(tournament.players[0]?.id || '');
+  const [participants, setParticipants] = useState<AAParticipantInput[]>(() =>
+    (tournament.players || []).map((p, idx) => ({
+      id: String(p?.id || `p_${idx + 1}`),
+      name: String(p?.name || `球友${idx + 1}`),
+      weight: 1
+    }))
+  );
+  const [payerId, setPayerId] = useState(String(tournament.players?.[0]?.id || ''));
   const [newName, setNewName] = useState('');
 
   const syncFromTournament = () => {
-    setParticipants(tournament.players.map((p) => ({ id: p.id, name: p.name, weight: 1 })));
-    setAnonymousCount(Math.max(1, tournament.players.length));
-    setPayerId(tournament.players[0]?.id || '');
-    Taro.showToast({ title: `已同步 ${tournament.players.length} 人名单`, icon: 'none' });
+    const safePlayers = tournament.players || [];
+    setParticipants(
+      safePlayers.map((p, idx) => ({
+        id: String(p?.id || `p_${idx + 1}`),
+        name: String(p?.name || `球友${idx + 1}`),
+        weight: 1
+      }))
+    );
+    setAnonymousCount(Math.max(1, safePlayers.length));
+    setPayerId(String(safePlayers[0]?.id || ''));
+    Taro.showToast({ title: `已同步 ${safePlayers.length} 人名单`, icon: 'none' });
   };
 
   const result = useMemo(
@@ -44,26 +68,64 @@ export default function AACalcPage() {
     [courtFee, shuttleFee, extraFee, mode, participants, anonymousCount, payerId]
   );
 
+  const hasCustomWeights = useMemo(
+    () =>
+      mode === 'roster' &&
+      participants.some((p) => {
+        const w = Number(p?.weight ?? 1);
+        return Number.isFinite(w) && w !== 1;
+      }),
+    [mode, participants]
+  );
+
+  const standardShareText = useMemo(() => {
+    if (!result.ok) return '0.00';
+    if (!hasCustomWeights) return result.perPersonApproxText;
+    const totalWeight = result.items.reduce(
+      (sum, item) => sum + (Number.isFinite(item.weight) ? item.weight : 0),
+      0
+    );
+    if (totalWeight <= 0) return '0.00';
+    return formatCents(Math.round(result.totalCents / totalWeight));
+  }, [result, hasCustomWeights]);
+
   const cycleWeight = (id: string) => {
+    const targetId = String(id || '');
+    if (!targetId) return;
     const weights = [1, 0.5, 1.5, 2, 0];
     setParticipants((prev) =>
       prev.map((item) => {
-        if (item.id !== id) return item;
-        const idx = weights.indexOf(Number(item.weight ?? 1));
-        return { ...item, weight: weights[(idx + 1) % weights.length] };
+        if (String(item?.id || '') !== targetId) return item;
+        const current = Number(item?.weight ?? 1);
+        const idx = weights.indexOf(current);
+        return {
+          ...item,
+          weight: weights[(idx >= 0 ? idx + 1 : 1) % weights.length]
+        };
       })
     );
   };
 
+  const togglePayer = (id: string, isCurrentlyPayer: boolean) => {
+    const targetId = String(id || '');
+    setPayerId(isCurrentlyPayer ? '' : targetId);
+  };
+
   const removeMember = (id: string) => {
-    setParticipants((prev) => prev.filter((item) => item.id !== id));
-    if (payerId === id) setPayerId('');
+    const targetId = String(id || '');
+    setParticipants((prev) => prev.filter((item) => String(item?.id || '') !== targetId));
+    if (payerId === targetId) setPayerId('');
   };
 
   const addMember = () => {
-    const name = newName.trim();
+    const name = String(newName || '').trim();
     if (!name) return;
-    if (participants.some((p) => p.name.trim().toLowerCase() === name.toLowerCase())) {
+    const normalized = name.toLowerCase();
+    if (
+      participants.some(
+        (p) => String(p?.name || '').trim().toLowerCase() === normalized
+      )
+    ) {
       Taro.showToast({ title: '该球友已在分摊名单中', icon: 'none' });
       return;
     }
@@ -98,10 +160,12 @@ export default function AACalcPage() {
                 ¥{result.ok ? result.totalText : '0.00'}
               </Text>
             </View>
-            <View className='text-right pb-0.5'>
-              <Text className='block text-[11px] font-medium text-court-muted'>人均</Text>
-              <Text className='block mt-0.5 text-[20px] font-bold text-brand-600 tabular-nums'>
-                ¥{result.ok ? result.perPersonApproxText : '0.00'}
+            <View className='text-right pb-0.5 flex-shrink-0'>
+              <Text className='block text-[11px] font-medium text-court-muted whitespace-nowrap'>
+                {hasCustomWeights ? '标准份' : '人均'}
+              </Text>
+              <Text className='block mt-0.5 text-[20px] font-bold text-brand-600 tabular-nums whitespace-nowrap'>
+                ¥{standardShareText}
               </Text>
             </View>
           </View>
@@ -110,6 +174,12 @@ export default function AACalcPage() {
             <View className='mt-4 px-3.5 py-2.5 rounded-control bg-brand-50 text-brand-700 text-[12px] font-semibold tabular-nums'>
               垫付人：{result.payerName} · 应收 ¥{result.payerReceivableText}
             </View>
+          )}
+
+          {result.ok && result.remainderCount > 0 && (
+            <Text className='block mt-2.5 text-[11px] text-court-muted leading-relaxed'>
+              {result.remainderRuleText}
+            </Text>
           )}
 
           {!result.ok && (
@@ -130,7 +200,7 @@ export default function AACalcPage() {
             ].map((f) => (
               <View key={f.label}>
                 <Text className='block text-[11px] font-semibold text-court-muted mb-1'>{f.label}</Text>
-                <View className='flex items-center h-[42px] px-2.5 rounded-control bg-court-soft border border-court-line'>
+                <View className='flex items-center h-[42px] px-2.5 rounded-control bg-court-soft'>
                   <Text className='text-[12px] font-bold text-court-muted mr-1 flex-shrink-0'>¥</Text>
                   <Input
                     type='digit'
@@ -144,24 +214,47 @@ export default function AACalcPage() {
             ))}
           </View>
 
-          <View className='mt-3.5 pt-3 border-t border-court-line/80 flex items-center gap-2'>
-            <Text className='text-[11px] font-semibold text-court-muted flex-shrink-0 whitespace-nowrap'>
-              场租快填
-            </Text>
-            <View className='grid grid-cols-4 gap-1.5 flex-1'>
-              {['120', '160', '200', '240'].map((v) => (
-                <Text
-                  key={`c_${v}`}
-                  onClick={() => setCourtFee(v)}
-                  className={`py-1 text-center rounded-full text-[11px] font-bold border tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
-                    courtFee === v
-                      ? 'bg-brand-500 text-white border-brand-500 shadow-card'
-                      : 'bg-court-soft text-court-muted border-court-line'
-                  }`}
-                >
-                  ¥{v}
-                </Text>
-              ))}
+          <View className='mt-3.5 pt-3 border-t border-court-line/60 space-y-2.5'>
+            <View className='flex items-center gap-2'>
+              <Text className='text-[11px] font-semibold text-court-muted flex-shrink-0 whitespace-nowrap'>
+                场租快填
+              </Text>
+              <View className='grid grid-cols-4 gap-1.5 flex-1'>
+                {['120', '160', '200', '240'].map((v) => (
+                  <Text
+                    key={`c_${v}`}
+                    onClick={() => setCourtFee(v)}
+                    className={`py-1 text-center rounded-full text-[11px] font-bold tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
+                      courtFee === v
+                        ? 'bg-brand-500 text-white shadow-card'
+                        : 'bg-court-soft text-court-muted'
+                    }`}
+                  >
+                    ¥{v}
+                  </Text>
+                ))}
+              </View>
+            </View>
+
+            <View className='flex items-center gap-2'>
+              <Text className='text-[11px] font-semibold text-court-muted flex-shrink-0 whitespace-nowrap'>
+                用球快填
+              </Text>
+              <View className='grid grid-cols-3 gap-1.5 flex-1'>
+                {SHUTTLE_PRESETS.map((preset) => (
+                  <Text
+                    key={`s_${preset.value}`}
+                    onClick={() => setShuttleFee(preset.value)}
+                    className={`py-1 text-center rounded-full text-[11px] font-bold tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
+                      shuttleFee === preset.value
+                        ? 'bg-brand-500 text-white shadow-card'
+                        : 'bg-court-soft text-court-muted'
+                    }`}
+                  >
+                    {preset.label}
+                  </Text>
+                ))}
+              </View>
             </View>
           </View>
         </SurfaceCard>
@@ -169,8 +262,8 @@ export default function AACalcPage() {
         {/* 分摊对象 */}
         <SurfaceCard className='p-4'>
           <View className='flex items-center justify-between gap-2 mb-3'>
-            <Text className='text-[15px] font-extrabold text-court-ink whitespace-nowrap'>分摊对象</Text>
-            <View className='flex items-center p-1 rounded-full bg-court-soft border border-court-line gap-1 flex-shrink-0'>
+            <Text className='text-[15px] font-bold text-court-ink whitespace-nowrap'>分摊对象</Text>
+            <View className='flex items-center p-1 rounded-full bg-court-soft gap-1 flex-shrink-0'>
               <Text
                 onClick={() => setMode('count')}
                 className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${
@@ -193,13 +286,13 @@ export default function AACalcPage() {
           {mode === 'roster' && (
             <View className='flex items-center justify-between mb-2.5'>
               <Text className='text-[11px] text-court-muted tabular-nums'>
-                当前已载入 {participants.length} 人 · 点权重可切换
+                已载入 {participants.length} 人
               </Text>
               <Text
                 onClick={syncFromTournament}
                 className='text-[11px] font-bold text-brand-600 whitespace-nowrap active:opacity-70'
               >
-                同步球局名单 ({tournament.players.length}人)
+                同步球局名单 ({(tournament.players || []).length}人)
               </Text>
             </View>
           )}
@@ -210,7 +303,7 @@ export default function AACalcPage() {
               <View className='flex items-center gap-4'>
                 <View
                   onClick={() => setAnonymousCount((c) => Math.max(1, c - 1))}
-                  className='w-[44px] h-[44px] rounded-full bg-court-soft border border-court-line flex items-center justify-center text-[18px] font-bold'
+                  className='w-[44px] h-[44px] rounded-full bg-court-soft flex items-center justify-center text-[18px] font-bold'
                 >
                   −
                 </View>
@@ -219,7 +312,7 @@ export default function AACalcPage() {
                 </Text>
                 <View
                   onClick={() => setAnonymousCount((c) => Math.min(60, c + 1))}
-                  className='w-[44px] h-[44px] rounded-full bg-court-soft border border-court-line flex items-center justify-center text-[18px] font-bold'
+                  className='w-[44px] h-[44px] rounded-full bg-court-soft flex items-center justify-center text-[18px] font-bold'
                 >
                   ＋
                 </View>
@@ -234,7 +327,7 @@ export default function AACalcPage() {
                   placeholder='输入球友昵称添加'
                   onInput={(e) => setNewName(e.detail.value)}
                   onConfirm={addMember}
-                  className='flex-1 h-[40px] px-3 rounded-control bg-court-soft border border-court-line text-[14px]'
+                  className='flex-1 h-[40px] px-3 rounded-control bg-court-soft text-[14px]'
                 />
                 <AppButton size='sm' className='w-[76px]' onClick={addMember}>
                   添加
@@ -242,9 +335,9 @@ export default function AACalcPage() {
               </View>
 
               {participants.length === 0 ? (
-                <View className='py-6 text-center rounded-control bg-court-soft/60 border border-dashed border-court-line'>
+                <View className='py-6 text-center rounded-control bg-court-soft/60'>
                   <Text className='block text-[13px] font-bold text-court-muted'>
-                    当前名单为空，请在上方输入球友昵称或切换「按人数均摊」
+                    当前名单为空，请在上方添加球友或切换「按人数」
                   </Text>
                 </View>
               ) : result.ok && (
@@ -252,51 +345,79 @@ export default function AACalcPage() {
                   {result.items.map((item) => (
                     <View
                       key={item.id}
-                      className='flex items-center justify-between gap-2 p-3 rounded-control bg-court-soft/70 border border-court-line'
+                      className='p-3 rounded-control bg-court-soft/75 space-y-2'
                     >
-                      <View className='min-w-0 flex-1'>
-                        <Text className='block text-[14px] font-extrabold text-court-ink truncate'>
-                          {item.name}
-                        </Text>
+                      {/* 第一行：姓名/状态标 + 完整不截断金额 */}
+                      <View className='flex items-center justify-between gap-2'>
+                        <View className='flex items-center gap-1.5 min-w-0 flex-1'>
+                          <Text className='text-[14px] font-bold text-court-ink truncate'>
+                            {item.name}
+                          </Text>
+                          {item.isPayer && (
+                            <Text className='px-1.5 py-0.5 rounded bg-blue-50 text-accent-blue text-[10px] font-bold whitespace-nowrap flex-shrink-0'>
+                              垫付
+                            </Text>
+                          )}
+                          {item.weight !== 1 && (
+                            <Text className='px-1.5 py-0.5 rounded bg-brand-50 text-brand-700 text-[10px] font-bold tabular-nums whitespace-nowrap flex-shrink-0'>
+                              ×{item.weight}
+                            </Text>
+                          )}
+                        </View>
                         <Text
-                          className={`block mt-0.5 text-[12px] tabular-nums truncate ${
-                            item.isPayer ? 'text-accent-blue font-semibold' : 'text-court-muted'
+                          className={`text-[14px] font-bold tabular-nums whitespace-nowrap flex-shrink-0 ${
+                            item.isPayer
+                              ? 'text-accent-blue'
+                              : item.weight === 0
+                              ? 'text-court-muted'
+                              : 'text-court-ink'
                           }`}
                         >
                           {item.isPayer
-                            ? `垫付 · 应收 ¥${item.netText}`
+                            ? `应收 ¥${item.netText}`
                             : item.weight === 0
                             ? '免分摊'
                             : `应付 ¥${item.shareText}`}
                         </Text>
                       </View>
-                      <View className='flex items-center gap-1.5 flex-shrink-0'>
-                        <Text
-                          onClick={() => cycleWeight(item.id)}
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border tabular-nums whitespace-nowrap ${
-                            item.weight !== 1
-                              ? 'bg-brand-50 border-brand-500 text-brand-700'
-                              : 'bg-white border-court-line text-court-muted'
-                          }`}
-                        >
-                          ×{item.weight}
+
+                      {/* 第二行：独立操作控制条，保证 375/390px 0 截断 */}
+                      <View className='flex items-center justify-between gap-2 pt-1 border-t border-court-line/50'>
+                        <Text className='text-[11px] text-court-muted tabular-nums whitespace-nowrap'>
+                          {item.isPayer
+                            ? `本人份 ¥${item.shareText}`
+                            : item.weight === 0
+                            ? '不计入分摊'
+                            : `权重 ×${item.weight}`}
                         </Text>
-                        <Text
-                          onClick={() => setPayerId(item.isPayer ? '' : item.id)}
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap ${
-                            item.isPayer
-                              ? 'bg-blue-50 border-accent-blue text-accent-blue'
-                              : 'bg-white border-court-line text-court-muted'
-                          }`}
-                        >
-                          {item.isPayer ? '已垫付' : '垫付'}
-                        </Text>
-                        <Text
-                          onClick={() => removeMember(item.id)}
-                          className='w-6 h-6 rounded-full bg-white border border-court-line text-[12px] text-slate-400 flex items-center justify-center active:text-accent-rose'
-                        >
-                          ×
-                        </Text>
+                        <View className='flex items-center gap-1.5 flex-shrink-0'>
+                          <Text
+                            onClick={() => cycleWeight(item.id)}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold tabular-nums whitespace-nowrap active:scale-95 transition-transform ${
+                              item.weight !== 1
+                                ? 'bg-brand-50 text-brand-700'
+                                : 'bg-white text-court-muted'
+                            }`}
+                          >
+                            ×{item.weight}
+                          </Text>
+                          <Text
+                            onClick={() => togglePayer(item.id, item.isPayer)}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap active:scale-95 transition-transform ${
+                              item.isPayer
+                                ? 'bg-blue-50 text-accent-blue'
+                                : 'bg-white text-court-muted'
+                            }`}
+                          >
+                            {item.isPayer ? '已垫付' : '垫付'}
+                          </Text>
+                          <Text
+                            onClick={() => removeMember(item.id)}
+                            className='w-6 h-6 rounded-full bg-white text-[12px] text-slate-400 flex items-center justify-center active:text-accent-rose'
+                          >
+                            ×
+                          </Text>
+                        </View>
                       </View>
                     </View>
                   ))}

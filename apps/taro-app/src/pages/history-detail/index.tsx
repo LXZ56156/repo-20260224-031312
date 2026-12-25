@@ -146,13 +146,9 @@ export default function HistoryDetailPage() {
 
   return (
     <View className='min-h-screen bg-court-bg pb-28'>
-      <SafeNavBar
-        title='战绩详情'
-        subtitle={snap ? `${snap.modeLabel} · ${snap.updatedAtLabel}` : undefined}
-        showBack
-      />
+      <SafeNavBar title='战绩详情' showBack />
 
-      <View className='px-4 pt-4 space-y-4'>
+      <View className='px-4 pt-2 space-y-4'>
         {loading ? (
           <SurfaceCard className='p-5'>
             <Text className='text-[14px] text-court-muted'>正在加载球局档案...</Text>
@@ -165,12 +161,14 @@ export default function HistoryDetailPage() {
           <>
             <SurfaceCard className='p-5'>
               <View className='flex items-center justify-between gap-2'>
-                <Text className='text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-100 whitespace-nowrap'>
+                <Text className='text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 whitespace-nowrap'>
                   {snap.modeLabel}
                 </Text>
-                <Text className='text-[12px] text-court-muted tabular-nums'>{snap.updatedAtLabel}</Text>
+                <Text className='text-[12px] text-court-muted tabular-nums whitespace-nowrap'>
+                  {snap.updatedAtLabel}
+                </Text>
               </View>
-              <Text className='block mt-2.5 text-[20px] font-extrabold text-court-ink leading-snug'>
+              <Text className='block mt-2.5 text-[20px] font-bold text-court-ink leading-snug'>
                 {snap.name}
               </Text>
               <View className='mt-2.5 flex flex-wrap items-center gap-2 text-[12px] text-court-muted tabular-nums'>
@@ -184,7 +182,7 @@ export default function HistoryDetailPage() {
               </View>
 
               {squadTotals && (
-                <View className='mt-4 p-3 rounded-control bg-court-soft border border-court-line flex items-center justify-between'>
+                <View className='mt-4 p-3 rounded-control bg-court-soft flex items-center justify-between'>
                   <View className='flex items-center gap-2'>
                     <Text className='text-[12px] font-bold text-accent-rose'>红队</Text>
                     <Text className='text-[18px] font-black text-court-ink tabular-nums'>
@@ -208,19 +206,16 @@ export default function HistoryDetailPage() {
               )}
             </SurfaceCard>
 
-            {/* 轻专业玉绿完赛领奖台 */}
+            {/* 完赛领奖台 */}
             {standings.length >= 3 && (
               <SurfaceCard variant='hero' className='p-4 reveal reveal-1'>
                 <View className='flex items-center justify-between gap-2 mb-3'>
-                  <View className='flex items-center gap-2'>
-                    <View className='w-1 h-4 rounded-full bg-brand-500' />
-                    <Text className='text-[14px] font-extrabold text-court-ink'>
-                      完赛领奖台
-                    </Text>
-                  </View>
+                  <Text className='text-[15px] font-bold text-court-ink'>
+                    完赛领奖台
+                  </Text>
                   <Text
                     onClick={handleGeneratePoster}
-                    className='app-btn-primary px-3 py-1 rounded-full text-[11px] font-bold active:scale-95 transition-transform flex-shrink-0 whitespace-nowrap'
+                    className='px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-[12px] font-semibold active:scale-95 transition-transform flex-shrink-0 whitespace-nowrap'
                   >
                     生成战报图
                   </Text>
@@ -232,10 +227,10 @@ export default function HistoryDetailPage() {
                     return (
                       <View
                         key={row.player.id}
-                        className={`rounded-control text-center border ${
+                        className={`rounded-control text-center ${
                           rank === 1
-                            ? 'bg-white border-amber-300 shadow-card px-2.5 py-3.5'
-                            : 'bg-white/95 border-court-line px-2 py-2.5'
+                            ? 'bg-brand-50/60 shadow-card px-2.5 py-3.5'
+                            : 'bg-court-soft/80 px-2 py-2.5'
                         }`}
                       >
                         <View
@@ -249,14 +244,14 @@ export default function HistoryDetailPage() {
                         >
                           <Text>{rank}</Text>
                         </View>
-                        <Text className='block mt-1.5 text-[13px] font-extrabold text-court-ink truncate'>
+                        <Text className='block mt-1.5 text-[13px] font-bold text-court-ink truncate'>
                           {row.player.name}
                         </Text>
                         <Text className='block mt-0.5 text-[11px] font-semibold text-court-body tabular-nums whitespace-nowrap'>
                           {row.wins}胜{row.losses}负
                         </Text>
                         <Text
-                          className={`block text-[11px] font-extrabold tabular-nums whitespace-nowrap ${
+                          className={`block text-[11px] font-bold tabular-nums whitespace-nowrap ${
                             row.pointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
                           }`}
                         >
@@ -269,116 +264,149 @@ export default function HistoryDetailPage() {
               </SurfaceCard>
             )}
 
-            {/* 完整战绩榜 */}
-            <SurfaceCard className='p-4 space-y-2.5 reveal reveal-2'>
-              <SectionHeader title='完整战绩榜' className='!px-0' />
-              {standings.map((row, idx) => {
-                const diff = row.pointDiff > 0 ? `+${row.pointDiff}` : `${row.pointDiff}`;
-                return (
-                  <View
-                    key={row.player.id}
-                    className='flex items-center justify-between gap-2 py-2 border-b border-court-line/70 last:border-b-0'
-                  >
-                    <View className='flex items-center gap-2 min-w-0 flex-1'>
-                      {idx < 3 ? (
-                        <View
-                          className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold flex-shrink-0 ${
-                            idx === 0
-                              ? 'rank-badge-1'
-                              : idx === 1
-                              ? 'rank-badge-2'
-                              : 'rank-badge-3'
-                          }`}
-                        >
-                          <Text>{idx + 1}</Text>
-                        </View>
-                      ) : (
-                        <Text className='w-5 text-center text-[12px] font-bold text-court-muted tabular-nums flex-shrink-0'>
-                          {idx + 1}
+            {/* 完整战绩榜 · iOS Inset Grouped List */}
+            <View className='space-y-2 reveal reveal-2'>
+              <SectionHeader title='完整战绩榜' />
+              <SurfaceCard className='overflow-hidden'>
+                {standings.map((row, idx) => {
+                  const diff = row.pointDiff > 0 ? `+${row.pointDiff}` : `${row.pointDiff}`;
+                  return (
+                    <View
+                      key={row.player.id}
+                      className={`px-4 py-3 flex items-center justify-between gap-2 ${
+                        idx > 0 ? 'border-t border-court-line/60' : ''
+                      }`}
+                    >
+                      <View className='flex items-center gap-2 min-w-0 flex-1'>
+                        {idx < 3 ? (
+                          <View
+                            className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold flex-shrink-0 ${
+                              idx === 0
+                                ? 'rank-badge-1'
+                                : idx === 1
+                                ? 'rank-badge-2'
+                                : 'rank-badge-3'
+                            }`}
+                          >
+                            <Text>{idx + 1}</Text>
+                          </View>
+                        ) : (
+                          <Text className='w-5 text-center text-[12px] font-bold text-court-muted tabular-nums flex-shrink-0'>
+                            {idx + 1}
+                          </Text>
+                        )}
+                        <Text className='text-[14px] font-semibold text-court-ink truncate'>
+                          {row.player.name}
                         </Text>
-                      )}
-                      <Text className='text-[14px] font-extrabold text-court-ink truncate'>
-                        {row.player.name}
-                      </Text>
-                      <GenderBadge gender={row.player.gender} compact />
-                    </View>
-                    <View className='flex items-center gap-3 flex-shrink-0 tabular-nums'>
-                      <Text className='text-[13px] font-bold text-court-ink'>
-                        {row.wins}胜{row.losses}负
-                      </Text>
-                      <Text
-                        className={`w-[38px] text-right text-[12px] font-extrabold ${
-                          row.pointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
-                        }`}
-                      >
-                        {diff}
-                      </Text>
-                    </View>
-                  </View>
-                );
-              })}
-            </SurfaceCard>
-
-            {/* 赛程比分明细 */}
-            <SurfaceCard className='p-4 space-y-2.5 reveal reveal-3'>
-              <SectionHeader title='赛程比分明细' className='!px-0' />
-              {snap.matches.map((m) => {
-                const aWin = m.scoreA > m.scoreB;
-                const bWin = m.scoreB > m.scoreA;
-                return (
-                  <View
-                    key={m.id}
-                    className='p-3 rounded-control bg-court-soft border border-court-line/70 space-y-1.5'
-                  >
-                    <View className='flex items-center justify-between text-[11px] text-court-muted tabular-nums'>
-                      <Text>
-                        第 {m.round} 轮 · {m.court} 号场
-                      </Text>
-                      <Text>
-                        {m.status === 'finished'
-                          ? '已完赛'
-                          : m.status === 'canceled'
-                          ? '已取消'
-                          : '未完赛'}
-                      </Text>
-                    </View>
-                    <View className='flex items-center justify-between gap-2'>
-                      <Text
-                        className={`min-w-0 flex-1 text-[13px] truncate ${
-                          aWin ? 'font-extrabold text-court-ink' : 'text-court-muted'
-                        }`}
-                      >
-                        {m.teamA[1]?.name ? `${m.teamA[0].name} / ${m.teamA[1].name}` : m.teamA[0].name}
-                      </Text>
-                      <View className='flex items-center gap-1.5 flex-shrink-0 tabular-nums'>
-                        <Text
-                          className={`text-[15px] font-black ${
-                            aWin ? 'text-brand-700' : 'text-court-muted'
-                          }`}
-                        >
-                          {m.scoreA}
+                        <GenderBadge gender={row.player.gender} compact />
+                      </View>
+                      <View className='flex items-center gap-3 flex-shrink-0 tabular-nums'>
+                        <Text className='text-[13px] font-bold text-court-ink'>
+                          {row.wins}胜{row.losses}负
                         </Text>
-                        <Text className='text-[12px] text-court-muted'>:</Text>
                         <Text
-                          className={`text-[15px] font-black ${
-                            bWin ? 'text-brand-700' : 'text-court-muted'
+                          className={`w-[38px] text-right text-[12px] font-bold ${
+                            row.pointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
                           }`}
                         >
-                          {m.scoreB}
+                          {diff}
                         </Text>
                       </View>
-                      <Text
-                        className={`min-w-0 flex-1 text-right text-[13px] truncate ${
-                          bWin ? 'font-extrabold text-court-ink' : 'text-court-muted'
-                        }`}
-                      >
-                        {m.teamB[1]?.name ? `${m.teamB[0].name} / ${m.teamB[1].name}` : m.teamB[0].name}
-                      </Text>
                     </View>
-                  </View>
-                );
-              })}
-            </SurfaceCard>
+                  );
+                })}
+              </SurfaceCard>
+            </View>
+
+            {/* 赛程比分明细 · 双行竖排 + 居中大号比分 */}
+            <View className='space-y-2 reveal reveal-3'>
+              <SectionHeader title='赛程比分明细' />
+              <SurfaceCard className='overflow-hidden'>
+                {snap.matches.map((m, idx) => {
+                  const aWin = m.scoreA > m.scoreB;
+                  const bWin = m.scoreB > m.scoreA;
+                  return (
+                    <View
+                      key={m.id}
+                      className={`px-4 py-3.5 space-y-2 ${
+                        idx > 0 ? 'border-t border-court-line/60' : ''
+                      }`}
+                    >
+                      <View className='flex items-center justify-between text-[11px] text-court-muted tabular-nums'>
+                        <Text>
+                          第 {m.round} 轮 · {m.court} 号场
+                        </Text>
+                        <Text>
+                          {m.status === 'finished'
+                            ? '已完赛'
+                            : m.status === 'canceled'
+                            ? '已取消'
+                            : '未完赛'}
+                        </Text>
+                      </View>
+
+                      <View className='grid grid-cols-[1fr_auto_1fr] items-center gap-2.5'>
+                        <View className='space-y-1 min-w-0'>
+                          <Text
+                            className={`block text-[13px] leading-tight truncate ${
+                              aWin ? 'font-bold text-court-ink' : 'font-medium text-court-muted'
+                            }`}
+                          >
+                            {m.teamA[0].name}
+                          </Text>
+                          {m.teamA[1]?.name && (
+                            <Text
+                              className={`block text-[13px] leading-tight truncate ${
+                                aWin ? 'font-bold text-court-ink' : 'font-medium text-court-muted'
+                              }`}
+                            >
+                              {m.teamA[1].name}
+                            </Text>
+                          )}
+                        </View>
+
+                        <View className='flex items-center gap-1.5 px-1 flex-shrink-0 tabular-nums'>
+                          <Text
+                            className={`text-[22px] font-black leading-none tracking-tight ${
+                              aWin ? 'text-brand-600' : 'text-court-muted'
+                            }`}
+                          >
+                            {m.scoreA}
+                          </Text>
+                          <Text className='text-[13px] font-bold text-court-muted/50'>:</Text>
+                          <Text
+                            className={`text-[22px] font-black leading-none tracking-tight ${
+                              bWin ? 'text-brand-600' : 'text-court-muted'
+                            }`}
+                          >
+                            {m.scoreB}
+                          </Text>
+                        </View>
+
+                        <View className='space-y-1 min-w-0 text-right'>
+                          <Text
+                            className={`block text-[13px] leading-tight truncate ${
+                              bWin ? 'font-bold text-court-ink' : 'font-medium text-court-muted'
+                            }`}
+                          >
+                            {m.teamB[0].name}
+                          </Text>
+                          {m.teamB[1]?.name && (
+                            <Text
+                              className={`block text-[13px] leading-tight truncate ${
+                                bWin ? 'font-bold text-court-ink' : 'font-medium text-court-muted'
+                              }`}
+                            >
+                              {m.teamB[1].name}
+                            </Text>
+                          )}
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })}
+              </SurfaceCard>
+            </View>
           </>
         )}
       </View>
@@ -414,18 +442,16 @@ export default function HistoryDetailPage() {
         >
           <View
             onClick={(e) => e.stopPropagation()}
-            className='sheet-up w-full max-w-[340px] bg-white rounded-hero p-3.5 space-y-3 shadow-elevated'
+            className='sheet-up w-full max-w-[340px] bg-white rounded-hero p-4 space-y-3 shadow-elevated'
           >
-            <View className='flex items-center justify-between'>
-              <Text className='text-[14px] font-extrabold text-court-ink'>高清战报长图预览</Text>
-              <Text
-                onClick={() => setPosterUrl('')}
-                className='text-[12px] font-bold text-court-muted px-2 py-0.5'
-              >
-                关闭
-              </Text>
-            </View>
-            <ScrollView scrollY className='max-h-[62vh] rounded-control border border-court-line'>
+            <Text className='block text-[15px] font-bold text-court-ink'>
+              高清战报长图预览
+            </Text>
+            <ScrollView
+              scrollY
+              showScrollbar={false}
+              className='max-h-[62vh] rounded-control overflow-hidden no-scrollbar'
+            >
               <Image src={posterUrl} mode='widthFix' className='w-full block' />
             </ScrollView>
             <View className='flex items-center gap-2.5'>

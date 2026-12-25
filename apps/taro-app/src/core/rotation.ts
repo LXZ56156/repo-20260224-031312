@@ -96,7 +96,10 @@ export function generateDoublesSchedule(
 
   const pairKey = (a: string, b: string) => (a < b ? `${a}::${b}` : `${b}::${a}`);
   const roundOffset = seedStatsFromMatches(options.existingMatches, playCount, partnerCount, pairKey);
-  const getPartnerPenalty = (a: string, b: string) => partnerCount.get(pairKey(a, b)) || 0;
+  const getPartnerPenalty = (a: string, b: string) => {
+    const count = partnerCount.get(pairKey(a, b)) || 0;
+    return count * (count + 1) * 50;
+  };
   const getGenderMismatchPenalty = (
     teamA: [RosterPlayer, RosterPlayer],
     teamB: [RosterPlayer, RosterPlayer]
@@ -109,54 +112,216 @@ export function generateDoublesSchedule(
     return Math.abs(malesA - malesB) * 2 + Math.abs(femalesA - femalesB) * 2;
   };
 
+  const pairFourTeamsIntoTwoMatches = (
+    teams: Array<[RosterPlayer, RosterPlayer]>
+  ): {
+    pairings: Array<[[RosterPlayer, RosterPlayer], [RosterPlayer, RosterPlayer]]>;
+    genderCost: number;
+  } => {
+    const candidates: Array<Array<[[RosterPlayer, RosterPlayer], [RosterPlayer, RosterPlayer]]>> = [
+      [
+        [teams[0], teams[1]],
+        [teams[2], teams[3]]
+      ],
+      [
+        [teams[0], teams[2]],
+        [teams[1], teams[3]]
+      ],
+      [
+        [teams[0], teams[3]],
+        [teams[1], teams[2]]
+      ]
+    ];
+    let bestPairings = candidates[0];
+    let bestGenderCost = Infinity;
+    for (const cand of candidates) {
+      const cost =
+        getGenderMismatchPenalty(cand[0][0], cand[0][1]) +
+        getGenderMismatchPenalty(cand[1][0], cand[1][1]);
+      if (cost < bestGenderCost) {
+        bestGenderCost = cost;
+        bestPairings = cand;
+      }
+    }
+    return { pairings: bestPairings, genderCost: bestGenderCost };
+  };
+
+  const buildBestEightPlayerRound = (
+    pool: RosterPlayer[]
+  ): Array<[[RosterPlayer, RosterPlayer], [RosterPlayer, RosterPlayer]]> => {
+    let bestPairings: Array<[[RosterPlayer, RosterPlayer], [RosterPlayer, RosterPlayer]]> = [
+      [
+        [pool[0], pool[1]],
+        [pool[2], pool[3]]
+      ],
+      [
+        [pool[4], pool[5]],
+        [pool[6], pool[7]]
+      ]
+    ];
+    let bestCost = Infinity;
+
+    for (let i = 1; i < 8; i += 1) {
+      const p1: [RosterPlayer, RosterPlayer] = [pool[0], pool[i]];
+      const c1 = getPartnerPenalty(p1[0].id, p1[1].id);
+      if (c1 >= bestCost) continue;
+
+      const rem6: RosterPlayer[] = [];
+      for (let k = 1; k < 8; k += 1) {
+        if (k !== i) rem6.push(pool[k]);
+      }
+
+      for (let j = 1; j < 6; j += 1) {
+        const p2: [RosterPlayer, RosterPlayer] = [rem6[0], rem6[j]];
+        const c2 = c1 + getPartnerPenalty(p2[0].id, p2[1].id);
+        if (c2 >= bestCost) continue;
+
+        const rem4: RosterPlayer[] = [];
+        for (let k = 1; k < 6; k += 1) {
+          if (k !== j) rem4.push(rem6[k]);
+        }
+
+        const splits4: Array<[[RosterPlayer, RosterPlayer], [RosterPlayer, RosterPlayer]]> = [
+          [
+            [rem4[0], rem4[1]],
+            [rem4[2], rem4[3]]
+          ],
+          [
+            [rem4[0], rem4[2]],
+            [rem4[1], rem4[3]]
+          ],
+          [
+            [rem4[0], rem4[3]],
+            [rem4[1], rem4[2]]
+          ]
+        ];
+
+        for (const [p3, p4] of splits4) {
+          const partnerCost =
+            c2 + getPartnerPenalty(p3[0].id, p3[1].id) + getPartnerPenalty(p4[0].id, p4[1].id);
+          if (partnerCost >= bestCost) continue;
+
+          const { pairings, genderCost } = pairFourTeamsIntoTwoMatches([p1, p2, p3, p4]);
+          const totalCost = partnerCost + genderCost;
+          if (totalCost < bestCost) {
+            bestCost = totalCost;
+            bestPairings = pairings;
+          }
+        }
+      }
+    }
+
+    return bestPairings;
+  };
+
+  const buildGreedyPoolRound = (
+    pool: RosterPlayer[]
+  ): Array<[[RosterPlayer, RosterPlayer], [RosterPlayer, RosterPlayer]]> => {
+    const remaining = [...pool];
+    const teams: Array<[RosterPlayer, RosterPlayer]> = [];
+
+    while (remaining.length >= 2) {
+      const first = remaining.shift()!;
+      let bestIdx = 0;
+      let bestCost = Infinity;
+      for (let i = 0; i < remaining.length; i += 1) {
+        const cand = remaining[i];
+        let cost = getPartnerPenalty(first.id, cand.id);
+        if (preferMixed && first.gender !== 'unknown' && cand.gender !== 'unknown' && first.gender === cand.gender) {
+          cost += 1;
+        }
+        if (cost < bestCost) {
+          bestCost = cost;
+          bestIdx = i;
+        }
+      }
+      const second = remaining.splice(bestIdx, 1)[0];
+      teams.push([first, second]);
+    }
+
+    const pairings: Array<[[RosterPlayer, RosterPlayer], [RosterPlayer, RosterPlayer]]> = [];
+    const availTeams = [...teams];
+    while (availTeams.length >= 2) {
+      const teamA = availTeams.shift()!;
+      let bestIdx = 0;
+      let bestCost = Infinity;
+      for (let i = 0; i < availTeams.length; i += 1) {
+        const cost = getGenderMismatchPenalty(teamA, availTeams[i]);
+        if (cost < bestCost) {
+          bestCost = cost;
+          bestIdx = i;
+        }
+      }
+      const teamB = availTeams.splice(bestIdx, 1)[0];
+      pairings.push([teamA, teamB]);
+    }
+    return pairings;
+  };
+
   const matches: DoublesMatch[] = [];
 
   for (let round = 1; round <= roundsCount; round += 1) {
     const effectiveRound = roundOffset + round;
-    // Sort by least played first, with deterministic round-based tie-breaker
-    const sorted = [...players].sort((a, b) => {
-      const diff = (playCount.get(a.id) || 0) - (playCount.get(b.id) || 0);
-      if (diff !== 0) return diff;
-      const idxA = (players.indexOf(a) + effectiveRound * 5) % players.length;
-      const idxB = (players.indexOf(b) + effectiveRound * 5) % players.length;
-      return idxA - idxB;
-    });
+    let roundPairings: Array<[[RosterPlayer, RosterPlayer], [RosterPlayer, RosterPlayer]]>;
 
-    const roundPool = sorted.slice(0, effectiveCourts * 4);
-
-    for (let c = 0; c < effectiveCourts; c += 1) {
-      const group = roundPool.slice(c * 4, c * 4 + 4);
-      if (group.length < 4) break;
-
-      const splits: Array<[[RosterPlayer, RosterPlayer], [RosterPlayer, RosterPlayer]]> = [
-        [
-          [group[0], group[1]],
-          [group[2], group[3]]
-        ],
-        [
-          [group[0], group[2]],
-          [group[1], group[3]]
-        ],
-        [
-          [group[0], group[3]],
-          [group[1], group[2]]
-        ]
+    if (players.length === 8 && effectiveCourts === 2 && roundOffset === 0) {
+      // K8 1-factorization (Circle Method): guarantees 0 duplicate partners across rounds 1..7
+      const r = (round - 1) % 7;
+      const teams: Array<[RosterPlayer, RosterPlayer]> = [
+        [players[7], players[r]],
+        [players[(r + 1) % 7], players[(r + 6) % 7]],
+        [players[(r + 2) % 7], players[(r + 5) % 7]],
+        [players[(r + 3) % 7], players[(r + 4) % 7]]
       ];
+      roundPairings = pairFourTeamsIntoTwoMatches(teams).pairings;
+    } else {
+      // Sort by least played first, with deterministic round-based tie-breaker
+      const sorted = [...players].sort((a, b) => {
+        const diff = (playCount.get(a.id) || 0) - (playCount.get(b.id) || 0);
+        if (diff !== 0) return diff;
+        const idxA = (players.indexOf(a) + effectiveRound * 5) % players.length;
+        const idxB = (players.indexOf(b) + effectiveRound * 5) % players.length;
+        return idxA - idxB;
+      });
 
-      let bestSplit = splits[0];
-      let bestCost = Infinity;
-      for (const split of splits) {
-        const cost =
-          getPartnerPenalty(split[0][0].id, split[0][1].id) +
-          getPartnerPenalty(split[1][0].id, split[1][1].id) +
-          getGenderMismatchPenalty(split[0], split[1]);
-        if (cost < bestCost) {
-          bestCost = cost;
-          bestSplit = split;
+      const roundPool = sorted.slice(0, effectiveCourts * 4);
+
+      if (roundPool.length === 8) {
+        roundPairings = buildBestEightPlayerRound(roundPool);
+      } else if (roundPool.length === 4) {
+        const splits: Array<[[RosterPlayer, RosterPlayer], [RosterPlayer, RosterPlayer]]> = [
+          [
+            [roundPool[0], roundPool[1]],
+            [roundPool[2], roundPool[3]]
+          ],
+          [
+            [roundPool[0], roundPool[2]],
+            [roundPool[1], roundPool[3]]
+          ],
+          [
+            [roundPool[0], roundPool[3]],
+            [roundPool[1], roundPool[2]]
+          ]
+        ];
+        let bestSplit = splits[0];
+        let bestCost = Infinity;
+        for (const split of splits) {
+          const cost =
+            getPartnerPenalty(split[0][0].id, split[0][1].id) +
+            getPartnerPenalty(split[1][0].id, split[1][1].id) +
+            getGenderMismatchPenalty(split[0], split[1]);
+          if (cost < bestCost) {
+            bestCost = cost;
+            bestSplit = split;
+          }
         }
+        roundPairings = [bestSplit];
+      } else {
+        roundPairings = buildGreedyPoolRound(roundPool);
       }
+    }
 
-      const [teamA, teamB] = bestSplit;
+    roundPairings.forEach(([teamA, teamB], c) => {
       for (const p of [...teamA, ...teamB]) {
         playCount.set(p.id, (playCount.get(p.id) || 0) + 1);
       }
@@ -175,7 +340,7 @@ export function generateDoublesSchedule(
         scoreB: 0,
         status: round === 1 ? 'playing' : 'pending'
       });
-    }
+    });
   }
 
   return matches;

@@ -23,9 +23,13 @@ import {
   isH5Preview
 } from '@/platform/cloud';
 import { profileStore, useUserProfile } from '@/store/profileStore';
+import { useActiveTournament } from '@/store/tournamentStore';
+
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 export default function StatsPage() {
   const userProfile = useUserProfile();
+  const activeTournament = useActiveTournament();
   const h5 = isH5Preview();
   const [windowType, setWindowType] = useState<PerformanceWindow>('all');
   const [history, setHistory] = useState<CompletedTournamentSnapshot[]>([]);
@@ -110,6 +114,12 @@ export default function StatsPage() {
     }
   };
 
+  const filteredHistory = useMemo(() => {
+    if (windowType === 'all') return history;
+    const cutoff = Date.now() - THIRTY_DAYS_MS;
+    return history.filter((snap) => snap.finishedAt >= cutoff);
+  }, [history, windowType]);
+
   const playerCandidates = useMemo(() => {
     const names = new Set<string>();
     if (userProfile.nickName?.trim()) {
@@ -117,13 +127,41 @@ export default function StatsPage() {
     }
     for (const snap of history) {
       for (const p of snap.players) {
-        if (p.name) names.add(p.name);
-        if (names.size >= 8) break;
+        if (p.name?.trim()) names.add(p.name.trim());
       }
-      if (names.size >= 8) break;
     }
     return Array.from(names);
   }, [history, userProfile.nickName]);
+
+  const genderByName = useMemo(() => {
+    const map = new Map<string, 'male' | 'female'>();
+    for (const p of activeTournament.players) {
+      const key = String(p.name || '').trim().toLowerCase();
+      if (key && (p.gender === 'male' || p.gender === 'female')) {
+        map.set(key, p.gender);
+      }
+    }
+    for (const snap of history) {
+      for (const p of snap.players) {
+        const key = String(p.name || '').trim().toLowerCase();
+        if (key && !map.has(key) && (p.gender === 'male' || p.gender === 'female')) {
+          map.set(key, p.gender);
+        }
+      }
+    }
+    if (
+      userProfile.nickName?.trim() &&
+      (userProfile.gender === 'male' || userProfile.gender === 'female')
+    ) {
+      map.set(userProfile.nickName.trim().toLowerCase(), userProfile.gender);
+    }
+    return map;
+  }, [activeTournament.players, history, userProfile.nickName, userProfile.gender]);
+
+  const selectedGender = useMemo(() => {
+    const key = String(selectedPlayer || '').trim().toLowerCase();
+    return key ? genderByName.get(key) : undefined;
+  }, [selectedPlayer, genderByName]);
 
   const stats = useMemo(
     () => computePersonalPerformance(history, selectedPlayer, windowType),
@@ -131,6 +169,12 @@ export default function StatsPage() {
   );
 
   const winPct = Math.round(stats.winRate * 100);
+  const winRateColorClass =
+    stats.matchesPlayed === 0
+      ? 'text-court-muted'
+      : winPct >= 50
+      ? 'text-brand-500'
+      : 'text-court-ink';
   const diffLabel = stats.pointDiff > 0 ? `+${stats.pointDiff}` : `${stats.pointDiff}`;
   const avgDiffLabel = stats.avgPointDiff > 0 ? `+${stats.avgPointDiff}` : `${stats.avgPointDiff}`;
   const streakBadge =
@@ -176,7 +220,7 @@ export default function StatsPage() {
             className='w-full whitespace-nowrap no-scrollbar'
           >
             <View className='inline-flex items-center gap-1.5 pr-4 pb-0.5'>
-              {playerCandidates.slice(0, 6).map((name) => (
+              {playerCandidates.map((name) => (
                 <Text
                   key={name}
                   onClick={() => setSelectedPlayer(name)}
@@ -207,8 +251,8 @@ export default function StatsPage() {
                   <Text className='text-[18px] font-bold text-court-ink truncate'>
                     {selectedPlayer || '我的战绩'}
                   </Text>
-                  {selectedPlayer === userProfile.nickName && userProfile.gender !== 'unknown' && (
-                    <GenderBadge gender={userProfile.gender} compact />
+                  {selectedGender && (
+                    <GenderBadge gender={selectedGender} compact />
                   )}
                 </View>
                 <Text className='block mt-0.5 text-[12px] font-medium text-accent-gold'>
@@ -265,7 +309,9 @@ export default function StatsPage() {
           <View className='mt-5 flex items-end justify-between gap-3'>
             <View>
               <Text className='block text-[12px] font-medium text-court-muted'>综合胜率</Text>
-              <Text className='block text-[42px] leading-none font-black text-brand-500 tabular-nums mt-1 tracking-tight'>
+              <Text
+                className={`block text-[42px] leading-none font-black tabular-nums mt-1 tracking-tight ${winRateColorClass}`}
+              >
                 {winPct}%
               </Text>
             </View>
@@ -291,7 +337,10 @@ export default function StatsPage() {
 
           <View className='mt-5 pt-4 border-t border-court-line/60'>
             <View className='flex items-center justify-between text-[11px] text-court-muted mb-2.5'>
-              <Text>近 10 场</Text>
+              <View className='flex items-center gap-1.5'>
+                <Text>近 10 场</Text>
+                <Text className='text-[10px] text-court-muted/75'>最新在左</Text>
+              </View>
               <Text className='tabular-nums text-court-ink font-semibold'>
                 {stats.last10.wins}胜 {stats.last10.losses}负
               </Text>
@@ -336,7 +385,11 @@ export default function StatsPage() {
           </SurfaceCard>
           <SurfaceCard className='p-3.5'>
             <Text className='block text-[11px] font-medium text-court-muted'>场均净胜</Text>
-            <Text className='block mt-1 text-[20px] font-bold text-brand-600 tabular-nums'>
+            <Text
+              className={`block mt-1 text-[20px] font-bold tabular-nums ${
+                stats.avgPointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
+              }`}
+            >
               {avgDiffLabel} 分
             </Text>
           </SurfaceCard>
@@ -395,7 +448,7 @@ export default function StatsPage() {
             title='历史完赛档案'
             right={
               <Text className='text-[12px] font-medium text-court-muted tabular-nums'>
-                {history.length} 场
+                {filteredHistory.length} 场
               </Text>
             }
           />
@@ -403,27 +456,35 @@ export default function StatsPage() {
             <SurfaceCard className='p-4'>
               <Text className='text-[13px] text-court-muted'>加载中...</Text>
             </SurfaceCard>
-          ) : history.length === 0 ? (
+          ) : filteredHistory.length === 0 ? (
             <SurfaceCard className='p-4'>
-              <Text className='text-[13px] text-court-muted'>暂无完赛记录</Text>
+              <Text className='text-[13px] text-court-muted'>
+                {windowType === 'last_30_days' ? '近 30 天暂无完赛记录' : '暂无完赛记录'}
+              </Text>
             </SurfaceCard>
           ) : (
             <SurfaceCard className='overflow-hidden'>
-              {history.map((snap, idx) => (
+              {filteredHistory.map((snap, idx) => (
                 <View
                   key={snap.id}
                   onClick={() => openDetail(snap.id)}
                   className={`px-4 py-3.5 flex items-center justify-between gap-3 active:bg-court-soft/80 transition-colors ${
-                    idx > 0 ? 'border-t border-court-line/70' : ''
+                    idx > 0 ? 'border-t border-court-line/60' : ''
                   }`}
                 >
                   <View className='min-w-0 flex-1'>
                     <Text className='block text-[15px] font-semibold text-court-ink truncate'>
                       {snap.name}
                     </Text>
-                    <Text className='block mt-0.5 text-[12px] text-court-muted tabular-nums'>
-                      {snap.modeLabel} · {snap.pointsPerGame}分制 · {snap.matches.length}局 · {snap.updatedAtLabel}
-                    </Text>
+                    <View className='mt-1 flex items-center gap-1.5 text-[12px] text-court-muted tabular-nums flex-wrap'>
+                      <Text className='whitespace-nowrap'>{snap.modeLabel}</Text>
+                      <Text>·</Text>
+                      <Text className='whitespace-nowrap'>{snap.pointsPerGame}分制</Text>
+                      <Text>·</Text>
+                      <Text className='whitespace-nowrap'>{snap.matches.length}局</Text>
+                      <Text>·</Text>
+                      <Text className='whitespace-nowrap'>{snap.updatedAtLabel}</Text>
+                    </View>
                   </View>
                   <Text className='text-[12px] font-semibold text-brand-600 flex-shrink-0 whitespace-nowrap'>
                     详情 →

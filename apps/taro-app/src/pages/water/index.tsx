@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Input } from '@tarojs/components';
+import { View, Text, Input, ScrollView } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import {
@@ -16,102 +16,169 @@ import {
 import { isH5Preview } from '@/platform/cloud';
 import { useActiveTournament } from '@/store/tournamentStore';
 
+interface PersistedWaterState {
+  entries: WaterEntry[];
+  extraPlayers: WaterPlayer[];
+}
+
+function createInitialH5Entries(basePlayers: WaterPlayer[], h5: boolean): WaterEntry[] {
+  if (!h5 || basePlayers.length < 4) return [];
+  return [
+    {
+      id: 'w_init_1',
+      winners: basePlayers.slice(0, 2).map((p) => p.id),
+      losers: basePlayers.slice(2, 4).map((p) => p.id),
+      stake: 1,
+      note: '首局热身',
+      createdAt: Date.now() - 600000
+    }
+  ];
+}
+
+function loadWaterStateForKey(
+  key: string,
+  basePlayers: WaterPlayer[],
+  h5: boolean
+): PersistedWaterState {
+  try {
+    const saved = Taro.getStorageSync(key);
+    if (Array.isArray(saved)) {
+      return { entries: saved as WaterEntry[], extraPlayers: [] };
+    }
+    if (saved && typeof saved === 'object') {
+      const obj = saved as Partial<PersistedWaterState>;
+      const entries = Array.isArray(obj.entries) ? obj.entries : [];
+      const extraPlayers = Array.isArray(obj.extraPlayers)
+        ? obj.extraPlayers.filter(
+            (p): p is WaterPlayer =>
+              Boolean(p && typeof p.id === 'string' && typeof p.name === 'string')
+          )
+        : [];
+      return { entries, extraPlayers };
+    }
+  } catch {
+    // ignore storage read error
+  }
+  return {
+    entries: createInitialH5Entries(basePlayers, h5),
+    extraPlayers: []
+  };
+}
+
 export default function WaterPage() {
   const tournament = useActiveTournament();
   const h5 = isH5Preview();
-  const [extraPlayers, setExtraPlayers] = useState<WaterPlayer[]>([]);
-  const [newPlayerName, setNewPlayerName] = useState('');
-  const seqRef = useRef(0);
-
-  const players: WaterPlayer[] = useMemo(() => {
-    const base = tournament.players.map((p) => ({ id: p.id, name: p.name }));
-    const seen = new Set(base.map((p) => p.id));
-    return [...base, ...extraPlayers.filter((p) => !seen.has(p.id))];
-  }, [tournament.players, extraPlayers]);
+  const basePlayers: WaterPlayer[] = useMemo(
+    () => tournament.players.map((p) => ({ id: p.id, name: p.name })),
+    [tournament.players]
+  );
 
   const storageKey = `badminton_v7_water_${tournament.id}`;
   const loadedKeyRef = useRef(storageKey);
+  const seqRef = useRef(0);
 
-  const loadEntriesForKey = (key: string): WaterEntry[] => {
-    try {
-      const saved = Taro.getStorageSync(key);
-      if (Array.isArray(saved)) return saved as WaterEntry[];
-    } catch {
-      // ignore
-    }
-    if (!h5 || players.length < 4) return [];
-    return [
-      {
-        id: 'w_init_1',
-        winners: players.slice(0, 2).map((p) => p.id),
-        losers: players.slice(2, 4).map((p) => p.id),
-        stake: 1,
-        note: '首局热身',
-        createdAt: Date.now() - 600000
-      }
-    ];
-  };
+  const initialState = useMemo(
+    () => loadWaterStateForKey(storageKey, basePlayers, h5),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
 
-  const [entries, setEntries] = useState<WaterEntry[]>(() => loadEntriesForKey(storageKey));
+  const [entries, setEntries] = useState<WaterEntry[]>(initialState.entries);
+  const [extraPlayers, setExtraPlayers] = useState<WaterPlayer[]>(initialState.extraPlayers);
+  const [newPlayerName, setNewPlayerName] = useState('');
+  const [winners, setWinners] = useState<string[]>([]);
+  const [losers, setLosers] = useState<string[]>([]);
+  const [stake, setStake] = useState(1);
+
+  const players: WaterPlayer[] = useMemo(() => {
+    const seen = new Set(basePlayers.map((p) => p.id));
+    return [...basePlayers, ...extraPlayers.filter((p) => !seen.has(p.id))];
+  }, [basePlayers, extraPlayers]);
 
   useEffect(() => {
     if (loadedKeyRef.current !== storageKey) {
       loadedKeyRef.current = storageKey;
-      setEntries(loadEntriesForKey(storageKey));
-      setWinners(players.slice(0, Math.min(2, players.length)).map((p) => p.id));
-      setLosers(players.slice(2, Math.min(4, players.length)).map((p) => p.id));
+      const next = loadWaterStateForKey(storageKey, basePlayers, h5);
+      setEntries(next.entries);
+      setExtraPlayers(next.extraPlayers);
+      setWinners([]);
+      setLosers([]);
       return;
     }
     try {
-      Taro.setStorageSync(storageKey, entries);
+      const payload: PersistedWaterState = { entries, extraPlayers };
+      Taro.setStorageSync(storageKey, payload);
     } catch {
-      // ignore
+      // ignore storage write error
     }
-  }, [storageKey, entries]);
-
-  const [winners, setWinners] = useState<string[]>(() =>
-    players.slice(0, 2).map((p) => p.id)
-  );
-  const [losers, setLosers] = useState<string[]>(() =>
-    players.slice(2, 4).map((p) => p.id)
-  );
-  const [stake, setStake] = useState(1);
+  }, [storageKey, entries, extraPlayers, basePlayers, h5]);
 
   const handleAddWaterPlayer = () => {
     const clean = newPlayerName.trim();
     if (!clean) return;
-    if (players.some((p) => p.name.trim().toLowerCase() === clean.toLowerCase())) {
+    if (
+      players.some(
+        (p) => String(p.name || '').trim().toLowerCase() === clean.toLowerCase()
+      )
+    ) {
       Taro.showToast({ title: '该球友已在名单中', icon: 'none' });
       return;
     }
     seqRef.current += 1;
-    setExtraPlayers((prev) => [...prev, { id: `wp_${Date.now()}_${seqRef.current}`, name: clean }]);
+    setExtraPlayers((prev) => [
+      ...prev,
+      { id: `wp_${Date.now()}_${seqRef.current}`, name: clean }
+    ]);
     setNewPlayerName('');
   };
 
-  const balances = useMemo(() => computeWaterBalances(players, entries), [players, entries]);
+  const balances = useMemo(
+    () => computeWaterBalances(players, entries),
+    [players, entries]
+  );
   const nameById = useMemo(
     () => new Map(players.map((p) => [p.id, p.name])),
     [players]
   );
 
   const togglePick = (id: string, side: 'winner' | 'loser') => {
+    const playerName = nameById.get(id) || '该球友';
     if (side === 'winner') {
-      setLosers((prev) => prev.filter((x) => x !== id));
+      if (losers.includes(id)) {
+        Taro.showToast({ title: `「${playerName}」已选为负方，请先取消`, icon: 'none' });
+        return;
+      }
       setWinners((prev) =>
         prev.includes(id) ? prev.filter((x) => x !== id) : [...prev.slice(-1), id]
       );
     } else {
-      setWinners((prev) => prev.filter((x) => x !== id));
+      if (winners.includes(id)) {
+        Taro.showToast({ title: `「${playerName}」已选为胜方，请先取消`, icon: 'none' });
+        return;
+      }
       setLosers((prev) =>
         prev.includes(id) ? prev.filter((x) => x !== id) : [...prev.slice(-1), id]
       );
     }
   };
 
+  const handleReuseLast = () => {
+    const latest = entries[0];
+    if (!latest) return;
+    const validIds = new Set(players.map((p) => p.id));
+    const nextWinners = latest.winners.filter((id) => validIds.has(id)).slice(0, 2);
+    const nextLosers = latest.losers
+      .filter((id) => validIds.has(id) && !nextWinners.includes(id))
+      .slice(0, 2);
+    setWinners(nextWinners);
+    setLosers(nextLosers);
+    setStake(latest.stake);
+    Taro.showToast({ title: '已沿用上局阵容', icon: 'none' });
+  };
+
   const handleRecord = () => {
     if (winners.length === 0 || losers.length === 0 || winners.length !== losers.length) {
-      Taro.showToast({ title: '请分别选等额胜方与负方（1v1 或 2v2）', icon: 'none' });
+      Taro.showToast({ title: '请各选 1 人或 2 人（1v1 / 2v2）', icon: 'none' });
       return;
     }
     seqRef.current += 1;
@@ -125,6 +192,8 @@ export default function WaterPage() {
       },
       ...prev
     ]);
+    setWinners([]);
+    setLosers([]);
     Taro.showToast({ title: `已记 +${stake} 瓶`, icon: 'success' });
   };
 
@@ -140,7 +209,7 @@ export default function WaterPage() {
       title: '确认清空水账',
       content: `确定要清空当前 ${entries.length} 笔打水记录吗？此操作不可撤销。`,
       confirmText: '确认清空',
-      confirmColor: '#DC2626',
+      confirmColor: '#FF3B30',
       success: (res) => {
         if (res.confirm) {
           setEntries([]);
@@ -158,15 +227,18 @@ export default function WaterPage() {
     });
   };
 
+  const canRecord =
+    winners.length > 0 && losers.length > 0 && winners.length === losers.length;
+
   return (
     <View className='min-h-screen bg-court-bg safe-bottom'>
       <SafeNavBar title='独立打水记账' showBack />
 
-      <View className='px-4 pt-2 space-y-4'>
-        {/* 净胜瓶数总览 */}
-        <SurfaceCard variant='hero' className='p-5 space-y-3.5 reveal reveal-1'>
+      <View className='px-4 pt-2 space-y-3.5'>
+        {/* 顶部紧凑实时净额快览条 */}
+        <SurfaceCard className='px-4 py-3 space-y-2.5 reveal reveal-1'>
           <View className='flex items-center justify-between gap-2'>
-            <Text className='text-[16px] font-bold text-court-ink tabular-nums'>
+            <Text className='text-[14px] font-bold text-court-ink tabular-nums'>
               水账 · {entries.length} 笔
             </Text>
             <View className='flex items-center gap-2 flex-shrink-0'>
@@ -187,6 +259,180 @@ export default function WaterPage() {
             </View>
           </View>
 
+          <ScrollView
+            scrollX
+            enableFlex
+            showScrollbar={false}
+            className='w-full whitespace-nowrap no-scrollbar'
+          >
+            <View className='inline-flex items-center gap-1.5 pr-2'>
+              {balances.map((row) => (
+                <View
+                  key={`pill_${row.id}`}
+                  className='px-2.5 py-1 rounded-full bg-court-soft inline-flex items-center gap-1.5 flex-shrink-0'
+                >
+                  <Text className='text-[12px] font-semibold text-court-ink whitespace-nowrap'>
+                    {row.name}
+                  </Text>
+                  <Text
+                    className={`text-[12px] font-bold tabular-nums whitespace-nowrap ${
+                      row.netBottles > 0
+                        ? 'text-brand-600'
+                        : row.netBottles < 0
+                        ? 'text-accent-rose'
+                        : 'text-court-muted'
+                    }`}
+                  >
+                    {row.netBottles > 0 ? `+${row.netBottles}` : row.netBottles}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </ScrollView>
+        </SurfaceCard>
+
+        {/* 首屏核心：快记一局 */}
+        <SurfaceCard variant='hero' className='p-4 space-y-3.5 reveal reveal-2'>
+          <View className='flex items-center justify-between gap-2'>
+            <Text className='text-[16px] font-bold text-court-ink'>快记一局</Text>
+            <View className='flex items-center gap-1.5'>
+              {[1, 2, 3].map((n) => (
+                <Text
+                  key={n}
+                  onClick={() => setStake(n)}
+                  className={`px-3 py-1 rounded-full text-[12px] font-bold tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
+                    stake === n
+                      ? 'bg-brand-500 text-white shadow-card'
+                      : 'bg-court-soft text-court-muted'
+                  }`}
+                >
+                  {n}瓶
+                </Text>
+              ))}
+            </View>
+          </View>
+
+          <View className='space-y-2'>
+            <View className='flex items-center justify-between'>
+              <Text className='text-[12px] font-bold text-brand-700 tabular-nums'>
+                胜方（+{stake}瓶）
+              </Text>
+              <Text className='text-[11px] font-medium text-court-muted tabular-nums'>
+                已选 {winners.length}/2
+              </Text>
+            </View>
+            <View className='grid grid-cols-4 gap-1.5'>
+              {players.map((p) => {
+                const active = winners.includes(p.id);
+                const disabledByOpposite = losers.includes(p.id);
+                return (
+                  <View
+                    key={`w_${p.id}`}
+                    onClick={() => togglePick(p.id, 'winner')}
+                    className={`px-1.5 py-2 rounded-full flex items-center justify-center gap-0.5 transition-all duration-150 active:scale-95 ${
+                      active
+                        ? 'bg-brand-500 text-white shadow-card'
+                        : disabledByOpposite
+                        ? 'bg-court-soft/60 text-court-muted/55'
+                        : 'bg-court-soft text-court-ink'
+                    }`}
+                  >
+                    <Text className='text-[12px] font-bold truncate'>
+                      {active ? `✓ ${p.name}` : p.name}
+                    </Text>
+                    {disabledByOpposite && (
+                      <Text className='text-[9px] font-bold px-1 py-0.5 rounded bg-rose-50 text-accent-rose leading-none flex-shrink-0'>
+                        负
+                      </Text>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+
+          <View className='space-y-2'>
+            <View className='flex items-center justify-between'>
+              <Text className='text-[12px] font-bold text-accent-rose tabular-nums'>
+                负方（-{stake}瓶）
+              </Text>
+              <Text className='text-[11px] font-medium text-court-muted tabular-nums'>
+                已选 {losers.length}/2
+              </Text>
+            </View>
+            <View className='grid grid-cols-4 gap-1.5'>
+              {players.map((p) => {
+                const active = losers.includes(p.id);
+                const disabledByOpposite = winners.includes(p.id);
+                return (
+                  <View
+                    key={`l_${p.id}`}
+                    onClick={() => togglePick(p.id, 'loser')}
+                    className={`px-1.5 py-2 rounded-full flex items-center justify-center gap-0.5 transition-all duration-150 active:scale-95 ${
+                      active
+                        ? 'bg-accent-rose text-white shadow-card'
+                        : disabledByOpposite
+                        ? 'bg-court-soft/60 text-court-muted/55'
+                        : 'bg-court-soft text-court-ink'
+                    }`}
+                  >
+                    <Text className='text-[12px] font-bold truncate'>
+                      {active ? `✕ ${p.name}` : p.name}
+                    </Text>
+                    {disabledByOpposite && (
+                      <Text className='text-[9px] font-bold px-1 py-0.5 rounded bg-brand-50 text-brand-700 leading-none flex-shrink-0'>
+                        胜
+                      </Text>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+
+          <View className='space-y-2 pt-1'>
+            <View className='flex items-center gap-2'>
+              <AppButton
+                size='md'
+                primaryCta
+                className={`flex-1 ${canRecord ? '' : 'opacity-90'}`}
+                onClick={handleRecord}
+              >
+                记一笔（±{stake} 瓶）
+              </AppButton>
+              {entries.length > 0 && (
+                <AppButton
+                  variant='ghost'
+                  size='md'
+                  className='w-[76px]'
+                  onClick={handleUndo}
+                >
+                  撤销
+                </AppButton>
+              )}
+            </View>
+
+            {entries.length > 0 && (
+              <View className='flex items-center justify-between pt-0.5'>
+                <Text className='text-[11px] text-court-muted truncate'>
+                  {canRecord
+                    ? `已就绪：${winners.length}v${losers.length}`
+                    : '点选胜负方后记账，或一键沿用上局'}
+                </Text>
+                <Text
+                  onClick={handleReuseLast}
+                  className='px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-semibold whitespace-nowrap flex-shrink-0 active:opacity-70'
+                >
+                  沿用上局
+                </Text>
+              </View>
+            )}
+          </View>
+        </SurfaceCard>
+
+        {/* 净额总账榜 + 临时加人 */}
+        <SurfaceCard className='p-4 space-y-3 reveal reveal-3'>
+          <Text className='block text-[15px] font-bold text-court-ink'>净额总账</Text>
           <View className='grid grid-cols-2 gap-2'>
             {balances.map((row) => (
               <View
@@ -216,131 +462,44 @@ export default function WaterPage() {
               placeholder='添加打水球友'
               onInput={(e) => setNewPlayerName(e.detail.value)}
               onConfirm={handleAddWaterPlayer}
-              className='flex-1 h-[36px] px-3.5 rounded-full bg-court-soft text-[13px] text-court-ink'
+              className='flex-1 h-[38px] px-3.5 rounded-full bg-court-soft text-[13px] text-court-ink'
             />
             <Text
               onClick={handleAddWaterPlayer}
-              className='px-3.5 h-[36px] leading-[36px] rounded-full bg-court-ink text-white text-[12px] font-semibold whitespace-nowrap active:opacity-80'
+              className='px-3.5 h-[38px] leading-[38px] rounded-full bg-court-ink text-white text-[12px] font-semibold whitespace-nowrap active:opacity-80'
             >
               + 加人
             </Text>
           </View>
         </SurfaceCard>
 
-        {/* 极速记一笔 */}
-        <SurfaceCard className='p-4 space-y-3.5 reveal reveal-2'>
-          <View className='flex items-center justify-between'>
-            <Text className='text-[15px] font-extrabold text-court-ink'>快记一局</Text>
-            <View className='flex items-center gap-1.5'>
-              {[1, 2, 3].map((n) => (
-                <Text
-                  key={n}
-                  onClick={() => setStake(n)}
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold border tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
-                    stake === n
-                      ? 'bg-brand-500 text-white border-brand-500 shadow-card'
-                      : 'bg-court-soft text-court-muted border-court-line'
-                  }`}
-                >
-                  {n}瓶
-                </Text>
-              ))}
-            </View>
-          </View>
-
-          <View className='space-y-2'>
-            <Text className='block text-[11px] font-bold text-brand-700 tabular-nums'>
-              胜方（+{stake}瓶，最多选 2 人）
-            </Text>
-            <View className='grid grid-cols-4 gap-1.5'>
-              {players.map((p) => {
-                const active = winners.includes(p.id);
-                return (
-                  <Text
-                    key={`w_${p.id}`}
-                    onClick={() => togglePick(p.id, 'winner')}
-                    className={`px-1.5 py-1.5 text-center rounded-full text-[12px] font-bold border truncate transition-all duration-150 active:scale-95 ${
-                      active
-                        ? 'bg-brand-500 text-white border-brand-500 shadow-card'
-                        : 'bg-court-soft text-court-ink border-court-line'
-                    }`}
-                  >
-                    {active ? `✓ ${p.name}` : p.name}
-                  </Text>
-                );
-              })}
-            </View>
-          </View>
-
-          <View className='space-y-2'>
-            <Text className='block text-[11px] font-bold text-accent-rose tabular-nums'>
-              负方（-{stake}瓶，最多选 2 人）
-            </Text>
-            <View className='grid grid-cols-4 gap-1.5'>
-              {players.map((p) => {
-                const active = losers.includes(p.id);
-                return (
-                  <Text
-                    key={`l_${p.id}`}
-                    onClick={() => togglePick(p.id, 'loser')}
-                    className={`px-1.5 py-1.5 text-center rounded-full text-[12px] font-bold border truncate transition-all duration-150 active:scale-95 ${
-                      active
-                        ? 'bg-accent-rose text-white border-accent-rose shadow-card'
-                        : 'bg-court-soft text-court-ink border-court-line'
-                    }`}
-                  >
-                    {active ? `✕ ${p.name}` : p.name}
-                  </Text>
-                );
-              })}
-            </View>
-          </View>
-
-          <View className='flex items-center gap-2.5 pt-1'>
-            <AppButton
-              size='md'
-              primaryCta
-              className='flex-1'
-              onClick={handleRecord}
-            >
-              记一笔（±{stake} 瓶）
-            </AppButton>
-            {entries.length > 0 && (
-              <AppButton
-                variant='ghost'
-                size='md'
-                className='w-[84px]'
-                onClick={handleUndo}
-              >
-                撤销
-              </AppButton>
-            )}
-          </View>
-        </SurfaceCard>
-
         {/* 流水记录 */}
         {entries.length > 0 && (
-          <View className='space-y-2.5 reveal reveal-3'>
+          <View className='space-y-2.5'>
             <SectionHeader title='最近流水' />
-            {entries.slice(0, 6).map((e, idx) => (
-              <SurfaceCard
-                key={e.id}
-                className='px-4 py-3 flex items-center justify-between gap-2'
-              >
-                <View className='min-w-0 flex-1'>
-                  <Text className='block text-[13px] font-extrabold text-court-ink truncate'>
-                    {e.winners.map((id) => nameById.get(id) || id).join(' / ')} 胜{' '}
-                    {e.losers.map((id) => nameById.get(id) || id).join(' / ')}
-                  </Text>
-                  <Text className='block text-[11px] text-court-muted mt-0.5 tabular-nums'>
-                    第 {entries.length - idx} 笔{e.note ? ` · ${e.note}` : ''}
+            <SurfaceCard className='overflow-hidden'>
+              {entries.slice(0, 8).map((e, idx) => (
+                <View
+                  key={e.id}
+                  className={`px-4 py-3 flex items-center justify-between gap-2 ${
+                    idx > 0 ? 'border-t border-court-line/60' : ''
+                  }`}
+                >
+                  <View className='min-w-0 flex-1'>
+                    <Text className='block text-[13px] font-bold text-court-ink truncate'>
+                      {e.winners.map((id) => nameById.get(id) || id).join(' / ')} 胜{' '}
+                      {e.losers.map((id) => nameById.get(id) || id).join(' / ')}
+                    </Text>
+                    <Text className='block text-[11px] text-court-muted mt-0.5 tabular-nums'>
+                      第 {entries.length - idx} 笔{e.note ? ` · ${e.note}` : ''}
+                    </Text>
+                  </View>
+                  <Text className='px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 text-[12px] font-bold flex-shrink-0 tabular-nums whitespace-nowrap'>
+                    ±{e.stake} 瓶
                   </Text>
                 </View>
-                <Text className='px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 text-[12px] font-extrabold flex-shrink-0 tabular-nums whitespace-nowrap'>
-                  ±{e.stake} 瓶
-                </Text>
-              </SurfaceCard>
-            ))}
+              ))}
+            </SurfaceCard>
           </View>
         )}
       </View>

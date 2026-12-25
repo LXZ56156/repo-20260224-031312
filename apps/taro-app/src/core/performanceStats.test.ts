@@ -131,4 +131,35 @@ describe('performanceStats', () => {
     expect(text).toContain('100%');
     expect(text).toContain('陈思琪');
   });
+
+  it('ranks high-sample consistent partners ahead of 1-game 100% flukes via smoothed confidence', () => {
+    const snap: CompletedTournamentSnapshot = {
+      id: 't_synergy',
+      name: '周六搭档检验局',
+      mode: 'multi_rotate',
+      modeLabel: '多人轮转',
+      courtCount: 1,
+      pointsPerGame: 21,
+      finishedAt: NOW - DAY,
+      updatedAtLabel: '12-13 已完赛',
+      players: P,
+      matches: [
+        // 1 game, 100% (+6) with 阿杰
+        { id: 's1', round: 1, court: 1, teamA: [P[0], P[2]], teamB: [P[1], P[3]], scoreA: 21, scoreB: 15, status: 'finished' },
+        // 5 games, 4 wins 1 loss (80%, +14) with 陈思琪
+        { id: 's2', round: 2, court: 1, teamA: [P[0], P[1]], teamB: [P[2], P[3]], scoreA: 21, scoreB: 16, status: 'finished' },
+        { id: 's3', round: 3, court: 1, teamA: [P[0], P[1]], teamB: [P[2], P[3]], scoreA: 21, scoreB: 17, status: 'finished' },
+        { id: 's4', round: 4, court: 1, teamA: [P[0], P[1]], teamB: [P[2], P[3]], scoreA: 21, scoreB: 18, status: 'finished' },
+        { id: 's5', round: 5, court: 1, teamA: [P[0], P[1]], teamB: [P[2], P[3]], scoreA: 21, scoreB: 17, status: 'finished' },
+        { id: 's6', round: 6, court: 1, teamA: [P[0], P[1]], teamB: [P[2], P[3]], scoreA: 19, scoreB: 21, status: 'finished' }
+      ]
+    };
+
+    const stats = computePersonalPerformance([snap], '林子轩', 'all', NOW);
+    expect(stats.partnerSynergy[0].partnerName).toBe('陈思琪');
+    expect(stats.partnerSynergy[0].matches).toBe(5);
+    expect(stats.partnerSynergy[0].pointDiff).toBe(14);
+    expect(stats.partnerSynergy[1].partnerName).toBe('阿杰');
+    expect(stats.partnerSynergy[1].matches).toBe(1);
+  });
 });

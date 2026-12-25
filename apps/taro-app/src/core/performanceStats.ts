@@ -217,13 +217,16 @@ export function computePersonalPerformance(
   }
   base.bestWinStreak = best;
 
-  // Partner synergy sorted by winRate desc, matches desc, pointDiff desc
+  // Partner synergy sorted by Laplace-smoothed confidence score desc, then winRate, matches, pointDiff
+  const confidenceScore = (p: { wins: number; matches: number }) => (p.wins + 1) / (p.matches + 2);
   base.partnerSynergy = Array.from(partnerMap.values())
     .map((p) => ({
       ...p,
       winRate: p.matches > 0 ? Number((p.wins / p.matches).toFixed(4)) : 0
     }))
     .sort((a, b) => {
+      const scoreDiff = confidenceScore(b) - confidenceScore(a);
+      if (Math.abs(scoreDiff) > 1e-9) return scoreDiff;
       if (b.winRate !== a.winRate) return b.winRate - a.winRate;
       if (b.matches !== a.matches) return b.matches - a.matches;
       return b.pointDiff - a.pointDiff;
