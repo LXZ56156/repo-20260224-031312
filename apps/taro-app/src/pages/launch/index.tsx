@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useDidShow } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
+import CustomTabBar from '@/custom-tab-bar';
 import { AppButton, SectionHeader, SegmentTabs, SurfaceCard, ToggleSwitch } from '@/components/ui';
 import { cloudCreateTournament, fetchTournamentDetail, isH5Preview } from '@/platform/cloud';
 import { useUserProfile } from '@/store/profileStore';
+import { tabBarStore } from '@/store/tabBarStore';
 import { MODE_LABELS, tournamentStore, type MatchMode } from '@/store/tournamentStore';
 
 const MATCH_MODES: Array<{
@@ -37,6 +39,10 @@ export default function LaunchPage() {
   const [preferMixedDoubles, setPreferMixedDoubles] = useState(true);
   const [showMoreConfig, setShowMoreConfig] = useState(false);
   const [creating, setCreating] = useState(false);
+
+  useDidShow(() => {
+    tabBarStore.setSelected(1);
+  });
 
   const handleCreate = async (mode: MatchMode) => {
     if (creating) return;
@@ -263,6 +269,7 @@ export default function LaunchPage() {
           </SurfaceCard>
         </View>
       </View>
+      {isH5Preview() && <CustomTabBar />}
     </View>
   );
 }

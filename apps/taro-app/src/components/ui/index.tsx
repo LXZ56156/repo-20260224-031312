@@ -161,11 +161,11 @@ export function SegmentTabs<T extends string>({
 
   return (
     <View
-      className={`p-[3px] rounded-full bg-slate-900/[0.07] border border-white/75 backdrop-blur-md ${className}`}
+      className={`p-[3px] rounded-full bg-black/[0.06] ${className}`}
     >
       <View className='relative flex items-center'>
         <View
-          className='seg-indicator absolute top-0 bottom-0 left-0 rounded-full bg-white/88 border border-white shadow-card pointer-events-none'
+          className='seg-indicator absolute top-0 bottom-0 left-0 rounded-full bg-white pointer-events-none'
           style={{
             width: `${100 / count}%`,
             transform: `translateX(${activeIdx * 100}%)`

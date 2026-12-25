@@ -3,9 +3,12 @@
 - **活跃分支**：`v7/taro4`（工作树 `D:\projects\badminton-miniapp\worktrees\v7-taro4`）
 - **线上基线**：`main` 严格锁定 `702625a`（`6.1.2-702625a`，2026-09-14 发布），禁止触碰
 - **当前阶段**：**Milestone 22 已封板（严格遵循 Apple iOS 26 HIG 双层架构：纯净 `#F2F2F7` + `#FFFFFF` 内容层 × 原生 Liquid Glass 悬浮导航层）**
-  - **M22（本轮收敛至 Apple 原厂双层架构）**：
+  - **M22（本轮收敛至 Apple 原厂双层架构 + 微信真机专项根治）**：
     1. **恢复极致干净的内容层**：画布严格回归纯净 `#F2F2F7`（零绿色铺底、零彩色渐变），全站内容卡片回归纯粹 `#FFFFFF` 实白 Apple Card 质感，翡翠绿 `#10B96B` 仅作精准焦点点缀。
-    2. **悬浮导航层原生 iOS 26 Liquid Glass**：保留 `src/index.html` SVG 物理折射光学引擎（`#ios26-liquid-glass` / `#ios26-liquid-dock`），精准用于悬浮药丸 TabBar Dock（纯净无色玻璃 + 45° 镜面高光环 + 柔和悬浮影）、悬浮操作浮岛 `StickyActionBar`、悬浮顶栏与返回/演示玻璃胶囊，内容从下方滑过时自然折射。
+    2. **根治微信真机 3 大渲染缺陷**：
+       - 全站移除 Unicode `♂`/`♀`（iOS 微信下 Apple Symbols 字体基线下沉错位），改用纯几何蓝/红圆点 + 居中 `<View>` 容器（`GenderBadge.tsx`、`lobby`、`stats` 名片编辑器）；
+       - 移除在微信 WebView 下破坏圆角边缘的 `::before { mask-composite: exclude }` 与 `SegmentTabs` 外框锯齿，改用双端抗锯齿内描边阴影；
+       - 正式启用双端原生 `custom-tab-bar`（`src/custom-tab-bar/index.tsx` + `src/store/tabBarStore.ts`），让微信真机底部真正呈现 iOS 26 悬浮药丸毛玻璃 Dock，取代微信原生死白底栏。
   - **M21（`f8234b4`）**：完成骨架屏 `SkeletonCard`、弹簧分段器、领奖台错峰入场与全站防流失打磨：
     1. **Apple iOS 26 Liquid Glass 材质与光晕画布**：升级 `app.css` 与 `SafeNavBar` / `StickyActionBar` / H5 TabBar / 全部卡片与胶囊为饱和液态毛玻璃（`backdrop-filter: saturate(190%~200%) blur(20~28px)` + `1px` 白色高光折射描边 + 内顶光反射），搭配浅云翡翠/天蓝径向光晕画布，横向筛选条采用真正透明羽化 `mask-image` 消除色差接缝。
     2. **UI 原语与动效升级**：新增 `SkeletonCard` GPU 微光骨架屏原语替换 `home` / `stats` / `history-detail` 生硬「加载中...」；升级 `SegmentTabs` 支持 `sm`/`md` 尺寸并接入 `launch` 场地/分制实现 1:1 iOS 弹簧滑块；新增 `.tap-pill` 弹簧触控与领奖台 `.podium-rise-1/2/3` 错峰升起动效。

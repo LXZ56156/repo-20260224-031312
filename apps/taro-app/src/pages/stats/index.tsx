@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Input, ScrollView } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
+import CustomTabBar from '@/custom-tab-bar';
 import { GenderBadge } from '@/components/GenderBadge';
 import {
   AppButton,
@@ -25,6 +26,7 @@ import {
   isH5Preview
 } from '@/platform/cloud';
 import { profileStore, useUserProfile } from '@/store/profileStore';
+import { tabBarStore } from '@/store/tabBarStore';
 import { useActiveTournament } from '@/store/tournamentStore';
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
@@ -73,6 +75,7 @@ export default function StatsPage() {
   }, [loadData]);
 
   useDidShow(() => {
+    tabBarStore.setSelected(2);
     if (mountedRef.current) {
       void loadData(true);
     }
@@ -278,30 +281,42 @@ export default function StatsPage() {
                 placeholder='输入球友昵称'
                 className='h-[38px] px-3 rounded-xl bg-white text-court-ink text-[14px]'
               />
-              <View className='flex items-center justify-between gap-2'>
+              <View className='flex items-center justify-between gap-2 pt-0.5'>
                 <View className='flex items-center gap-2'>
-                  {(['male', 'female'] as const).map((g) => (
-                    <Text
-                      key={g}
-                      onClick={() => setDraftGender(g)}
-                      className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap transition-colors ${
-                        draftGender === g
-                          ? g === 'male'
-                            ? 'bg-accent-blue text-white'
-                            : 'bg-accent-rose text-white'
-                          : 'bg-white text-court-muted'
-                      }`}
-                    >
-                      {g === 'male' ? '♂ 男' : '♀ 女'}
-                    </Text>
-                  ))}
+                  {(['male', 'female'] as const).map((g) => {
+                    const active = draftGender === g;
+                    return (
+                      <View
+                        key={g}
+                        onClick={() => setDraftGender(g)}
+                        className={`h-[34px] px-4 rounded-full inline-flex items-center justify-center gap-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors active:scale-95 ${
+                          active
+                            ? g === 'male'
+                              ? 'bg-accent-blue text-white'
+                              : 'bg-accent-rose text-white'
+                            : 'bg-white text-court-body'
+                        }`}
+                      >
+                        <View
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            active
+                              ? 'bg-white'
+                              : g === 'male'
+                              ? 'bg-accent-blue'
+                              : 'bg-accent-rose'
+                          }`}
+                        />
+                        <Text className='leading-none'>{g === 'male' ? '男' : '女'}</Text>
+                      </View>
+                    );
+                  })}
                 </View>
-                <Text
+                <View
                   onClick={handleSaveProfile}
-                  className='app-btn-primary px-4 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap active:scale-95 transition-transform'
+                  className='app-btn-primary h-[34px] px-5 rounded-full inline-flex items-center justify-center text-[13px] font-semibold whitespace-nowrap active:scale-95 transition-transform'
                 >
-                  {savingProfile ? '保存中...' : '保存'}
-                </Text>
+                  <Text className='leading-none'>{savingProfile ? '保存中...' : '保存'}</Text>
+                </View>
               </View>
             </View>
           )}
@@ -518,6 +533,7 @@ export default function StatsPage() {
           复制个人战绩发群
         </AppButton>
       </View>
+      {h5 && <CustomTabBar />}
     </View>
   );
 }

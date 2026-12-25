@@ -10,6 +10,7 @@ export default defineAppConfig({
     'pages/history-detail/index'
   ],
   tabBar: {
+    custom: true,
     color: '#8E8E93',
     selectedColor: '#10B96B',
     backgroundColor: '#FFFFFF',

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView } from '@tarojs/components';
 import Taro, { useDidShow, usePullDownRefresh, useRouter } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
+import CustomTabBar from '@/custom-tab-bar';
 import {
   AppButton,
   EmptyState,
@@ -25,6 +26,7 @@ import {
   type TournamentSummary
 } from '@/platform/cloud';
 import { useUserProfile } from '@/store/profileStore';
+import { tabBarStore } from '@/store/tabBarStore';
 import { tournamentStore } from '@/store/tournamentStore';
 
 const STATUS_BADGE: Record<TournamentSummary['status'], { label: string; cls: string }> = {
@@ -88,6 +90,7 @@ export default function HomePage() {
   }, [loadTournaments]);
 
   useDidShow(() => {
+    tabBarStore.setSelected(0);
     if (mountedRef.current && !h5) {
       void loadTournaments(true);
     }
@@ -458,6 +461,7 @@ export default function HomePage() {
           </View>
         )}
       </View>
+      {h5 && <CustomTabBar />}
     </View>
   );
 }

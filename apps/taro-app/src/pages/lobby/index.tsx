@@ -418,12 +418,18 @@ export default function LobbyPage() {
           </View>
 
           <View className='mt-3.5 pt-3 border-t border-court-line/70 flex flex-wrap items-center justify-between gap-y-2'>
-            <View className='flex items-center gap-2 text-[12px] tabular-nums'>
+            <View className='flex items-center gap-2.5 text-[12px] tabular-nums'>
               <Text className='font-extrabold text-court-ink'>已报名 {rosterSummary.total} 人</Text>
-              <Text className='text-accent-blue font-bold'>♂ {rosterSummary.male}</Text>
-              <Text className='text-accent-rose font-bold'>♀ {rosterSummary.female}</Text>
+              <View className='inline-flex items-center gap-1'>
+                <View className='w-1.5 h-1.5 rounded-full bg-accent-blue' />
+                <Text className='text-accent-blue font-bold'>男 {rosterSummary.male}</Text>
+              </View>
+              <View className='inline-flex items-center gap-1'>
+                <View className='w-1.5 h-1.5 rounded-full bg-accent-rose' />
+                <Text className='text-accent-rose font-bold'>女 {rosterSummary.female}</Text>
+              </View>
               {rosterSummary.unknown > 0 && (
-                <Text className='text-accent-gold font-bold'>? {rosterSummary.unknown}</Text>
+                <Text className='text-accent-gold font-bold'>待定 {rosterSummary.unknown}</Text>
               )}
             </View>
             <View className='flex items-center gap-2 flex-shrink-0'>
@@ -551,18 +557,20 @@ export default function LobbyPage() {
                 {previewSummary.unknown > 0 && (
                   <View className='flex items-center gap-2 pt-0.5'>
                     <Text className='text-[11px] text-court-muted'>待定快捷设置：</Text>
-                    <Text
+                    <View
                       onClick={() => handleBatchUnknown('male')}
-                      className='text-[11px] font-bold px-2.5 py-1 rounded-full bg-accent-blueSoft text-accent-blue whitespace-nowrap active:opacity-70'
+                      className='inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-accent-blueSoft text-accent-blue whitespace-nowrap active:opacity-70'
                     >
-                      全设 ♂ 男
-                    </Text>
-                    <Text
+                      <View className='w-1.5 h-1.5 rounded-full bg-accent-blue' />
+                      <Text>全设男</Text>
+                    </View>
+                    <View
                       onClick={() => handleBatchUnknown('female')}
-                      className='text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-accent-rose whitespace-nowrap active:opacity-70'
+                      className='inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-accent-rose whitespace-nowrap active:opacity-70'
                     >
-                      全设 ♀ 女
-                    </Text>
+                      <View className='w-1.5 h-1.5 rounded-full bg-accent-rose' />
+                      <Text>全设女</Text>
+                    </View>
                   </View>
                 )}
               </View>
@@ -591,22 +599,22 @@ export default function LobbyPage() {
             placeholder='补录 1 位球友昵称'
             className='flex-1 min-w-0 h-[36px] px-2.5 rounded-control bg-court-soft text-[13px] text-court-ink'
           />
-          <Text
+          <View
             onClick={() => setQuickGender((g) => (g === 'male' ? 'female' : 'male'))}
-            className={`w-[36px] h-[36px] rounded-full flex items-center justify-center text-[13px] font-bold flex-shrink-0 active:scale-95 transition-transform ${
+            className={`w-[36px] h-[36px] rounded-full flex items-center justify-center text-[12px] font-bold flex-shrink-0 active:scale-95 transition-transform ${
               quickGender === 'male'
                 ? 'bg-accent-blueSoft text-accent-blue'
                 : 'bg-rose-50 text-accent-rose'
             }`}
           >
-            {quickGender === 'male' ? '♂' : '♀'}
-          </Text>
-          <Text
+            <Text className='leading-none'>{quickGender === 'male' ? '男' : '女'}</Text>
+          </View>
+          <View
             onClick={handleQuickAddPlayer}
             className='h-[36px] px-3.5 rounded-full bg-brand-50 text-brand-700 flex items-center justify-center text-[12px] font-bold flex-shrink-0 whitespace-nowrap active:scale-95 transition-transform'
           >
-            + 加人
-          </Text>
+            <Text className='leading-none'>+ 加人</Text>
+          </View>
         </SurfaceCard>
 
         {/* 参赛名单 */}

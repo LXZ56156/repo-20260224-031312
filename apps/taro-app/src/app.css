@@ -146,36 +146,17 @@ body::-webkit-scrollbar {
   box-shadow: inset 0 -0.5px 0 rgba(0, 0, 0, 0.06);
 }
 
-/* iOS 26 悬浮液态玻璃操作浮岛（Floating Glass Island） */
+/* iOS 26 悬浮液态玻璃操作浮岛（双端原生抗锯齿，移除破坏 Weapp 圆角的 mask-composite） */
 .ios-glass-bottom {
   bottom: calc(env(safe-area-inset-bottom) + 12px) !important;
-  background: rgba(255, 255, 255, 0.74);
+  background: rgba(255, 255, 255, 0.78);
   -webkit-backdrop-filter: blur(26px) saturate(200%);
-  backdrop-filter: blur(22px) saturate(200%) url(#ios26-liquid-dock);
+  backdrop-filter: blur(24px) saturate(200%);
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
-    inset 0 -0.5px 0.5px rgba(0, 0, 0, 0.04),
-    0 10px 30px rgba(0, 0, 0, 0.09),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 10px 30px rgba(0, 0, 0, 0.1),
     0 2px 6px rgba(0, 0, 0, 0.04);
-}
-
-.ios-glass-bottom::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.98) 0%,
-    rgba(255, 255, 255, 0.35) 35%,
-    rgba(0, 0, 0, 0.05) 60%,
-    rgba(255, 255, 255, 0.85) 100%
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
 }
 
 /* 内容层卡片：纯粹 Apple Card 实白质感，严禁铺绿底或浑浊毛玻璃 */
@@ -200,35 +181,15 @@ body::-webkit-scrollbar {
     0 1px 3px rgba(0, 0, 0, 0.03);
 }
 
-/* 悬浮玻璃胶囊（顶栏返回球、演示胶囊、筛选胶囊） */
+/* 悬浮玻璃胶囊（双端原生抗锯齿，零 mask-composite 锯齿） */
 .ios-glass-pill {
-  position: relative;
-  background: rgba(255, 255, 255, 0.76);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  backdrop-filter: blur(16px) saturate(180%);
+  background: rgba(255, 255, 255, 0.82);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
-    0 2px 10px rgba(0, 0, 0, 0.06),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.92),
+    0 2px 8px rgba(0, 0, 0, 0.05),
     0 0 1px rgba(0, 0, 0, 0.06);
-}
-
-.ios-glass-pill::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.98) 0%,
-    rgba(255, 255, 255, 0.25) 45%,
-    rgba(0, 0, 0, 0.04) 70%,
-    rgba(255, 255, 255, 0.85) 100%
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
 }
 
 /* iOS 26 原生悬浮药丸液态玻璃 TabBar（Floating Liquid Glass Dock） */
@@ -361,10 +322,10 @@ body::-webkit-scrollbar {
 }
 
 .app-btn-ghost {
-  background: rgba(255, 255, 255, 0.82) !important;
+  background: rgba(255, 255, 255, 0.86) !important;
   color: #1C1C1E !important;
-  border: 1px solid rgba(255, 255, 255, 0.9) !important;
   box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.95),
     0 2px 8px rgba(0, 0, 0, 0.05),
     0 0 1px rgba(0, 0, 0, 0.06);
 }
@@ -495,10 +456,10 @@ body::-webkit-scrollbar {
 }
 
 .seg-indicator {
-  background: rgba(255, 255, 255, 0.88) !important;
+  background: #FFFFFF !important;
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.98),
-    0 2px 10px rgba(15, 23, 42, 0.09) !important;
+    0 2px 8px rgba(0, 0, 0, 0.08),
+    0 0 1px rgba(0, 0, 0, 0.05) !important;
   transition: transform 260ms cubic-bezier(0.32, 1.25, 0.56, 1);
 }
 
