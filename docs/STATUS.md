@@ -2,8 +2,12 @@
 
 - **活跃分支**：`v7/taro4`（工作树 `D:\projects\badminton-miniapp\worktrees\v7-taro4`）
 - **线上基线**：`main` 严格锁定 `702625a`（`6.1.2-702625a`，2026-09-14 发布），禁止触碰
-- **当前阶段**：**Milestone 21 已封板（Apple iOS 26 Liquid Glass 液态毛玻璃体系升级、动效跃升与全站防流失打磨）**
-  - **M21（本轮完成 iOS 26 Liquid Glass 全站材质升级 + 防流失闭环）**：
+- **当前阶段**：**Milestone 22 已封板（原生 Apple iOS 26 Liquid Glass 光学折射引擎、45° 双面镜面高光环与悬浮药丸 Dock 全面升级）**
+  - **M22（本轮完成原生 iOS 26 Liquid Glass 光学级重构）**：
+    1. **SVG 物理折射光学引擎（`src/index.html`）**：注入 `#ios26-liquid-glass` 与 `#ios26-liquid-dock`（`feTurbulence` + `feGaussianBlur` + `feDisplacementMap`），Chromium 端实现真实背景像素物理折射，Safari/Weapp 端无缝回退高饱和毛玻璃。
+    2. **45° 双面镜面高光环与高动态光雾画布（`app.css`）**：四重翡翠/冰川蓝/浅紫径向光雾画布 + 全部卡片/胶囊/浮岛 `::before` `mask-composite: exclude` 1.25~1.5px 45° 镜面折射高光环 + 半透明磨砂内凹槽（`.bg-court-soft`）。
+    3. **悬浮液态玻璃 Dock & 浮岛（`app.css` & `ui/index.tsx`）**：H5 底部 3-Tab 升级为 iOS 26 标志性悬浮药丸液态玻璃 Dock（圆角药丸 + 选中态玻璃高亮气泡 + 彻底去除内部 `.weui-tabbar` 白底）；全站 `StickyActionBar` 升级为悬浮液态玻璃操作浮岛（`rounded-[28px]` + 安全区适配）；`SegmentTabs` 升级全圆角液态胶囊滑块。
+  - **M21（`f8234b4`）**：完成骨架屏 `SkeletonCard`、弹簧分段器、领奖台错峰入场与全站防流失打磨：
     1. **Apple iOS 26 Liquid Glass 材质与光晕画布**：升级 `app.css` 与 `SafeNavBar` / `StickyActionBar` / H5 TabBar / 全部卡片与胶囊为饱和液态毛玻璃（`backdrop-filter: saturate(190%~200%) blur(20~28px)` + `1px` 白色高光折射描边 + 内顶光反射），搭配浅云翡翠/天蓝径向光晕画布，横向筛选条采用真正透明羽化 `mask-image` 消除色差接缝。
     2. **UI 原语与动效升级**：新增 `SkeletonCard` GPU 微光骨架屏原语替换 `home` / `stats` / `history-detail` 生硬「加载中...」；升级 `SegmentTabs` 支持 `sm`/`md` 尺寸并接入 `launch` 场地/分制实现 1:1 iOS 弹簧滑块；新增 `.tap-pill` 弹簧触控与领奖台 `.podium-rise-1/2/3` 错峰升起动效。
     3. **全站防用户流失体验补齐**：`match` 全部场次完赛后顶部自动弹出「全部场次已完赛 🎉」一键归档看榜引导，极速录分面板新增「清零」快捷回退；`lobby` 未满 4 人开赛按钮降饱和待就绪态、固搭模式奇数人温和提示「1人待配对」；`water` 新增一键「重选」清空勾选；`aa-calc` 设垫付人即时弹轻 Toast 并升级液态玻璃吸顶汇总条；`stats` 历史为空时提供「去发起」冷启动闭环入口。

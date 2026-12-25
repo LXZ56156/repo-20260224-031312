@@ -9,6 +9,21 @@
   <script><%= htmlWebpackPlugin.options.script %></script>
 </head>
 <body>
+  <!-- Apple iOS 26 Liquid Glass 光学折射 SVG 引擎（Chromium 启用实时位移折射，Safari/Weapp 无缝回退饱和毛玻璃） -->
+  <svg width="0" height="0" style="position:fixed;left:-9999px;top:-9999px;pointer-events:none;visibility:hidden" aria-hidden="true">
+    <defs>
+      <filter id="ios26-liquid-glass" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.009 0.012" numOctaves="2" seed="7" result="noise" />
+        <feGaussianBlur in="noise" stdDeviation="2.5" result="smoothNoise" />
+        <feDisplacementMap in="SourceGraphic" in2="smoothNoise" scale="16" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id="ios26-liquid-dock" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.007 0.014" numOctaves="2" seed="11" result="dockNoise" />
+        <feGaussianBlur in="dockNoise" stdDeviation="3" result="smoothDockNoise" />
+        <feDisplacementMap in="SourceGraphic" in2="smoothDockNoise" scale="24" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
   <div id="app"></div>
 </body>
 </html>

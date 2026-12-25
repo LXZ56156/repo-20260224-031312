@@ -160,10 +160,12 @@ export function SegmentTabs<T extends string>({
   const textCls = size === 'sm' ? 'text-[12px]' : 'text-[13px]';
 
   return (
-    <View className={`p-[3px] rounded-xl bg-slate-900/[0.055] border border-white/65 ${className}`}>
+    <View
+      className={`p-[3px] rounded-full bg-slate-900/[0.07] border border-white/75 backdrop-blur-md ${className}`}
+    >
       <View className='relative flex items-center'>
         <View
-          className='seg-indicator absolute top-0 bottom-0 left-0 rounded-[9px] bg-white/90 border border-white shadow-card pointer-events-none'
+          className='seg-indicator absolute top-0 bottom-0 left-0 rounded-full bg-white/88 border border-white shadow-card pointer-events-none'
           style={{
             width: `${100 / count}%`,
             transform: `translateX(${activeIdx * 100}%)`
@@ -175,7 +177,7 @@ export function SegmentTabs<T extends string>({
             <View
               key={opt.key}
               onClick={() => onChange(opt.key)}
-              className={`relative z-10 flex-1 ${heightCls} rounded-[9px] flex items-center justify-center`}
+              className={`relative z-10 flex-1 ${heightCls} rounded-full flex items-center justify-center`}
             >
               <Text
                 className={`${textCls} tabular-nums whitespace-nowrap transition-colors duration-150 ${
@@ -248,7 +250,7 @@ interface StickyActionBarProps {
 
 export function StickyActionBar({ children }: StickyActionBarProps) {
   return (
-    <View className='fixed left-0 right-0 bottom-0 z-20 ios-glass-bottom px-4 pt-3 safe-bottom-bar'>
+    <View className='fixed left-3 right-3 bottom-3 z-20 rounded-[28px] ios-glass-bottom px-3.5 py-2.5'>
       {children}
     </View>
   );
