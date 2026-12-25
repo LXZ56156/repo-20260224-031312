@@ -189,7 +189,7 @@ export default function HomePage() {
     : 0;
 
   return (
-    <View className='min-h-screen bg-court-bg pb-24'>
+    <View className='min-h-screen bg-court-bg pb-32'>
       <SafeNavBar
         title='羽球轮转助手'
         rightSlot={
@@ -211,7 +211,7 @@ export default function HomePage() {
         }
       />
 
-      <View className='px-4 pt-2 space-y-4'>
+      <View className='px-4 pt-3 flex flex-col gap-5'>
         {h5 && scenarioOpen && (
           <View className='sheet-up flex items-center justify-between px-3.5 py-2.5 rounded-card card-jade-surface'>
             <Text className='text-[12px] text-court-muted font-medium'>预览场景</Text>
@@ -344,7 +344,7 @@ export default function HomePage() {
 
         {/* 我的赛事 · iOS Inset Grouped List */}
         {items.length > 0 && (
-          <View className='space-y-2.5 reveal reveal-3'>
+          <View className='flex flex-col gap-3 reveal reveal-3'>
             <SectionHeader
               title='我的赛事'
               right={
@@ -427,21 +427,44 @@ export default function HomePage() {
                     <View
                       key={t.id}
                       onClick={() => void goTournament(t)}
-                      className={`px-4 py-3.5 flex items-center justify-between gap-3 active:bg-court-soft/80 transition-colors ${
+                      className={`px-4 py-4 flex items-center justify-between gap-3 active:bg-court-soft/80 transition-colors ${
                         idx > 0 ? 'border-t border-court-line/70' : ''
                       }`}
                     >
-                      <View className='min-w-0 flex-1'>
-                        <Text className='block text-[15px] font-semibold text-court-ink truncate'>
-                          {t.name}
-                        </Text>
-                        <Text className='block mt-0.5 text-[12px] text-court-muted tabular-nums truncate'>
-                          {metaParts.join(' · ')}
-                        </Text>
+                      <View className='flex items-center gap-3 min-w-0 flex-1'>
+                        <View
+                          className={`w-9 h-9 rounded-[11px] flex items-center justify-center flex-shrink-0 ${
+                            t.status === 'running'
+                              ? 'bg-brand-50'
+                              : t.status === 'draft'
+                              ? 'bg-amber-50'
+                              : 'bg-court-soft'
+                          }`}
+                        >
+                          {t.status === 'finished' ? (
+                            <Text className='text-[13px] font-bold text-court-muted leading-none'>✓</Text>
+                          ) : (
+                            <View
+                              className={`w-2.5 h-2.5 rounded-full ${
+                                t.status === 'running'
+                                  ? 'bg-brand-500 live-dot'
+                                  : 'bg-accent-amber'
+                              }`}
+                            />
+                          )}
+                        </View>
+                        <View className='min-w-0 flex-1'>
+                          <Text className='block text-[15px] font-semibold text-court-ink truncate'>
+                            {t.name}
+                          </Text>
+                          <Text className='block mt-1 text-[12px] text-court-muted tabular-nums truncate'>
+                            {metaParts.join(' · ')}
+                          </Text>
+                        </View>
                       </View>
                       <View className='flex items-center gap-1.5 flex-shrink-0'>
                         <Text
-                          className={`text-[11px] font-semibold whitespace-nowrap ${
+                          className={`text-[12px] font-semibold whitespace-nowrap ${
                             t.status === 'running'
                               ? 'text-brand-600'
                               : t.status === 'finished'
@@ -451,7 +474,7 @@ export default function HomePage() {
                         >
                           {STATUS_BADGE[t.status].label}
                         </Text>
-                        <Text className='text-[16px] text-court-muted/60 leading-none'>›</Text>
+                        <Text className='text-[16px] text-court-muted/50 leading-none'>›</Text>
                       </View>
                     </View>
                   );

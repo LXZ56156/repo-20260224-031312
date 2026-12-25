@@ -199,10 +199,10 @@ export default function StatsPage() {
   };
 
   return (
-    <View className='min-h-screen bg-court-bg pb-24'>
+    <View className='min-h-screen bg-court-bg pb-32'>
       <SafeNavBar title='我的' />
 
-      <View className='px-4 pt-2 space-y-4'>
+      <View className='px-4 pt-3 flex flex-col gap-4'>
         <SegmentTabs
           value={windowType}
           onChange={setWindowType}
@@ -384,51 +384,51 @@ export default function StatsPage() {
           </View>
         </SurfaceCard>
 
-        {/* 4 格核心指标（纯白无边框） */}
-        <View className='grid grid-cols-2 gap-2.5'>
-          <SurfaceCard className='p-3.5'>
-            <Text className='block text-[11px] font-medium text-court-muted'>完赛球局</Text>
-            <Text className='block mt-1 text-[20px] font-bold text-court-ink tabular-nums'>
-              {stats.tournamentsCompleted} 场
+        {/* 4 格核心指标（瓷釉立体浮卡） */}
+        <View className='grid grid-cols-2 gap-3'>
+          <SurfaceCard className='p-4'>
+            <Text className='block text-[12px] font-medium text-court-muted'>完赛球局</Text>
+            <Text className='block mt-1.5 text-[24px] font-black text-court-ink tabular-nums tracking-tight'>
+              {stats.tournamentsCompleted} <Text className='text-[14px] font-bold text-court-muted'>场</Text>
             </Text>
           </SurfaceCard>
-          <SurfaceCard className='p-3.5'>
-            <Text className='block text-[11px] font-medium text-court-muted'>累计对局</Text>
-            <Text className='block mt-1 text-[20px] font-bold text-court-ink tabular-nums'>
-              {stats.matchesPlayed} 局
+          <SurfaceCard className='p-4'>
+            <Text className='block text-[12px] font-medium text-court-muted'>累计对局</Text>
+            <Text className='block mt-1.5 text-[24px] font-black text-court-ink tabular-nums tracking-tight'>
+              {stats.matchesPlayed} <Text className='text-[14px] font-bold text-court-muted'>局</Text>
             </Text>
           </SurfaceCard>
-          <SurfaceCard className='p-3.5'>
-            <Text className='block text-[11px] font-medium text-court-muted'>场均净胜</Text>
+          <SurfaceCard className='p-4'>
+            <Text className='block text-[12px] font-medium text-court-muted'>场均净胜</Text>
             <Text
-              className={`block mt-1 text-[20px] font-bold tabular-nums ${
+              className={`block mt-1.5 text-[24px] font-black tabular-nums tracking-tight ${
                 stats.avgPointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
               }`}
             >
-              {avgDiffLabel} 分
+              {avgDiffLabel} <Text className='text-[14px] font-bold'>分</Text>
             </Text>
           </SurfaceCard>
-          <SurfaceCard className='p-3.5'>
-            <Text className='block text-[11px] font-medium text-court-muted'>最高连胜</Text>
-            <Text className='block mt-1 text-[20px] font-bold text-court-ink tabular-nums'>
-              {stats.bestWinStreak} 连胜
+          <SurfaceCard className='p-4'>
+            <Text className='block text-[12px] font-medium text-court-muted'>最高连胜</Text>
+            <Text className='block mt-1.5 text-[24px] font-black text-court-ink tabular-nums tracking-tight'>
+              {stats.bestWinStreak} <Text className='text-[14px] font-bold text-court-muted'>连胜</Text>
             </Text>
           </SurfaceCard>
         </View>
 
         {/* 黄金搭档 */}
-        <SurfaceCard className='p-4 space-y-3'>
+        <SurfaceCard className='p-5 flex flex-col gap-4'>
           <Text className='block text-[15px] font-bold text-court-ink'>黄金搭档</Text>
           {stats.partnerSynergy.length === 0 ? (
             <Text className='block text-[13px] text-court-muted py-1'>暂无双打合拍记录</Text>
           ) : (
-            <View className='space-y-3'>
+            <View className='flex flex-col gap-3.5'>
               {stats.partnerSynergy.slice(0, 3).map((p, idx) => {
                 const pPct = Math.round(p.winRate * 100);
                 const pLow = pPct < 50;
                 const pDiff = p.pointDiff > 0 ? `+${p.pointDiff}` : `${p.pointDiff}`;
                 return (
-                  <View key={p.partnerName} className='space-y-1.5'>
+                  <View key={p.partnerName} className='flex flex-col gap-2'>
                     <View className='flex items-center justify-between gap-2'>
                       <View className='flex items-center gap-2 min-w-0 flex-1'>
                         <Text className='text-[12px] font-bold text-court-muted w-[18px] tabular-nums'>
@@ -459,7 +459,7 @@ export default function StatsPage() {
                         </Text>
                       </Text>
                     </View>
-                    <View className='h-[5px] rounded-full bg-court-soft overflow-hidden'>
+                    <View className='h-[6px] rounded-full bg-court-soft overflow-hidden'>
                       <View
                         className={`h-full rounded-full ${
                           pLow ? 'bg-court-muted/50' : 'bg-brand-500'
@@ -475,7 +475,7 @@ export default function StatsPage() {
         </SurfaceCard>
 
         {/* 历史完赛档案 · iOS Inset Grouped List */}
-        <View className='space-y-2.5'>
+        <View className='flex flex-col gap-3'>
           <SectionHeader
             title='历史完赛档案'
             right={
@@ -506,7 +506,7 @@ export default function StatsPage() {
                 <View
                   key={snap.id}
                   onClick={() => openDetail(snap.id)}
-                  className={`px-4 py-3.5 flex items-center justify-between gap-3 active:bg-court-soft/80 transition-colors ${
+                  className={`px-4 py-4 flex items-center justify-between gap-3 active:bg-court-soft/80 transition-colors ${
                     idx > 0 ? 'border-t border-court-line/60' : ''
                   }`}
                 >
@@ -529,9 +529,11 @@ export default function StatsPage() {
             </SurfaceCard>
           )}
         </View>
-        <AppButton block size='md' primaryCta onClick={handleCopyStats}>
-          复制个人战绩发群
-        </AppButton>
+        <View className='pt-1'>
+          <AppButton block size='md' primaryCta onClick={handleCopyStats}>
+            复制个人战绩发群
+          </AppButton>
+        </View>
       </View>
       {h5 && <CustomTabBar />}
     </View>

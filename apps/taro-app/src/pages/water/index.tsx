@@ -249,7 +249,7 @@ export default function WaterPage() {
     <View className='min-h-screen bg-court-bg safe-bottom'>
       <SafeNavBar title='独立打水记账' showBack />
 
-      <View className='px-4 pt-2 space-y-3.5'>
+      <View className='px-4 pt-3 flex flex-col gap-4'>
         {/* 顶部紧凑笔数与结算操作条 */}
         <SurfaceCard className='px-4 py-3 reveal reveal-1'>
           <View className='flex items-center justify-between gap-2'>
@@ -276,7 +276,7 @@ export default function WaterPage() {
         </SurfaceCard>
 
         {/* 首屏核心：快记一局 */}
-        <SurfaceCard variant='hero' className='p-4 space-y-3.5 reveal reveal-2'>
+        <SurfaceCard variant='hero' className='p-5 flex flex-col gap-4 reveal reveal-2'>
           <View className='flex items-center justify-between gap-2'>
             <Text className='text-[16px] font-bold text-court-ink'>快记一局</Text>
             <View className='flex items-center gap-1.5'>

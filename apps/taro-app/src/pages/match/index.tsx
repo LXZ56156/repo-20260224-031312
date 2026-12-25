@@ -701,12 +701,12 @@ export default function MatchPage() {
   });
 
   return (
-    <View className='min-h-screen bg-court-bg pb-28'>
+    <View className='min-h-screen bg-court-bg pb-32'>
       <SafeNavBar title='赛程与录分' showBack />
 
       <View
         style={{ top: `${navTop}px` }}
-        className='sticky z-30 ios-glass-bar px-4 pt-2 pb-2.5 space-y-2.5'
+        className='sticky z-30 ios-glass-bar px-4 pt-2 pb-2.5 flex flex-col gap-2.5'
       >
         <View className='flex items-center justify-between px-1'>
           <Text className='text-[12px] font-semibold text-court-muted truncate mr-2 tabular-nums'>
@@ -728,7 +728,7 @@ export default function MatchPage() {
         />
       </View>
 
-      <View className='px-4 pt-3 space-y-3'>
+      <View className='px-4 pt-3.5 flex flex-col gap-3.5'>
         {squadTotals && (
           <SurfaceCard className='p-3.5 flex items-center justify-between'>
             <View className='text-left'>
@@ -756,7 +756,7 @@ export default function MatchPage() {
         )}
 
         {tab === 'schedule' ? (
-          <View className='space-y-2.5'>
+          <View className='flex flex-col gap-3.5'>
             {tournament.status !== 'finished' &&
               tournament.matches.length > 0 &&
               finishedCount === tournament.matches.length && (
@@ -954,7 +954,7 @@ export default function MatchPage() {
             </View>
           </View>
         ) : (
-          <View className='space-y-3.5 reveal reveal-1'>
+          <View className='flex flex-col gap-4 reveal reveal-1'>
             {/* Apple HIG 2-1-3 阶梯式实时领奖台 */}
             <SurfaceCard variant='hero' className='p-4 space-y-3'>
               <View className='space-y-1'>

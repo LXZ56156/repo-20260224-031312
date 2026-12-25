@@ -389,7 +389,7 @@ export default function LobbyPage() {
     <View className='min-h-screen bg-court-bg pb-40'>
       <SafeNavBar title='赛事大厅' showBack />
 
-      <View className='px-4 pt-3 space-y-3.5'>
+      <View className='px-4 pt-3 flex flex-col gap-4'>
         {/* 赛事概览卡 */}
         <SurfaceCard variant='elevated' className='p-4'>
           <View className='flex items-start justify-between gap-2'>
@@ -618,7 +618,7 @@ export default function LobbyPage() {
         </SurfaceCard>
 
         {/* 参赛名单 */}
-        <View className='space-y-2.5 reveal reveal-2'>
+        <View className='flex flex-col gap-3 reveal reveal-2'>
           <SectionHeader
             title='参赛名单'
             right={

@@ -142,10 +142,10 @@ export default function HistoryDetailPage() {
   }));
 
   return (
-    <View className='min-h-screen bg-court-bg pb-28'>
+    <View className='min-h-screen bg-court-bg pb-32'>
       <SafeNavBar title='战绩详情' showBack />
 
-      <View className='px-4 pt-2 space-y-4'>
+      <View className='px-4 pt-3 flex flex-col gap-4'>
         {loading ? (
           <View className='space-y-3'>
             <SkeletonCard variant='hero' />

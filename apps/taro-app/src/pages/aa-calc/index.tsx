@@ -193,7 +193,7 @@ export default function AACalcPage() {
   };
 
   return (
-    <View className='min-h-screen bg-court-bg pb-28'>
+    <View className='min-h-screen bg-court-bg pb-32'>
       <SafeNavBar title='费用 AA 计算' showBack />
 
       {showCompactSummary && (
@@ -225,7 +225,7 @@ export default function AACalcPage() {
         </View>
       )}
 
-      <View className='px-4 pt-2 space-y-4'>
+      <View className='px-4 pt-3 flex flex-col gap-4'>
         {/* Apple 风格账单总览 Hero */}
         <SurfaceCard variant='hero' className='p-5 reveal reveal-1'>
           <View className='flex items-end justify-between gap-3'>

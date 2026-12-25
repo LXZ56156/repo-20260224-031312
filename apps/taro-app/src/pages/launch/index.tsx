@@ -135,12 +135,12 @@ export default function LaunchPage() {
   };
 
   return (
-    <View className='min-h-screen bg-court-bg pb-28'>
+    <View className='min-h-screen bg-court-bg pb-32'>
       <SafeNavBar title='发起' />
 
-      <View className='px-4 pt-1.5 space-y-3.5'>
+      <View className='px-4 pt-3 flex flex-col gap-5'>
         {/* 快捷工具组：快速打水 + 费用 AA */}
-        <View className='space-y-2 reveal reveal-1'>
+        <View className='flex flex-col gap-2.5 reveal reveal-1'>
           <SurfaceCard
             variant='hero'
             onClick={() => Taro.navigateTo({ url: '/pages/water/index' })}
@@ -185,7 +185,7 @@ export default function LaunchPage() {
         </View>
 
         {/* 完整比赛 · iOS Inset Grouped 配置面板 */}
-        <View className='space-y-2.5 reveal reveal-2'>
+        <View className='flex flex-col gap-3 reveal reveal-2'>
           <SectionHeader
             title='完整比赛'
             right={
