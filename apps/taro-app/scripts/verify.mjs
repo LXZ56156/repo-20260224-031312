@@ -12,6 +12,10 @@ const urlArgs = urlIdx >= 0 && args[urlIdx + 1] ? ['--url', args[urlIdx + 1]] : 
 
 const isWin = process.platform === 'win32';
 const pnpmCmd = isWin ? 'pnpm.cmd' : 'pnpm';
+const npmCmd = isWin ? 'npm.cmd' : 'npm';
+const hasPnpm = spawnSync(pnpmCmd, ['--version'], { stdio: 'ignore', shell: isWin }).status === 0;
+const pkgCmd = hasPnpm ? pnpmCmd : npmCmd;
+const runScriptArgs = (script) => (hasPnpm ? [script] : ['run', script]);
 
 function run(label, cmd, cmdArgs) {
   console.log(`\n=== [VERIFY] ${label} ===`);
@@ -27,7 +31,7 @@ const summary = {
   arch: false,
   typecheck: false,
   unit: false,
-  unitLabel: '45/45 通过',
+  unitLabel: '61/61 通过',
   e2e: false,
   e2eLabel: '8/8 通过',
   visual: false
@@ -36,10 +40,10 @@ const summary = {
 summary.arch = run('1/5 Architecture Guard', 'node', ['scripts/arch-check.mjs']);
 if (!summary.arch) process.exit(1);
 
-summary.typecheck = run('2/5 TypeScript Check', pnpmCmd, ['typecheck']);
+summary.typecheck = run('2/5 TypeScript Check', pkgCmd, runScriptArgs('typecheck'));
 if (!summary.typecheck) process.exit(1);
 
-summary.unit = run('3/5 Vitest Unit & Stress Tests', pnpmCmd, ['test']);
+summary.unit = run('3/5 Vitest Unit & Stress Tests', pkgCmd, runScriptArgs('test'));
 if (!summary.unit) process.exit(1);
 
 summary.e2e = run('4/5 Playwright E2E Smoke', 'node', ['scripts/e2e-smoke.mjs', ...urlArgs]);

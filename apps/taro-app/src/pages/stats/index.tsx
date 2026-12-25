@@ -16,6 +16,7 @@ import {
   type PerformanceWindow
 } from '@/core/performanceStats';
 import { getProfileInitials, type ProfileGender } from '@/core/userProfile';
+import { copyTextWithToast } from '@/platform/clipboard';
 import {
   cloudGetUserProfile,
   cloudSaveUserProfile,
@@ -186,12 +187,7 @@ export default function StatsPage() {
 
   const handleCopyStats = () => {
     const text = formatPerformanceShareText(stats);
-    Taro.setClipboardData({
-      data: text,
-      success: () => {
-        Taro.showToast({ title: '战绩卡已复制，去微信群粘贴吧', icon: 'none' });
-      }
-    });
+    copyTextWithToast(text, '战绩卡已复制，去微信群粘贴吧');
   };
 
   const openDetail = (id: string) => {
@@ -213,28 +209,36 @@ export default function StatsPage() {
         />
 
         {playerCandidates.length > 1 && (
-          <ScrollView
-            scrollX
-            enableFlex
-            showScrollbar={false}
-            className='w-full whitespace-nowrap no-scrollbar'
-          >
-            <View className='inline-flex items-center gap-1.5 pr-4 pb-0.5'>
-              {playerCandidates.map((name) => (
-                <Text
-                  key={name}
-                  onClick={() => setSelectedPlayer(name)}
-                  className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
-                    selectedPlayer === name
-                      ? 'bg-court-ink text-white'
-                      : 'bg-white text-court-muted shadow-card'
-                  }`}
-                >
-                  {name}
-                </Text>
-              ))}
-            </View>
-          </ScrollView>
+          <View className='relative'>
+            <ScrollView
+              scrollX
+              enableFlex
+              showScrollbar={false}
+              className='w-full whitespace-nowrap no-scrollbar'
+            >
+              <View className='inline-flex items-center gap-1.5 pr-7 pb-0.5'>
+                {playerCandidates.map((name) => (
+                  <Text
+                    key={name}
+                    onClick={() => setSelectedPlayer(name)}
+                    className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 transition-all duration-150 ${
+                      selectedPlayer === name
+                        ? 'bg-court-ink text-white'
+                        : 'bg-white text-court-muted shadow-card'
+                    }`}
+                  >
+                    {name}
+                  </Text>
+                ))}
+              </View>
+            </ScrollView>
+            <View
+              className='pointer-events-none absolute top-0 right-0 bottom-0 w-6'
+              style={{
+                background: 'linear-gradient(90deg, rgba(242,242,247,0) 0%, #F2F2F7 100%)'
+              }}
+            />
+          </View>
         )}
 
         {/* Apple Fitness 风格个人战绩 Hero */}

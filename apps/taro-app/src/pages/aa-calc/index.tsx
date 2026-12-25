@@ -14,6 +14,7 @@ import {
   formatCents,
   type AAParticipantInput
 } from '@/core/aaCalc';
+import { copyTextWithToast } from '@/platform/clipboard';
 import { isH5Preview } from '@/platform/cloud';
 import { useActiveTournament } from '@/store/tournamentStore';
 
@@ -176,10 +177,11 @@ export default function AACalcPage() {
       Taro.showToast({ title: '请先输入有效费用', icon: 'none' });
       return;
     }
-    Taro.setClipboardData({
-      data: buildBillText(result, `${tournament.name} AA 账单`),
-      success: () => Taro.showToast({ title: '账单已复制，可直接发群', icon: 'success' })
-    });
+    copyTextWithToast(
+      buildBillText(result, `${tournament.name} AA 账单`),
+      '账单已复制，可直接发群',
+      'success'
+    );
   };
 
   return (

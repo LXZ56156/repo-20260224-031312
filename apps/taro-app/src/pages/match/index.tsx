@@ -18,6 +18,7 @@ import {
 } from '@/core/rotation';
 import { getBenchPlayersForMatch, type SubstitutionScope } from '@/core/substitution';
 import { analyzeScheduleFairness } from '@/core/scheduleFairness';
+import { copyTextWithToast } from '@/platform/clipboard';
 import {
   cloudFinishTournament,
   cloudSubmitScore,
@@ -225,6 +226,10 @@ function MatchScoreCard({
               <Text
                 onClick={() => {
                   triggerLightHaptic();
+                  setDraftA(String(match.scoreA));
+                  setDraftB(String(match.scoreB));
+                  setSubOpen(false);
+                  setQuickEditOpen(true);
                   onReopenMatch(match.id);
                 }}
                 className='px-2.5 py-0.5 rounded-full bg-court-soft text-court-body text-[11px] font-semibold whitespace-nowrap active:scale-95 transition-transform'
@@ -258,7 +263,7 @@ function MatchScoreCard({
 
           <View
             onClick={handleToggleQuickEdit}
-            className={`flex items-center gap-2 px-2.5 py-1 rounded-xl transition-all ${
+            className={`flex items-center justify-center gap-2 px-3 py-2 rounded-xl transition-all ${
               !isFinished
                 ? quickEditOpen
                   ? 'bg-brand-50'
@@ -280,7 +285,7 @@ function MatchScoreCard({
             >
               {match.scoreA}
             </Text>
-            <Text className='text-[18px] font-bold text-court-muted/40'>:</Text>
+            <Text className='px-0.5 text-[18px] font-bold text-court-muted/40 select-none'>:</Text>
             <Text
               key={`b-${bumpB}`}
               className={`text-[34px] font-black tabular-nums leading-none tracking-tight ${
@@ -655,10 +660,7 @@ export default function MatchPage() {
 
   const handleCopyReport = () => {
     const text = buildShareReportText(tournament, standings);
-    Taro.setClipboardData({
-      data: text,
-      success: () => Taro.showToast({ title: '战报已复制，可直接发群', icon: 'success' })
-    });
+    copyTextWithToast(text, '战报已复制，可直接发群', 'success');
   };
 
   const handleFinishTournament = () => {
@@ -704,7 +706,10 @@ export default function MatchPage() {
 
         <SegmentTabs
           value={tab}
-          onChange={setTab}
+          onChange={(nextTab) => {
+            setTab(nextTab);
+            Taro.pageScrollTo({ scrollTop: 0, duration: 0 });
+          }}
           options={[
             { key: 'schedule', label: `现场赛程 (${tournament.matches.length})` },
             { key: 'standings', label: '实时战绩榜' }

@@ -192,7 +192,13 @@ export default function HomePage() {
           h5 ? (
             <Text
               data-h5-scenario-toggle='true'
-              onClick={() => setScenarioOpen((v) => !v)}
+              onClick={() =>
+                setScenarioOpen((v) => {
+                  const next = !v;
+                  if (next) Taro.pageScrollTo({ scrollTop: 0, duration: 150 });
+                  return next;
+                })
+              }
               className='px-2.5 py-1 rounded-full bg-white text-court-muted text-[11px] font-semibold shadow-card whitespace-nowrap active:opacity-75'
             >
               {scenarioOpen ? '收起' : '演示'}
@@ -363,35 +369,32 @@ export default function HomePage() {
             />
 
             {items.length > 1 && (
-              <View className='relative'>
-                <ScrollView
-                  scrollX
-                  enableFlex
-                  showScrollbar={false}
-                  className='w-full whitespace-nowrap no-scrollbar'
-                >
-                  <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5'>
-                    {FILTER_OPTIONS.map((opt) => {
-                      const active = statusFilter === opt.key;
-                      const count = statusCounts[opt.key];
-                      return (
-                        <Text
-                          key={opt.key}
-                          onClick={() => setStatusFilter(opt.key)}
-                          className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 tabular-nums transition-colors ${
-                            active
-                              ? 'bg-court-ink text-white'
-                              : 'bg-white text-court-body shadow-card'
-                          }`}
-                        >
-                          {opt.label} {count}
-                        </Text>
-                      );
-                    })}
-                  </View>
-                </ScrollView>
-                <View className='pointer-events-none absolute right-0 top-0 bottom-0 w-7 bg-gradient-to-l from-court-bg to-transparent' />
-              </View>
+              <ScrollView
+                scrollX
+                enableFlex
+                showScrollbar={false}
+                className='w-full whitespace-nowrap no-scrollbar'
+              >
+                <View className='inline-flex items-center gap-1.5 pr-2 pb-0.5'>
+                  {FILTER_OPTIONS.map((opt) => {
+                    const active = statusFilter === opt.key;
+                    const count = statusCounts[opt.key];
+                    return (
+                      <Text
+                        key={opt.key}
+                        onClick={() => setStatusFilter(opt.key)}
+                        className={`px-3 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 tabular-nums transition-colors ${
+                          active
+                            ? 'bg-court-ink text-white'
+                            : 'bg-white text-court-body shadow-card'
+                        }`}
+                      >
+                        {opt.label} {count}
+                      </Text>
+                    );
+                  })}
+                </View>
+              </ScrollView>
             )}
 
             {visibleList.length === 0 ? (

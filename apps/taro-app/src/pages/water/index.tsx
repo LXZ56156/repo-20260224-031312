@@ -13,6 +13,7 @@ import {
   type WaterEntry,
   type WaterPlayer
 } from '@/core/waterCalc';
+import { copyTextWithToast } from '@/platform/clipboard';
 import { isH5Preview } from '@/platform/cloud';
 import { useActiveTournament } from '@/store/tournamentStore';
 
@@ -89,6 +90,21 @@ export default function WaterPage() {
   const [winners, setWinners] = useState<string[]>([]);
   const [losers, setLosers] = useState<string[]>([]);
   const [stake, setStake] = useState(1);
+  const [conflictHint, setConflictHint] = useState('');
+  const conflictTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (conflictTimerRef.current) clearTimeout(conflictTimerRef.current);
+    };
+  }, []);
+
+  const flashConflictHint = (msg: string) => {
+    setConflictHint(msg);
+    if (conflictTimerRef.current) clearTimeout(conflictTimerRef.current);
+    conflictTimerRef.current = setTimeout(() => setConflictHint(''), 2400);
+    Taro.showToast({ title: msg, icon: 'none', duration: 2000 });
+  };
 
   const players: WaterPlayer[] = useMemo(() => {
     const seen = new Set(basePlayers.map((p) => p.id));
@@ -142,19 +158,22 @@ export default function WaterPage() {
   );
 
   const togglePick = (id: string, side: 'winner' | 'loser') => {
+    const playerName = nameById.get(id) || '该球友';
     if (side === 'winner') {
       if (losers.includes(id)) {
-        Taro.showToast({ title: '已选为负方，不可同时选为胜方', icon: 'none' });
+        flashConflictHint(`${playerName}已在负方，不可同时选为胜方`);
         return;
       }
+      setConflictHint('');
       setWinners((prev) =>
         prev.includes(id) ? prev.filter((x) => x !== id) : [...prev.slice(-1), id]
       );
     } else {
       if (winners.includes(id)) {
-        Taro.showToast({ title: '已选为胜方，不可同时选为负方', icon: 'none' });
+        flashConflictHint(`${playerName}已在胜方，不可同时选为负方`);
         return;
       }
+      setConflictHint('');
       setLosers((prev) =>
         prev.includes(id) ? prev.filter((x) => x !== id) : [...prev.slice(-1), id]
       );
@@ -220,10 +239,7 @@ export default function WaterPage() {
 
   const handleCopy = () => {
     const text = buildWaterSettlementText(tournament.name, '瓶水', balances, entries.length);
-    Taro.setClipboardData({
-      data: text,
-      success: () => Taro.showToast({ title: '打水结算已复制', icon: 'success' })
-    });
+    copyTextWithToast(text, '打水结算已复制', 'success');
   };
 
   const canRecord =
@@ -362,9 +378,9 @@ export default function WaterPage() {
             <View className='flex items-center gap-2'>
               <AppButton
                 size='md'
-                variant={canRecord ? 'primary' : 'secondary'}
+                variant={canRecord ? 'primary' : 'muted'}
                 primaryCta
-                className={`flex-1 ${canRecord ? '' : '!text-court-muted'}`}
+                className='flex-1'
                 onClick={handleRecord}
               >
                 记一笔（±{stake} 瓶）
@@ -381,19 +397,27 @@ export default function WaterPage() {
               )}
             </View>
 
-            {entries.length > 0 && (
-              <View className='flex items-center justify-between pt-0.5'>
-                <Text className='text-[11px] text-court-muted truncate'>
-                  {canRecord
+            {(entries.length > 0 || conflictHint) && (
+              <View className='flex items-center justify-between pt-0.5 gap-2'>
+                <Text
+                  className={`text-[11px] truncate ${
+                    conflictHint ? 'text-accent-rose font-semibold' : 'text-court-muted'
+                  }`}
+                >
+                  {conflictHint
+                    ? conflictHint
+                    : canRecord
                     ? `已就绪：${winners.length}v${losers.length}`
                     : '点选胜负方后记账，或一键沿用上局'}
                 </Text>
-                <Text
-                  onClick={handleReuseLast}
-                  className='px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-semibold whitespace-nowrap flex-shrink-0 active:opacity-70'
-                >
-                  沿用上局
-                </Text>
+                {entries.length > 0 && (
+                  <Text
+                    onClick={handleReuseLast}
+                    className='px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-semibold whitespace-nowrap flex-shrink-0 active:opacity-70'
+                  >
+                    沿用上局
+                  </Text>
+                )}
               </View>
             )}
           </View>

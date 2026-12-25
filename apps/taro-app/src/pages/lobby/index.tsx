@@ -20,6 +20,7 @@ import {
   type PlayerGender
 } from '@/core/rosterImport';
 import { buildInviteMessage } from '@/core/shareInvite';
+import { copyTextWithToast } from '@/platform/clipboard';
 import {
   cloudAddPlayers,
   cloudGenerateShareCode,
@@ -192,12 +193,7 @@ export default function LobbyPage() {
     if (tournament.cloudId) {
       void cloudGenerateShareCode(tournament.cloudId);
     }
-    Taro.setClipboardData({
-      data: msg,
-      success: () => {
-        Taro.showToast({ title: '邀请口令已复制，发微信群即可入局', icon: 'none' });
-      }
-    });
+    copyTextWithToast(msg, '邀请口令已复制，发微信群即可入局');
   };
 
   const handleStartMatch = async () => {
@@ -406,7 +402,15 @@ export default function LobbyPage() {
               </Text>
             </View>
             <View className='flex flex-col items-end gap-1.5 flex-shrink-0'>
-              <Text className='px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 whitespace-nowrap'>
+              <Text
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${
+                  tournament.status === 'running'
+                    ? 'bg-brand-50 text-brand-600'
+                    : tournament.status === 'finished'
+                    ? 'bg-court-soft text-court-muted'
+                    : 'bg-amber-50 text-amber-700'
+                }`}
+              >
                 {tournament.status === 'running' ? '进行中' : tournament.status === 'finished' ? '已完赛' : '待开赛'}
               </Text>
               <SyncStatusBadge status={tournament.syncStatus} message={tournament.syncMessage} />
@@ -618,19 +622,19 @@ export default function LobbyPage() {
               const pairIndex = Math.floor(idx / 2) + 1;
               const isSquadA = (p.squad ?? 'A') === 'A';
               return (
-                <SurfaceCard key={p.id} className='p-3 space-y-2.5'>
-                  <View className='flex items-center justify-between gap-1.5'>
-                    <View className='flex items-center gap-2 min-w-0 flex-1'>
-                      <PlayerAvatar name={p.name} gender={p.gender} size='sm' />
-                      <Text className='text-[13px] font-extrabold text-court-ink truncate flex-1'>
+                <SurfaceCard key={p.id} className='p-2.5 space-y-2'>
+                  <View className='flex items-center justify-between gap-1'>
+                    <View className='flex items-center gap-1.5 min-w-0 flex-1'>
+                      <PlayerAvatar name={p.name} gender={p.gender} size='xs' />
+                      <Text className='block text-[13px] font-extrabold text-court-ink truncate flex-1 min-w-0'>
                         {p.name}
                       </Text>
                     </View>
                     <View
                       onClick={() => handleRemovePlayer(p.id, p.name)}
-                      className='w-6 h-6 rounded-full bg-court-soft flex items-center justify-center flex-shrink-0 active:bg-rose-50 active:text-accent-rose transition-colors'
+                      className='w-5 h-5 rounded-full bg-court-soft flex items-center justify-center flex-shrink-0 active:bg-rose-50 active:text-accent-rose transition-colors'
                     >
-                      <Text className='text-[13px] text-slate-400 leading-none'>×</Text>
+                      <Text className='text-[12px] text-slate-400 leading-none'>×</Text>
                     </View>
                   </View>
 

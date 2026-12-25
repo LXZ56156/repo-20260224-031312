@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View, Text, Button } from '@tarojs/components';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'dark' | 'gold' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'muted' | 'ghost' | 'dark' | 'gold' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface AppButtonProps {
@@ -18,6 +18,7 @@ interface AppButtonProps {
 const BTN_VARIANT: Record<ButtonVariant, string> = {
   primary: 'app-btn-primary',
   secondary: 'app-btn-secondary',
+  muted: 'app-btn-muted',
   ghost: 'app-btn-ghost',
   dark: 'app-btn-dark',
   gold: 'app-btn-gold',
@@ -250,7 +251,7 @@ export function StickyActionBar({ children }: StickyActionBarProps) {
 interface PlayerAvatarProps {
   name: string;
   gender?: 'male' | 'female' | 'unknown';
-  size?: 'sm' | 'md';
+  size?: 'xs' | 'sm' | 'md';
 }
 
 export function PlayerAvatar({ name, gender = 'unknown', size = 'sm' }: PlayerAvatarProps) {
@@ -261,7 +262,12 @@ export function PlayerAvatar({ name, gender = 'unknown', size = 'sm' }: PlayerAv
       : gender === 'male'
       ? 'bg-accent-blueSoft text-accent-blue'
       : 'bg-brand-50 text-brand-600';
-  const sizeCls = size === 'md' ? 'w-11 h-11 text-[16px]' : 'w-8 h-8 text-[13px]';
+  const sizeCls =
+    size === 'md'
+      ? 'w-11 h-11 text-[16px]'
+      : size === 'xs'
+      ? 'w-7 h-7 text-[12px]'
+      : 'w-8 h-8 text-[13px]';
 
   return (
     <View

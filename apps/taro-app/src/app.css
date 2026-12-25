@@ -85,6 +85,7 @@ taro-input-core .weui-input {
   width: 100%;
   height: 100%;
   line-height: normal;
+  text-align: inherit;
 }
 
 .tabular-nums {
@@ -210,6 +211,12 @@ body::-webkit-scrollbar {
 .app-btn-secondary {
   background: #F2F2F7 !important;
   color: #1C1C1E !important;
+}
+
+.app-btn-muted {
+  background: #E9E9EE !important;
+  color: #8E8E93 !important;
+  box-shadow: none !important;
 }
 
 .app-btn-ghost {

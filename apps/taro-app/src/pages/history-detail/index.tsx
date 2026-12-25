@@ -12,6 +12,7 @@ import {
 import type { CompletedTournamentSnapshot } from '@/core/performanceStats';
 import { buildTournamentPosterData } from '@/core/posterModel';
 import { computeSquadTotals, computeStandings } from '@/core/rotation';
+import { copyTextWithToast } from '@/platform/clipboard';
 import { fetchCompletedTournamentById, isH5Preview } from '@/platform/cloud';
 import { renderTournamentPosterPng, savePosterImage } from '@/platform/posterCanvas';
 import { buildShareReportText, tournamentStore } from '@/store/tournamentStore';
@@ -76,12 +77,7 @@ export default function HistoryDetailPage() {
       },
       standings
     );
-    Taro.setClipboardData({
-      data: text,
-      success: () => {
-        Taro.showToast({ title: '战报已复制，去微信群发榜吧', icon: 'none' });
-      }
-    });
+    copyTextWithToast(text, '战报已复制，去微信群发榜吧');
   };
 
   const handleGeneratePoster = async () => {
