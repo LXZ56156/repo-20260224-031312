@@ -2,11 +2,10 @@
 
 - **活跃分支**：`v7/taro4`（工作树 `D:\projects\badminton-miniapp\worktrees\v7-taro4`）
 - **线上基线**：`main` 严格锁定 `702625a`（`6.1.2-702625a`，2026-09-14 发布），禁止触碰
-- **当前阶段**：**Milestone 22 已封板（原生 Apple iOS 26 Liquid Glass 光学折射引擎、45° 双面镜面高光环与悬浮药丸 Dock 全面升级）**
-  - **M22（本轮完成原生 iOS 26 Liquid Glass 光学级重构）**：
-    1. **SVG 物理折射光学引擎（`src/index.html`）**：注入 `#ios26-liquid-glass` 与 `#ios26-liquid-dock`（`feTurbulence` + `feGaussianBlur` + `feDisplacementMap`），Chromium 端实现真实背景像素物理折射，Safari/Weapp 端无缝回退高饱和毛玻璃。
-    2. **45° 双面镜面高光环与高动态光雾画布（`app.css`）**：四重翡翠/冰川蓝/浅紫径向光雾画布 + 全部卡片/胶囊/浮岛 `::before` `mask-composite: exclude` 1.25~1.5px 45° 镜面折射高光环 + 半透明磨砂内凹槽（`.bg-court-soft`）。
-    3. **悬浮液态玻璃 Dock & 浮岛（`app.css` & `ui/index.tsx`）**：H5 底部 3-Tab 升级为 iOS 26 标志性悬浮药丸液态玻璃 Dock（圆角药丸 + 选中态玻璃高亮气泡 + 彻底去除内部 `.weui-tabbar` 白底）；全站 `StickyActionBar` 升级为悬浮液态玻璃操作浮岛（`rounded-[28px]` + 安全区适配）；`SegmentTabs` 升级全圆角液态胶囊滑块。
+- **当前阶段**：**Milestone 22 已封板（严格遵循 Apple iOS 26 HIG 双层架构：纯净 `#F2F2F7` + `#FFFFFF` 内容层 × 原生 Liquid Glass 悬浮导航层）**
+  - **M22（本轮收敛至 Apple 原厂双层架构）**：
+    1. **恢复极致干净的内容层**：画布严格回归纯净 `#F2F2F7`（零绿色铺底、零彩色渐变），全站内容卡片回归纯粹 `#FFFFFF` 实白 Apple Card 质感，翡翠绿 `#10B96B` 仅作精准焦点点缀。
+    2. **悬浮导航层原生 iOS 26 Liquid Glass**：保留 `src/index.html` SVG 物理折射光学引擎（`#ios26-liquid-glass` / `#ios26-liquid-dock`），精准用于悬浮药丸 TabBar Dock（纯净无色玻璃 + 45° 镜面高光环 + 柔和悬浮影）、悬浮操作浮岛 `StickyActionBar`、悬浮顶栏与返回/演示玻璃胶囊，内容从下方滑过时自然折射。
   - **M21（`f8234b4`）**：完成骨架屏 `SkeletonCard`、弹簧分段器、领奖台错峰入场与全站防流失打磨：
     1. **Apple iOS 26 Liquid Glass 材质与光晕画布**：升级 `app.css` 与 `SafeNavBar` / `StickyActionBar` / H5 TabBar / 全部卡片与胶囊为饱和液态毛玻璃（`backdrop-filter: saturate(190%~200%) blur(20~28px)` + `1px` 白色高光折射描边 + 内顶光反射），搭配浅云翡翠/天蓝径向光晕画布，横向筛选条采用真正透明羽化 `mask-image` 消除色差接缝。
     2. **UI 原语与动效升级**：新增 `SkeletonCard` GPU 微光骨架屏原语替换 `home` / `stats` / `history-detail` 生硬「加载中...」；升级 `SegmentTabs` 支持 `sm`/`md` 尺寸并接入 `launch` 场地/分制实现 1:1 iOS 弹簧滑块；新增 `.tap-pill` 弹簧触控与领奖台 `.podium-rise-1/2/3` 错峰升起动效。
