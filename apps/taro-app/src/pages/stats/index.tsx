@@ -3,6 +3,7 @@ import { View, Text, Input, ScrollView } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { Award, Flame, Swords, TrendingUp, Trophy, UserPen } from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { FloatingTabBar } from '@/components/FloatingTabBar';
 import { GenderBadge } from '@/components/GenderBadge';
 import {
@@ -75,13 +76,6 @@ export function StatsTabView({ embedded = false }: { embedded?: boolean }) {
     mountedRef.current = true;
   }, [loadData]);
 
-  useDidShow(() => {
-    if (!embedded) tabBarStore.setSelected(2);
-    if (mountedRef.current) {
-      void loadData(true);
-    }
-  });
-
   const handleOpenProfileEditor = () => {
     setDraftName(userProfile.nickName);
     setDraftGender(userProfile.gender === 'female' ? 'female' : 'male');
@@ -141,6 +135,8 @@ export function StatsTabView({ embedded = false }: { embedded?: boolean }) {
 
   const genderByName = useMemo(() => {
     const map = new Map<string, 'male' | 'female'>();
+    const myNick = String(userProfile?.nickName || '').trim().toLowerCase();
+    const myGender = userProfile?.gender;
     for (const p of activeTournament.players) {
       const key = String(p.name || '').trim().toLowerCase();
       if (key && (p.gender === 'male' || p.gender === 'female')) {
@@ -155,14 +151,11 @@ export function StatsTabView({ embedded = false }: { embedded?: boolean }) {
         }
       }
     }
-    if (
-      userProfile.nickName?.trim() &&
-      (userProfile.gender === 'male' || userProfile.gender === 'female')
-    ) {
-      map.set(userProfile.nickName.trim().toLowerCase(), userProfile.gender);
+    if (myNick && (myGender === 'male' || myGender === 'female')) {
+      map.set(myNick, myGender);
     }
     return map;
-  }, [activeTournament.players, history, userProfile.nickName, userProfile.gender]);
+  }, [activeTournament.players, history, userProfile?.nickName, userProfile?.gender]);
 
   const selectedGender = useMemo(() => {
     const key = String(selectedPlayer || '').trim().toLowerCase();
@@ -585,5 +578,12 @@ export function StatsTabView({ embedded = false }: { embedded?: boolean }) {
 }
 
 export default function StatsPage() {
-  return <StatsTabView />;
+  useDidShow(() => {
+    tabBarStore.setSelected(2);
+  });
+  return (
+    <ErrorBoundary name='StatsPage'>
+      <StatsTabView />
+    </ErrorBoundary>
+  );
 }

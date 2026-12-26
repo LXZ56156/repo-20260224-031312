@@ -42,17 +42,14 @@ export function FloatingTabBar({ inShell = false }: FloatingTabBarProps) {
   return (
     <View className='fixed left-5 right-5 bottom-0 z-50 safe-bottom-bar'>
       <View className='liquid-dock'>
-        {/* 常驻单实例物理弹簧液态玻璃透镜（零销毁、零白闪、原生级丝滑飞跃） */}
+        {/* 常驻单实例物理弹簧液态玻璃透镜（无动态 key 重建，事件绑定永久稳定） */}
         <View
           className='liquid-lens-track'
           style={{
             transform: `translate3d(${selected * 100}%, 0, 0)`
           }}
         >
-          <View
-            key={`morph-${transitionId}`}
-            className={`liquid-lens-body ${hasMoved ? 'liquid-lens-morph' : ''}`}
-          >
+          <View className={`liquid-lens-body ${hasMoved ? 'liquid-lens-morph' : ''}`}>
             <View className={`liquid-lens-sheen ${hasMoved ? 'liquid-lens-sheen-run' : ''}`} />
           </View>
         </View>

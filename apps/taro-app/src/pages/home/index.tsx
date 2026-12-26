@@ -63,7 +63,7 @@ const SORT_OPTIONS: Array<{ key: TournamentSortMode; label: string }> = [
 export default function HomePage() {
   const router = useRouter();
   const userProfile = useUserProfile();
-  const { selected: activeTab, prevSelected, transitionId } = useTabBarState();
+  const { selected: activeTab } = useTabBarState();
   const [scenario, setScenario] = useState<PreviewScenario>('active');
   const [scenarioOpen, setScenarioOpen] = useState(false);
   const [items, setItems] = useState<TournamentSummary[]>([]);
@@ -195,27 +195,20 @@ export default function HomePage() {
     ? computeProgressPercent(activeMatch.finishedMatches, activeMatch.totalMatches)
     : 0;
 
-  const tabAnimCls =
-    transitionId === 0
-      ? ''
-      : activeTab > prevSelected
-      ? 'tab-slide-right'
-      : activeTab < prevSelected
-      ? 'tab-slide-left'
-      : 'tab-page-fade';
-
   return (
     <View className='min-h-screen bg-court-bg'>
-      {activeTab === 1 ? (
-        <View key={`tab-1-${transitionId}`} className={tabAnimCls}>
-          <LaunchTabView embedded />
-        </View>
-      ) : activeTab === 2 ? (
-        <View key={`tab-2-${transitionId}`} className={tabAnimCls}>
-          <StatsTabView embedded />
-        </View>
-      ) : (
-        <View key={`tab-0-${transitionId}`} className={`min-h-screen bg-court-bg pb-32 ${tabAnimCls}`}>
+      <View style={{ display: activeTab === 1 ? 'block' : 'none' }}>
+        <LaunchTabView embedded />
+      </View>
+
+      <View style={{ display: activeTab === 2 ? 'block' : 'none' }}>
+        <StatsTabView embedded />
+      </View>
+
+      <View
+        style={{ display: activeTab === 0 ? 'block' : 'none' }}
+        className='min-h-screen bg-court-bg pb-32'
+      >
           <SafeNavBar
             title='羽球轮转助手'
             rightSlot={
@@ -519,8 +512,7 @@ export default function HomePage() {
           </View>
         )}
           </View>
-        </View>
-      )}
+      </View>
       <FloatingTabBar inShell />
     </View>
   );

@@ -49,10 +49,6 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
   const [showMoreConfig, setShowMoreConfig] = useState(false);
   const [creating, setCreating] = useState(false);
 
-  useDidShow(() => {
-    if (!embedded) tabBarStore.setSelected(1);
-  });
-
   const handleCreate = async (mode: MatchMode) => {
     if (creating) return;
     const resolvedName = title.trim() || `${MODE_LABELS[mode]} · ${courtCount}片场`;
@@ -294,5 +290,8 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
 }
 
 export default function LaunchPage() {
+  useDidShow(() => {
+    tabBarStore.setSelected(1);
+  });
   return <LaunchTabView />;
 }
