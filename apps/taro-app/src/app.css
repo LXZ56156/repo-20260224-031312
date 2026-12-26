@@ -603,45 +603,9 @@ body::-webkit-scrollbar {
   animation: shimmerSweep 1.35s ease-in-out infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .reveal,
-  .score-bump,
-  .live-dot,
-  .sheet-up,
-  .podium-rise-1,
-  .podium-rise-2,
-  .podium-rise-3,
-  .skeleton-shimmer {
-    animation: none !important;
-  }
-  .app-btn,
-  .tap-card,
-  .tap-pill,
-  .seg-indicator,
-  .hero-progress-fill,
-  .liquid-lens-track,
-  .liquid-dock-icon-wrap,
-  .liquid-dock-label {
-    transition: none !important;
-  }
-  .liquid-lens-morph,
-  .liquid-lens-sheen-run {
-    animation: none !important;
-  }
-}
-
 /* ============================================================
-   iOS 26 Crystal Clear 常驻悬浮液态玻璃 Dock（全双端全局加载）
+   iOS 26 Crystal Clear 常驻悬浮液态玻璃 Dock（必须在 @media 之前，防止微信 WXSS 丢弃）
    ============================================================ */
-.liquid-dock-wrap {
-  position: fixed;
-  left: 20px;
-  right: 20px;
-  bottom: calc(env(safe-area-inset-bottom) + 12px);
-  z-index: 999;
-  pointer-events: none;
-}
-
 .liquid-dock {
   position: relative;
   pointer-events: auto;
@@ -653,8 +617,8 @@ body::-webkit-scrollbar {
   justify-content: space-between;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.52) 0%,
-    rgba(255, 255, 255, 0.36) 100%
+    rgba(255, 255, 255, 0.56) 0%,
+    rgba(255, 255, 255, 0.38) 100%
   );
   -webkit-backdrop-filter: blur(24px) saturate(215%) brightness(1.06);
   backdrop-filter: blur(24px) saturate(215%) brightness(1.06);
@@ -787,4 +751,29 @@ body::-webkit-scrollbar {
 .liquid-dock-label-active {
   color: #059669;
   font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .score-bump,
+  .live-dot,
+  .sheet-up,
+  .podium-rise-1,
+  .podium-rise-2,
+  .podium-rise-3,
+  .skeleton-shimmer,
+  .liquid-lens-morph,
+  .liquid-lens-sheen-run {
+    animation: none !important;
+  }
+  .app-btn,
+  .tap-card,
+  .tap-pill,
+  .seg-indicator,
+  .hero-progress-fill,
+  .liquid-lens-track,
+  .liquid-dock-icon-wrap,
+  .liquid-dock-label {
+    transition: none !important;
+  }
 }
