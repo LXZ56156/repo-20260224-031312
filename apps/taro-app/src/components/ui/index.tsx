@@ -239,17 +239,17 @@ export function EmptyState({
   onAction
 }: EmptyStateProps) {
   return (
-    <SurfaceCard variant='hero-dark' className='px-6 py-9 text-center reveal reveal-1'>
-      <View className='w-14 h-14 mx-auto rounded-[18px] bg-white/10 border border-white/15 flex items-center justify-center'>
-        <Trophy size={26} color='#34D399' strokeWidth={1.75} />
+    <SurfaceCard variant='hero-dark' className='px-6 py-9 text-center'>
+      <View className='w-14 h-14 mx-auto rounded-[18px] bg-brand-50 border border-brand-200/70 flex items-center justify-center'>
+        <Trophy size={26} color='#059669' strokeWidth={1.75} />
       </View>
-      <Text className='block mt-4 text-[20px] font-bold text-white tracking-tight'>{title}</Text>
+      <Text className='block mt-4 text-[20px] font-bold text-court-ink tracking-tight'>{title}</Text>
       {description && (
-        <Text className='block mt-1.5 text-[13px] text-white/60 leading-relaxed'>{description}</Text>
+        <Text className='block mt-1.5 text-[13px] text-court-muted leading-relaxed'>{description}</Text>
       )}
       {actionLabel && onAction && (
         <View className='mt-6'>
-          <AppButton variant='light' block size='lg' primaryCta onClick={onAction}>
+          <AppButton variant='primary' block size='lg' primaryCta onClick={onAction}>
             {actionLabel}
           </AppButton>
         </View>

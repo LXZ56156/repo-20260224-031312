@@ -177,10 +177,10 @@ export default function StatsPage() {
   const winPct = Math.round(stats.winRate * 100);
   const winRateColorClass =
     stats.matchesPlayed === 0
-      ? 'text-white/40'
+      ? 'text-court-muted'
       : winPct >= 50
-      ? 'text-brand-400'
-      : 'text-white';
+      ? 'text-brand-600'
+      : 'text-court-ink';
   const diffLabel = stats.pointDiff > 0 ? `+${stats.pointDiff}` : `${stats.pointDiff}`;
   const avgDiffLabel = stats.avgPointDiff > 0 ? `+${stats.avgPointDiff}` : `${stats.avgPointDiff}`;
   const streakBadge =
@@ -203,7 +203,7 @@ export default function StatsPage() {
     <View className='min-h-screen bg-court-bg pb-32'>
       <SafeNavBar title='我的' />
 
-      <View className='px-5 pt-3 flex flex-col gap-4'>
+      <View className='px-5 pt-3 flex flex-col gap-4 tab-page-fade'>
         <SegmentTabs
           value={windowType}
           onChange={setWindowType}
@@ -238,46 +238,46 @@ export default function StatsPage() {
           </ScrollView>
         )}
 
-        {/* Whoop / Apple Fitness 风格深曜石个人战绩仪表盘 */}
+        {/* Apple 瓷釉玉光个人战绩仪表盘 */}
         <SurfaceCard
           variant='hero-dark'
           className='p-5 rounded-hero'
         >
           <View className='flex items-center justify-between gap-2'>
             <View className='flex items-center gap-3 min-w-0 flex-1'>
-              <View className='w-[44px] h-[44px] rounded-full bg-white/10 border border-white/15 flex items-center justify-center flex-shrink-0'>
-                <Text className='text-[17px] font-extrabold text-brand-400'>
+              <View className='w-[44px] h-[44px] rounded-full bg-brand-50 border border-brand-200/70 flex items-center justify-center flex-shrink-0'>
+                <Text className='text-[17px] font-extrabold text-brand-600'>
                   {getProfileInitials(selectedPlayer || userProfile.nickName)}
                 </Text>
               </View>
               <View className='min-w-0 flex-1'>
                 <View className='flex items-center gap-1.5'>
-                  <Text className='text-[18px] font-bold text-white truncate'>
+                  <Text className='text-[18px] font-bold text-court-ink truncate'>
                     {selectedPlayer || '我的战绩'}
                   </Text>
                   {selectedGender && (
                     <GenderBadge gender={selectedGender} compact />
                   )}
                 </View>
-                <Text className='block mt-0.5 text-[12px] font-semibold text-amber-300'>
+                <Text className='block mt-0.5 text-[12px] font-semibold text-accent-gold'>
                   {streakBadge}
                 </Text>
               </View>
             </View>
             <View
               onClick={handleOpenProfileEditor}
-              className='px-3 py-1.5 rounded-full bg-white/10 border border-white/15 inline-flex items-center gap-1 flex-shrink-0 active:scale-95 transition-transform'
+              className='px-3 py-1.5 rounded-full bg-court-soft border border-black/[0.04] inline-flex items-center gap-1 flex-shrink-0 active:scale-95 transition-transform'
             >
-              <UserPen size={12} color='#FFFFFF' strokeWidth={1.85} />
-              <Text className='text-[12px] font-semibold text-white whitespace-nowrap'>
+              <UserPen size={12} color='#111315' strokeWidth={1.85} />
+              <Text className='text-[12px] font-semibold text-court-ink whitespace-nowrap'>
                 {editingProfile ? '收起' : '名片'}
               </Text>
             </View>
           </View>
 
           {editingProfile && (
-            <View className='sheet-up mt-4 p-3.5 rounded-control bg-white/10 border border-white/10 space-y-2.5'>
-              <Text className='block text-[12px] font-semibold text-white/70'>我的球友名片</Text>
+            <View className='sheet-up mt-4 p-3.5 rounded-control bg-court-soft space-y-2.5'>
+              <Text className='block text-[12px] font-semibold text-court-muted'>我的球友名片</Text>
               <Input
                 value={draftName}
                 maxlength={20}
@@ -298,7 +298,7 @@ export default function StatsPage() {
                             ? g === 'male'
                               ? 'bg-accent-blue text-white'
                               : 'bg-accent-rose text-white'
-                            : 'bg-white/12 text-white/80'
+                            : 'bg-white text-court-body'
                         }`}
                       >
                         <View
@@ -317,7 +317,7 @@ export default function StatsPage() {
                 </View>
                 <View
                   onClick={handleSaveProfile}
-                  className='app-btn-light h-[34px] px-5 rounded-full inline-flex items-center justify-center text-[13px] font-semibold whitespace-nowrap active:scale-95 transition-transform'
+                  className='app-btn-primary h-[34px] px-5 rounded-full inline-flex items-center justify-center text-[13px] font-semibold whitespace-nowrap active:scale-95 transition-transform'
                 >
                   <Text className='leading-none'>{savingProfile ? '保存中...' : '保存'}</Text>
                 </View>
@@ -327,7 +327,7 @@ export default function StatsPage() {
 
           <View className='mt-6 flex items-end justify-between gap-3'>
             <View>
-              <Text className='block text-[12px] font-medium text-white/55'>综合胜率</Text>
+              <Text className='block text-[12px] font-medium text-court-muted'>综合胜率</Text>
               <Text
                 className={`block text-[48px] leading-none font-black tabular-nums mt-1.5 tracking-tight ${winRateColorClass}`}
               >
@@ -336,16 +336,16 @@ export default function StatsPage() {
             </View>
             <View className='flex items-center gap-5 text-right pb-1'>
               <View>
-                <Text className='block text-[11px] text-white/50'>胜 / 负</Text>
-                <Text className='block text-[17px] font-bold text-white tabular-nums mt-0.5'>
+                <Text className='block text-[11px] text-court-muted'>胜 / 负</Text>
+                <Text className='block text-[17px] font-bold text-court-ink tabular-nums mt-0.5'>
                   {stats.wins} - {stats.losses}
                 </Text>
               </View>
               <View>
-                <Text className='block text-[11px] text-white/50'>净胜分</Text>
+                <Text className='block text-[11px] text-court-muted'>净胜分</Text>
                 <Text
                   className={`block text-[17px] font-bold tabular-nums mt-0.5 ${
-                    stats.pointDiff >= 0 ? 'text-brand-400' : 'text-rose-400'
+                    stats.pointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
                   }`}
                 >
                   {diffLabel}
@@ -354,13 +354,13 @@ export default function StatsPage() {
             </View>
           </View>
 
-          <View className='mt-5 pt-4 border-t border-white/10'>
-            <View className='flex items-center justify-between text-[11px] text-white/55 mb-2.5'>
+          <View className='mt-5 pt-4 border-t border-court-line/70'>
+            <View className='flex items-center justify-between text-[11px] text-court-muted mb-2.5'>
               <View className='flex items-center gap-1.5'>
                 <Text>近 10 场</Text>
-                <Text className='text-[10px] text-white/40'>最新在左</Text>
+                <Text className='text-[10px] text-court-muted/75'>最新在左</Text>
               </View>
-              <Text className='tabular-nums text-white font-semibold'>
+              <Text className='tabular-nums text-court-ink font-semibold'>
                 {stats.last10.wins}胜 {stats.last10.losses}负
               </Text>
             </View>
@@ -369,10 +369,10 @@ export default function StatsPage() {
                 const res = stats.last10.results[idx];
                 const cls =
                   res === true
-                    ? 'bg-brand-400/20 text-brand-400 border border-brand-400/35'
+                    ? 'bg-brand-50 text-brand-600 border border-brand-200/70'
                     : res === false
-                    ? 'bg-rose-500/20 text-rose-300 border border-rose-400/30'
-                    : 'bg-white/[0.06] text-white/25';
+                    ? 'bg-rose-50 text-accent-rose border border-rose-200/70'
+                    : 'bg-court-soft text-court-muted/50';
                 return (
                   <View
                     key={idx}

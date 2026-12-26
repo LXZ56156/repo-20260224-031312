@@ -2,8 +2,11 @@
 
 - **活跃分支**：`v7/taro4`（工作树 `D:\projects\badminton-miniapp\worktrees\v7-taro4`）
 - **线上基线**：`main` 严格锁定 `702625a`（`6.1.2-702625a`，2026-09-14 发布），禁止触碰
-- **当前阶段**：**Milestone 25 已封板（v8 Flagship Court Editorial · 深曜石高定运动美学 × Lucide 全矢量图标 × iPhone 16 旗舰架构重塑）**
-  - **M25（本轮基于 Apple Sports / Playtomic / Whoop 深度调研 + 开源 `lucide-react-taro` + iPhone 16 验收基线全面大改）**：
+- **当前阶段**：**Milestone 26 已封板（全站回归纯净 Apple 瓷釉玉光浅色高定 × 6 轨原生 `@keyframes` 液态玻璃 TabBar 零丢帧滑行）**
+  - **M26（本轮全面去除黑底卡片回归通透浅色高级感 + 根治 Tab 切换生硬）**：
+    1. **彻底去除全站黑底卡片，回归纯净 Apple 瓷釉玉光浅色体系**：`.hero-obsidian-surface` 升级为纯净丝缎白 + 右上角极微晨雾翡翠光晕；首页 Hero、发起页 2 列 Bento 快捷卡、个人战绩仪表盘、AA 账单总览、打水汇总条、赛事大厅、战绩详情与现场「激战中」记分牌全部回归洁净通透的浅色高定卡片，同时完整保留 `lucide-react-taro` 全矢量图标与 iPhone 16 宽呼吸比例。
+    2. **根治 Tab 切换生硬与震动**：`custom-tab-bar` 摒弃易被微信首帧合并吞帧的 `setTimeout + transition`，改为 6 轨确定性原生 GPU `@keyframes`（`glide-0-1` 等）配合 `key={transitionId}` 驱动晶莹高透 Crystal Clear 液态玻璃透镜丝滑游动 + 柔和果冻拉伸 + 焦散扫光；3 个 Tab 主页加入 `.tab-page-fade` 零位移纯淡入，彻底消除 `switchTab` 硬切与整页跳动。
+  - **M25（`430d372` / `edda439` / `d1b0e77` / `9c6da76`）**：引入 `lucide-react-taro` 全矢量图标、升级 iPhone 16（`393×852` / `430×932`）验收基线、全仓清零 11 处微信小程序 `<Text>` 顶边不居中缺陷并新增 `arch-check` Rule F 静态拦截。
     1. **引入开源矢量图标库 `lucide-react-taro` v1.5.2**：全站淘汰旧 PNG Tab 图标、CSS 手画水滴、廉价圆点与纯文本箭头，统一升级为 `strokeWidth={1.75~2}` 锐利矢量图标；底部悬浮 Dock 升级为 **深曜石液态毛玻璃浮岛** + 赛场翡翠激活态。
     2. **高定运动美学明暗张力（Obsidian Carbon × Court Emerald）**：彻底告别“全屏白盒 + 塑料微信绿”表单味，引入 `.hero-obsidian-surface` 深曜石碳黑微光晕旗舰 Hero 卡覆盖首页焦点球局、个人战绩仪表盘、AA 黑金账单卡、打水汇总条、赛事大厅、历史详情与现场「激战中」实时记分牌；主交互按钮全面升级为高定曜石黑 `#111315`（浅底）与纯净高光白（深底），赛场翡翠 `#34D399` 精准用于能量焦点与核心数值。
     3. **Bento Grid 信息架构 & iPhone 16 宽屏基线**：发起页顶部重塑为 2 列高定 Bento 快捷卡（深曜石「快速打水」× 实白「费用 AA 计算」），「我的」页 4 格指标卡融入 Lucide 微图标；全站验收基线与 E2E 全面升级至 **iPhone 16（`393×852`, DPR 3）与 iPhone 16 Pro Max（`430×932`, DPR 3）**，Dynamic Island 安全区适配。

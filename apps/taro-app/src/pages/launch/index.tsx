@@ -147,8 +147,8 @@ export default function LaunchPage() {
     <View className='min-h-screen bg-court-bg pb-32'>
       <SafeNavBar title='发起' />
 
-      <View className='px-5 pt-3 flex flex-col gap-5'>
-        {/* Bento 2 列高定快捷工具（深曜石打水 × 实白费用 AA） */}
+      <View className='px-5 pt-3 flex flex-col gap-5 tab-page-fade'>
+        {/* Bento 2 列高定浅色快捷工具（玉光快速打水 × 清朗费用 AA） */}
         <View className='grid grid-cols-2 gap-3'>
           <SurfaceCard
             variant='hero-dark'
@@ -156,14 +156,14 @@ export default function LaunchPage() {
             className='p-4 flex flex-col justify-between min-h-[126px]'
           >
             <View className='flex items-center justify-between'>
-              <View className='w-10 h-10 rounded-[13px] bg-white/10 border border-white/10 flex items-center justify-center'>
-                <Droplets size={20} color='#34D399' strokeWidth={1.85} />
+              <View className='w-10 h-10 rounded-[13px] bg-brand-50 border border-brand-200/60 flex items-center justify-center'>
+                <Droplets size={20} color='#059669' strokeWidth={1.85} />
               </View>
-              <ArrowUpRight size={18} color='rgba(255,255,255,0.45)' strokeWidth={1.85} />
+              <ArrowUpRight size={18} color='#9CA3AF' strokeWidth={1.85} />
             </View>
             <View className='mt-4'>
-              <Text className='block text-[16px] font-bold text-white tracking-tight'>快速打水</Text>
-              <Text className='block mt-0.5 text-[12px] font-medium text-brand-400'>记一局</Text>
+              <Text className='block text-[16px] font-bold text-court-ink tracking-tight'>快速打水</Text>
+              <Text className='block mt-0.5 text-[12px] font-semibold text-brand-600'>记一局</Text>
             </View>
           </SurfaceCard>
 
@@ -258,12 +258,12 @@ export default function LaunchPage() {
                   <View className='flex items-center gap-3 min-w-0 flex-1'>
                     <View
                       className={`w-10 h-10 rounded-[13px] flex items-center justify-center flex-shrink-0 ${
-                        idx === 0 ? 'bg-obsidian-900' : 'bg-court-soft'
+                        idx === 0 ? 'bg-brand-50 border border-brand-200/60' : 'bg-court-soft'
                       }`}
                     >
                       <ModeIcon
                         size={18}
-                        color={idx === 0 ? '#34D399' : '#374151'}
+                        color={idx === 0 ? '#059669' : '#4B5563'}
                         strokeWidth={1.85}
                       />
                     </View>

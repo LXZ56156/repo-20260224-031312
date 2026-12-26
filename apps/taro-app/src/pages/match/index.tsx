@@ -226,18 +226,10 @@ function MatchScoreCard({
         {/* 顶栏：场地 + 轮次 + 状态 */}
         <View className='flex items-center justify-between mb-3.5'>
           <View className='flex items-center gap-2'>
-            <Text
-              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${
-                isLive ? 'bg-white/12 text-white' : 'bg-court-soft text-court-ink'
-              }`}
-            >
+            <Text className='px-2.5 py-0.5 rounded-full bg-court-soft text-court-ink text-[11px] font-semibold tabular-nums'>
               {match.court}号场
             </Text>
-            <Text
-              className={`text-[12px] font-medium tabular-nums ${
-                isLive ? 'text-white/55' : 'text-court-muted'
-              }`}
-            >
+            <Text className='text-[12px] font-medium text-court-muted tabular-nums'>
               第 {match.round} 轮
             </Text>
           </View>
@@ -262,12 +254,12 @@ function MatchScoreCard({
                 isFinished
                   ? 'bg-court-soft text-court-muted'
                   : isLive
-                  ? 'bg-brand-400/15 text-brand-400 border border-brand-400/25'
+                  ? 'bg-brand-50 text-brand-600 border border-brand-200/70'
                   : 'bg-amber-50 text-accent-gold'
               }`}
             >
               {isLive && (
-                <View className='w-1.5 h-1.5 rounded-full bg-brand-400 live-dot' />
+                <View className='w-1.5 h-1.5 rounded-full bg-brand-500 live-dot' />
               )}
               <Text>{isFinished ? '已完赛' : isLive ? '激战中' : '待上场'}</Text>
             </View>
@@ -277,8 +269,8 @@ function MatchScoreCard({
         {/* Apple Sports 无边框超大比分视觉中心（点击比分可展开极速录分） */}
         <View className='grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-1.5'>
           <View className='space-y-1.5 min-w-0'>
-            <PlayerChip player={match.teamA[0]} align='left' dark={isLive} />
-            <PlayerChip player={match.teamA[1]} align='left' dark={isLive} />
+            <PlayerChip player={match.teamA[0]} align='left' />
+            <PlayerChip player={match.teamA[1]} align='left' />
           </View>
 
           <View
@@ -286,11 +278,7 @@ function MatchScoreCard({
             className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-xl transition-all ${
               !isFinished
                 ? quickEditOpen
-                  ? isLive
-                    ? 'bg-white/12'
-                    : 'bg-brand-50'
-                  : isLive
-                  ? 'active:scale-95 active:bg-white/10'
+                  ? 'bg-brand-50'
                   : 'active:scale-95 active:bg-court-soft'
                 : ''
             }`}
@@ -300,11 +288,7 @@ function MatchScoreCard({
               className={`text-[34px] font-black tabular-nums leading-none tracking-tight ${
                 bumpA > 0 ? 'score-bump' : ''
               } ${
-                isLive
-                  ? aWinning
-                    ? 'text-brand-400'
-                    : 'text-white'
-                  : aWinning
+                aWinning
                   ? 'text-brand-600'
                   : bWinning && isFinished
                   ? 'text-court-muted/60'
@@ -313,23 +297,13 @@ function MatchScoreCard({
             >
               {match.scoreA}
             </Text>
-            <Text
-              className={`text-[16px] font-bold select-none ${
-                isLive ? 'text-white/30' : 'text-court-muted/40'
-              }`}
-            >
-              :
-            </Text>
+            <Text className='text-[16px] font-bold text-court-muted/40 select-none'>:</Text>
             <Text
               key={`b-${bumpB}`}
               className={`text-[34px] font-black tabular-nums leading-none tracking-tight ${
                 bumpB > 0 ? 'score-bump' : ''
               } ${
-                isLive
-                  ? bWinning
-                    ? 'text-brand-400'
-                    : 'text-white'
-                  : bWinning
+                bWinning
                   ? 'text-brand-600'
                   : aWinning && isFinished
                   ? 'text-court-muted/60'
@@ -341,8 +315,8 @@ function MatchScoreCard({
           </View>
 
           <View className='space-y-1.5 min-w-0'>
-            <PlayerChip player={match.teamB[0]} align='right' dark={isLive} />
-            <PlayerChip player={match.teamB[1]} align='right' dark={isLive} />
+            <PlayerChip player={match.teamB[0]} align='right' />
+            <PlayerChip player={match.teamB[1]} align='right' />
           </View>
         </View>
 
@@ -429,7 +403,7 @@ function MatchScoreCard({
 
         {/* 单手大热区录分控制区 */}
         {!isFinished && (
-          <View className={`mt-4 pt-3.5 border-t space-y-2.5 ${isLive ? 'border-white/10' : 'border-court-line/60'}`}>
+          <View className='mt-4 pt-3.5 border-t border-court-line/70 space-y-2.5'>
             <View className='grid grid-cols-[1fr_auto_1fr] items-center gap-2'>
               <View className='flex items-center gap-1.5 min-w-0'>
                 <View
@@ -438,11 +412,7 @@ function MatchScoreCard({
                     setBumpA((n) => n + 1);
                     onUpdateScore(match.id, -1, 0);
                   }}
-                  className={`flex-1 h-[42px] flex items-center justify-center rounded-full text-[16px] font-bold active:scale-95 transition-transform ${
-                    isLive
-                      ? 'bg-white/10 border border-white/12 text-white'
-                      : 'bg-court-soft border border-black/[0.04] text-court-ink'
-                  }`}
+                  className='flex-1 h-[42px] flex items-center justify-center rounded-full bg-court-soft border border-black/[0.04] text-court-ink text-[16px] font-bold active:scale-95 transition-transform'
                 >
                   <Text className='leading-none'>-</Text>
                 </View>
@@ -452,11 +422,7 @@ function MatchScoreCard({
                     setBumpA((n) => n + 1);
                     onUpdateScore(match.id, 1, 0);
                   }}
-                  className={`flex-1 h-[42px] flex items-center justify-center rounded-full text-[14px] font-bold active:scale-95 transition-transform ${
-                    isLive
-                      ? 'bg-brand-400/20 border border-brand-400/35 text-brand-400'
-                      : 'bg-brand-50 border border-brand-200/60 text-brand-600'
-                  }`}
+                  className='flex-1 h-[42px] flex items-center justify-center rounded-full bg-brand-50 border border-brand-200/70 text-brand-600 text-[14px] font-bold active:scale-95 transition-transform'
                 >
                   <Text className='leading-none'>+1</Text>
                 </View>
@@ -469,11 +435,7 @@ function MatchScoreCard({
                 }}
                 className={`px-4 h-[42px] flex items-center justify-center rounded-full text-[13px] font-bold whitespace-nowrap active:scale-95 transition-transform ${
                   isTied
-                    ? isLive
-                      ? 'bg-white/10 text-white/40'
-                      : 'bg-court-soft text-court-muted'
-                    : isLive
-                    ? 'app-btn-light'
+                    ? 'bg-court-soft text-court-muted'
                     : 'app-btn-primary'
                 }`}
               >
@@ -487,11 +449,7 @@ function MatchScoreCard({
                     setBumpB((n) => n + 1);
                     onUpdateScore(match.id, 0, 1);
                   }}
-                  className={`flex-1 h-[42px] flex items-center justify-center rounded-full text-[14px] font-bold active:scale-95 transition-transform ${
-                    isLive
-                      ? 'bg-brand-400/20 border border-brand-400/35 text-brand-400'
-                      : 'bg-brand-50 border border-brand-200/60 text-brand-600'
-                  }`}
+                  className='flex-1 h-[42px] flex items-center justify-center rounded-full bg-brand-50 border border-brand-200/70 text-brand-600 text-[14px] font-bold active:scale-95 transition-transform'
                 >
                   <Text className='leading-none'>+1</Text>
                 </View>
@@ -501,11 +459,7 @@ function MatchScoreCard({
                     setBumpB((n) => n + 1);
                     onUpdateScore(match.id, 0, -1);
                   }}
-                  className={`flex-1 h-[42px] flex items-center justify-center rounded-full text-[16px] font-bold active:scale-95 transition-transform ${
-                    isLive
-                      ? 'bg-white/10 border border-white/12 text-white'
-                      : 'bg-court-soft border border-black/[0.04] text-court-ink'
-                  }`}
+                  className='flex-1 h-[42px] flex items-center justify-center rounded-full bg-court-soft border border-black/[0.04] text-court-ink text-[16px] font-bold active:scale-95 transition-transform'
                 >
                   <Text className='leading-none'>-</Text>
                 </View>
@@ -515,17 +469,13 @@ function MatchScoreCard({
             <View className='grid grid-cols-2 gap-2 text-[11px]'>
               <Text
                 onClick={() => onQuickFinish(match.id, 'A')}
-                className={`py-1.5 text-center rounded-full font-medium active:opacity-70 tabular-nums whitespace-nowrap ${
-                  isLive ? 'bg-white/[0.08] text-white/65' : 'bg-court-soft text-court-muted'
-                }`}
+                className='py-1.5 text-center rounded-full bg-court-soft text-court-muted font-medium active:opacity-70 tabular-nums whitespace-nowrap'
               >
                 左队 {pointsPerGame}:{losePts} 速结
               </Text>
               <Text
                 onClick={() => onQuickFinish(match.id, 'B')}
-                className={`py-1.5 text-center rounded-full font-medium active:opacity-70 tabular-nums whitespace-nowrap ${
-                  isLive ? 'bg-white/[0.08] text-white/65' : 'bg-court-soft text-court-muted'
-                }`}
+                className='py-1.5 text-center rounded-full bg-court-soft text-court-muted font-medium active:opacity-70 tabular-nums whitespace-nowrap'
               >
                 右队 {losePts}:{pointsPerGame} 速结
               </Text>

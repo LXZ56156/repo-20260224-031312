@@ -227,46 +227,46 @@ export default function AACalcPage() {
       )}
 
       <View className='px-5 pt-3 flex flex-col gap-4'>
-        {/* Apple Wallet 风格深曜石账单总览卡 */}
+        {/* Apple 瓷釉玉光账单总览卡 */}
         <SurfaceCard variant='hero-dark' className='p-6 reveal reveal-1'>
           <View className='flex items-end justify-between gap-3'>
             <View>
-              <Text className='block text-[12px] font-medium text-white/55 tabular-nums'>
+              <Text className='block text-[12px] font-medium text-court-muted tabular-nums'>
                 {hasExemptMembers && result.ok
                   ? `总费用 · ${result.memberCount} 人（${activeShareCount}人分摊）`
                   : `总费用 · ${result.ok ? result.memberCount : anonymousCount} 人`}
               </Text>
-              <Text className='block mt-2 text-[40px] font-black text-white leading-none tracking-tight tabular-nums'>
+              <Text className='block mt-2 text-[40px] font-black text-court-ink leading-none tracking-tight tabular-nums'>
                 ¥{result.ok ? result.totalText : '0.00'}
               </Text>
             </View>
             <View className='text-right pb-0.5 flex-shrink-0'>
-              <Text className='block text-[11px] font-medium text-white/55 whitespace-nowrap'>
+              <Text className='block text-[11px] font-medium text-court-muted whitespace-nowrap'>
                 {hasCustomWeights ? '标准份' : '人均'}
               </Text>
-              <Text className='block mt-0.5 text-[22px] font-extrabold text-brand-400 tabular-nums whitespace-nowrap'>
+              <Text className='block mt-0.5 text-[22px] font-extrabold text-brand-600 tabular-nums whitespace-nowrap'>
                 ¥{standardShareText}
               </Text>
             </View>
           </View>
 
           {result.ok && result.payerName && (
-            <View className='mt-5 px-3.5 py-2.5 rounded-control bg-white/10 border border-white/10 flex items-center gap-2'>
-              <Wallet size={15} color='#34D399' strokeWidth={1.85} />
-              <Text className='text-[12px] font-semibold text-white/90 tabular-nums'>
+            <View className='mt-5 px-3.5 py-2.5 rounded-control bg-brand-50 border border-brand-200/70 flex items-center gap-2'>
+              <Wallet size={15} color='#059669' strokeWidth={1.85} />
+              <Text className='text-[12px] font-semibold text-brand-700 tabular-nums'>
                 垫付人：{result.payerName} · 应收 ¥{result.payerReceivableText}
               </Text>
             </View>
           )}
 
           {result.ok && result.remainderCount > 0 && (
-            <Text className='block mt-2.5 text-[11px] text-white/50 leading-relaxed'>
+            <Text className='block mt-2.5 text-[11px] text-court-muted leading-relaxed'>
               {result.remainderRuleText}
             </Text>
           )}
 
           {!result.ok && (
-            <View className='mt-4 px-3.5 py-2.5 rounded-control bg-rose-500/20 border border-rose-400/30 text-rose-200 text-[12px] font-semibold'>
+            <View className='mt-4 px-3.5 py-2.5 rounded-control bg-rose-50 border border-rose-200/70 text-accent-rose text-[12px] font-semibold'>
               {result.error}
             </View>
           )}
@@ -309,7 +309,7 @@ export default function AACalcPage() {
                     onClick={() => setCourtFee(v)}
                     className={`py-1 text-center rounded-full text-[11px] font-bold tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
                       courtFee === v
-                        ? 'bg-obsidian-900 text-white shadow-card'
+                        ? 'bg-brand-500 text-white shadow-card'
                         : 'bg-court-soft text-court-muted'
                     }`}
                   >
@@ -330,7 +330,7 @@ export default function AACalcPage() {
                     onClick={() => setShuttleFee(preset.value)}
                     className={`py-1 text-center rounded-full text-[11px] font-bold tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
                       shuttleFee === preset.value
-                        ? 'bg-obsidian-900 text-white shadow-card'
+                        ? 'bg-brand-500 text-white shadow-card'
                         : 'bg-court-soft text-court-muted'
                     }`}
                   >

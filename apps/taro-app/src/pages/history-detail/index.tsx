@@ -159,17 +159,17 @@ export default function HistoryDetailPage() {
           <>
             <SurfaceCard variant='hero-dark' className='p-6'>
               <View className='flex items-center justify-between gap-2'>
-                <Text className='text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-brand-400/15 text-brand-400 border border-brand-400/25 whitespace-nowrap'>
+                <Text className='text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200/70 whitespace-nowrap'>
                   {snap.modeLabel}
                 </Text>
-                <Text className='text-[12px] text-white/55 tabular-nums whitespace-nowrap'>
+                <Text className='text-[12px] text-court-muted tabular-nums whitespace-nowrap'>
                   {snap.updatedAtLabel}
                 </Text>
               </View>
-              <Text className='block mt-3 text-[22px] font-extrabold text-white leading-snug tracking-tight'>
+              <Text className='block mt-3 text-[22px] font-extrabold text-court-ink leading-snug tracking-tight'>
                 {snap.name}
               </Text>
-              <View className='mt-2.5 flex flex-wrap items-center gap-2 text-[12px] text-white/55 tabular-nums'>
+              <View className='mt-2.5 flex flex-wrap items-center gap-2 text-[12px] text-court-muted tabular-nums'>
                 <Text>{snap.players.length} 人参赛</Text>
                 <Text>·</Text>
                 <Text>{snap.courtCount} 片场地</Text>
@@ -180,25 +180,25 @@ export default function HistoryDetailPage() {
               </View>
 
               {squadTotals && (
-                <View className='mt-4 p-3 rounded-control bg-white/10 border border-white/10 flex items-center justify-between'>
+                <View className='mt-4 p-3 rounded-control bg-court-soft flex items-center justify-between'>
                   <View className='flex items-center gap-2'>
-                    <Text className='text-[12px] font-bold text-rose-300'>红队</Text>
-                    <Text className='text-[18px] font-black text-white tabular-nums'>
+                    <Text className='text-[12px] font-bold text-accent-rose'>红队</Text>
+                    <Text className='text-[18px] font-black text-court-ink tabular-nums'>
                       {squadTotals.winsA} 胜
                     </Text>
-                    <Text className='text-[11px] text-white/55 tabular-nums'>
+                    <Text className='text-[11px] text-court-muted tabular-nums'>
                       ({squadTotals.pointsA}分)
                     </Text>
                   </View>
-                  <Text className='text-[11px] font-extrabold text-white/45'>VS</Text>
+                  <Text className='text-[11px] font-extrabold text-court-muted'>VS</Text>
                   <View className='flex items-center gap-2'>
-                    <Text className='text-[11px] text-white/55 tabular-nums'>
+                    <Text className='text-[11px] text-court-muted tabular-nums'>
                       ({squadTotals.pointsB}分)
                     </Text>
-                    <Text className='text-[18px] font-black text-white tabular-nums'>
+                    <Text className='text-[18px] font-black text-court-ink tabular-nums'>
                       {squadTotals.winsB} 胜
                     </Text>
-                    <Text className='text-[12px] font-bold text-sky-300'>蓝队</Text>
+                    <Text className='text-[12px] font-bold text-accent-blue'>蓝队</Text>
                   </View>
                 </View>
               )}

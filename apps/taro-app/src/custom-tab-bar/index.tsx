@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import { View, Text } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { House, CirclePlus, User } from 'lucide-react-taro';
@@ -25,42 +24,8 @@ const TAB_ITEMS = [
 
 export default function CustomTabBar() {
   const { selected, prevSelected, transitionId } = useTabBarState();
-  const [visualIndex, setVisualIndex] = useState(
-    transitionId > 0 ? prevSelected : selected
-  );
-  const [animateGlide, setAnimateGlide] = useState(false);
-  const [morphClass, setMorphClass] = useState('');
-  const lastHandledIdRef = useRef(-1);
-
-  useEffect(() => {
-    if (transitionId === 0) {
-      setVisualIndex(selected);
-      setAnimateGlide(false);
-      return;
-    }
-    if (lastHandledIdRef.current === transitionId) return;
-    lastHandledIdRef.current = transitionId;
-
-    const distance = Math.abs(selected - prevSelected);
-    // 首帧稳态落位在 prevSelected，下一帧平滑飞向 selected（解决微信独立实例丢过渡）
-    setAnimateGlide(false);
-    setVisualIndex(prevSelected);
-
-    const t1 = setTimeout(() => {
-      setAnimateGlide(true);
-      setVisualIndex(selected);
-      setMorphClass(distance >= 2 ? 'liquid-morph-far' : 'liquid-morph-near');
-    }, 18);
-
-    const t2 = setTimeout(() => {
-      setMorphClass('');
-    }, 440);
-
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-    };
-  }, [selected, prevSelected, transitionId]);
+  const hasMoved = transitionId > 0 && prevSelected !== selected;
+  const glideClass = hasMoved ? `liquid-glide-${prevSelected}-${selected}` : `liquid-pos-${selected}`;
 
   const handleSwitch = (index: number, url: string) => {
     if (index === selected) return;
@@ -71,15 +36,13 @@ export default function CustomTabBar() {
   return (
     <View className='liquid-dock-wrap'>
       <View className='liquid-dock'>
-        {/* iOS 26 Crystal Clear 高透液态玻璃透镜滑块 */}
+        {/* iOS 26 确定性 6 轨原生 @keyframes 液态玻璃透镜（微信小程序 0 丢帧丝滑滑行） */}
         <View
-          className={`liquid-lens-track ${animateGlide ? 'liquid-lens-track-animate' : ''}`}
-          style={{
-            transform: `translate3d(${visualIndex * 100}%, 0, 0)`
-          }}
+          key={`lens-${transitionId}-${prevSelected}-${selected}`}
+          className={`liquid-lens-track ${glideClass}`}
         >
-          <View className={`liquid-lens-body ${morphClass}`}>
-            <View className={`liquid-lens-sheen ${morphClass ? 'liquid-lens-sheen-run' : ''}`} />
+          <View className={`liquid-lens-body ${hasMoved ? 'liquid-lens-morph' : ''}`}>
+            <View className={`liquid-lens-sheen ${hasMoved ? 'liquid-lens-sheen-run' : ''}`} />
           </View>
         </View>
 
@@ -95,7 +58,7 @@ export default function CustomTabBar() {
               <View className={`liquid-dock-icon-wrap ${active ? 'liquid-dock-icon-active' : ''}`}>
                 <IconComp
                   size={21}
-                  color={active ? '#059669' : '#374151'}
+                  color={active ? '#059669' : '#4B5563'}
                   strokeWidth={active ? 2.15 : 1.75}
                 />
               </View>
