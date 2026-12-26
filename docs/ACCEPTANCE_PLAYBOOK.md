@@ -18,11 +18,11 @@ node scripts/e2e-smoke.mjs --url http://127.0.0.1:10086
 里程碑封板前必须运行完整 `pnpm build:h5 && pnpm build:weapp && pnpm verify`。
 
 ## 2. 三层硬门禁标准
-1. **第 1 层 · 机器硬门禁（`pnpm verify` 必须 0 错误退出）**
-   - `arch:check`：0 `@tarojs/taro` 泄漏、0 `any`、0 生产 `console.log`、0 死路由。
+1. **第 1 层 · 机器硬门禁（`pnpm verify` / `npm run verify` 必须 0 错误退出）**
+   - `arch:check`：0 `@tarojs/taro` 泄漏、0 `any`、0 生产 `console.log`、0 死路由、**Rule F（`[WEAPP-TEXT]`）0 处 `<Text>` 直接设高/行高/flex 违规**。
    - `typecheck` + `test`：TypeScript 0 报错 + Vitest 全量通过（含 24 人 4 场地压力与 1~24 人分币守恒）。
-   - `test:e2e`：Playwright 8 步全链路交互 0 `pageerror` / `console.error`。
-   - `visual:audit`（390×844 iPhone 16 Pro 基准 + 430×932 Pro Max 大屏）：
+   - `test:e2e`：Playwright 8 步全链路交互（iPhone 16 `393×852`, DPR 3）0 `pageerror` / `console.error`。
+   - `visual:audit`（**iPhone 16 `393×852` DPR 3 基准 + iPhone 16 Pro Max `430×932` DPR 3 大屏**）：
      - **零横向溢出**：`scrollWidth <= innerWidth + 1` 且无可见元素越过右边界；
      - **零胶囊遮挡**：顶部导航内容与右上角 `87×32px` 微信胶囊区域零交集；
      - **主 CTA 触达达标**：标记 `data-primary-cta` 或核心按钮实测高度 `>= 44px`；
@@ -33,7 +33,17 @@ node scripts/e2e-smoke.mjs --url http://127.0.0.1:10086
    - `visual:audit` 自动输出单文件 HTML：**`apps/taro-app/.visual-qa/review-board.html`**。
    - 内含：顶部 6 项指标红绿灯、按用户旅程排列的 8 页高清画廊、**新旧滑动对比条（Before / After）**、像素 Diff 视图与点击放大镜。
 
-## 3. 真机预览码（仅在用户验收看板通过并显式授权后执行）
+## 3. 真机预览推送与微信开发者工具 CLI（仅在当轮显式授权后执行）
+### 方式 A：微信开发者工具 CLI 直推 iOS 真机（推荐，无需扫码）
+```powershell
+npm run build:weapp
+& "D:\Soft\微信web开发者工具\cli.bat" cache --clean compile --project "D:\projects\badminton-miniapp\worktrees\v7-taro4\apps\taro-app"
+& "D:\Soft\微信web开发者工具\cli.bat" auto-preview --project "D:\projects\badminton-miniapp\worktrees\v7-taro4\apps\taro-app" --auto-preview-type mobile
+```
+- **必清编译缓存**：每次 `build:weapp` 后、执行 `auto-preview` 或自动化截图前必须先执行 `cache --clean compile`，防止微信开发者工具命中旧 JS 缓存。
+- **编译器配置铁律**：`apps/taro-app/project.config.json` 必须保持 `"es6": false, "enhance": false`，严禁开启二次 ES5 转译（否则会破坏 Vite 产物中的块级 `const` 作用域，导致运行时 `Cannot read properties of undefined` 崩溃）。
+
+### 方式 B：`miniprogram-ci` 生成二维码（离线/无开发者工具时使用）
 ```powershell
 pnpm build:weapp
 node scripts/preview-ci.mjs --confirm-preview

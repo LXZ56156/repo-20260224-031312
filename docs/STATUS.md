@@ -2,14 +2,17 @@
 
 - **活跃分支**：`v7/taro4`（工作树 `D:\projects\badminton-miniapp\worktrees\v7-taro4`）
 - **线上基线**：`main` 严格锁定 `702625a`（`6.1.2-702625a`，2026-09-14 发布），禁止触碰
-- **当前阶段**：**Milestone 26 已封板（全站回归纯净 Apple 瓷釉玉光浅色高定 × 6 轨原生 `@keyframes` 液态玻璃 TabBar 零丢帧滑行）**
-  - **M26（本轮全面去除黑底卡片回归通透浅色高级感 + 根治 Tab 切换生硬）**：
-    1. **彻底去除全站黑底卡片，回归纯净 Apple 瓷釉玉光浅色体系**：`.hero-obsidian-surface` 升级为纯净丝缎白 + 右上角极微晨雾翡翠光晕；首页 Hero、发起页 2 列 Bento 快捷卡、个人战绩仪表盘、AA 账单总览、打水汇总条、赛事大厅、战绩详情与现场「激战中」记分牌全部回归洁净通透的浅色高定卡片，同时完整保留 `lucide-react-taro` 全矢量图标与 iPhone 16 宽呼吸比例。
-    2. **根治 Tab 切换生硬与震动**：`custom-tab-bar` 摒弃易被微信首帧合并吞帧的 `setTimeout + transition`，改为 6 轨确定性原生 GPU `@keyframes`（`glide-0-1` 等）配合 `key={transitionId}` 驱动晶莹高透 Crystal Clear 液态玻璃透镜丝滑游动 + 柔和果冻拉伸 + 焦散扫光；3 个 Tab 主页加入 `.tab-page-fade` 零位移纯淡入，彻底消除 `switchTab` 硬切与整页跳动。
-  - **M25（`430d372` / `edda439` / `d1b0e77` / `9c6da76`）**：引入 `lucide-react-taro` 全矢量图标、升级 iPhone 16（`393×852` / `430×932`）验收基线、全仓清零 11 处微信小程序 `<Text>` 顶边不居中缺陷并新增 `arch-check` Rule F 静态拦截。
-    1. **引入开源矢量图标库 `lucide-react-taro` v1.5.2**：全站淘汰旧 PNG Tab 图标、CSS 手画水滴、廉价圆点与纯文本箭头，统一升级为 `strokeWidth={1.75~2}` 锐利矢量图标；底部悬浮 Dock 升级为 **深曜石液态毛玻璃浮岛** + 赛场翡翠激活态。
-    2. **高定运动美学明暗张力（Obsidian Carbon × Court Emerald）**：彻底告别“全屏白盒 + 塑料微信绿”表单味，引入 `.hero-obsidian-surface` 深曜石碳黑微光晕旗舰 Hero 卡覆盖首页焦点球局、个人战绩仪表盘、AA 黑金账单卡、打水汇总条、赛事大厅、历史详情与现场「激战中」实时记分牌；主交互按钮全面升级为高定曜石黑 `#111315`（浅底）与纯净高光白（深底），赛场翡翠 `#34D399` 精准用于能量焦点与核心数值。
-    3. **Bento Grid 信息架构 & iPhone 16 宽屏基线**：发起页顶部重塑为 2 列高定 Bento 快捷卡（深曜石「快速打水」× 实白「费用 AA 计算」），「我的」页 4 格指标卡融入 Lucide 微图标；全站验收基线与 E2E 全面升级至 **iPhone 16（`393×852`, DPR 3）与 iPhone 16 Pro Max（`430×932`, DPR 3）**，Dynamic Island 安全区适配。
+- **当前阶段**：**Milestone 27 已封板（`f3c307b`：纯净浅色 Apple 瓷釉高定 × 常驻保活 3-Tab 零闪烁液态玻璃 Dock × iOS 真机全链路打通）**
+  - **M27（`a2df060` → `f3c307b`，消除按钮毛刺 + 常驻保活 3-Tab 零闪烁壳 + 根治 iOS 真机 TabBar 消失与无响应）**：
+    1. **彻底消除 iOS 3x 按钮边角毛刺**：`AppButton`（`src/components/ui/index.tsx`）弃用微信原生 `<Button>`，重构为纯 `<View>` + `<Text>`，根治 iOS 3x 屏下按钮圆角外缘细线/白边瑕疵。
+    2. **常驻保活 3-Tab 零闪烁架构与 iOS 26 Crystal Clear 液态玻璃 Dock**：移除 `app.config.ts` 原生 `tabBar`，将 Dock 迁出 Taro 保留目录 `custom-tab-bar/`，落地为独立组件 `src/components/FloatingTabBar.tsx`（样式内联至 `src/app.css` 且严格置于 `@media (prefers-reduced-motion: reduce)` 之前防止 WXSS 丢弃）；`pages/home/index.tsx` 统一为常驻保活 3-Tab 壳（`display: block/none` 切换首页 / `LaunchTabView` / `StatsTabView`，同时保留 `/pages/launch/index` 与 `/pages/stats/index` 独立路由兼容 E2E 与直达），切换零页面卸载、零闪烁、零震动。
+    3. **根治 iOS 真机 TabBar 不可见与点击无响应**：移除 `FloatingTabBar` / `StickyActionBar` 外层会吞掉 Taro 委托事件的 `pointer-events-none`；新增 `src/components/ErrorBoundary.tsx` 兜底；还原 `apps/taro-app/project.config.json` 中 `"es6": false, "enhance": false`（规避微信开发者工具二次 ES5 转译破坏 Vite 块级 `const` 作用域导致 `StatsTabView` 崩溃）；微信开发者工具清缓存实测连续 4 次点击切换（`首页→发起→我的→首页→发起`）0 报错，已通过 `auto-preview` 推送至 iOS 真机验证。
+  - **M26（`0d43946`，全站回归纯净 Apple 瓷釉玉光浅色体系 + 高透液态玻璃）**：
+    1. **彻底淘汰黑底卡片，回归纯净 Apple 瓷釉玉光浅色高定**：`.hero-obsidian-surface` 升级为纯净丝缎白 + 右上角极微晨雾翡翠光晕（`rgba(16,185,107,0.085)`），全站所有 Hero 卡、发起页 2 列 Bento 快捷卡、个人战绩仪表盘、AA 账单、打水汇总与「激战中」记分牌统一为通透浅色高定质感。
+    2. **高透 Crystal Clear 液态玻璃与零震动体验**：悬浮 Dock 升级为高透明浅色液态玻璃（`rgba(255,255,255,0.56→0.38)` + `blur(24px) saturate(215%)` + 水滴滑块拉伸与焦散扫光），移除 3 个 Tab 页切换时的 `vibrateShort` 震动与 `reveal` 纵向位移。
+  - **M25（`430d372` / `edda439` / `d1b0e77` / `9c6da76`，矢量图标化 + iPhone 16 基线 + `<Text>` 居中铁律）**：
+    1. **引入 `lucide-react-taro@1.5.2` 全矢量图标**：全站淘汰旧 PNG 图标与手绘 CSS 图形，统一升级为 `strokeWidth={1.75~2.15}` 锐利矢量图标（Tree-shaking 后 `vendors.js` 仅 2.51 kB gzip）；发起页顶部重塑为 2 列 Bento 快捷卡；验收基线与 E2E 全面升级至 **iPhone 16（`393×852`, DPR 3）与 iPhone 16 Pro Max（`430×932`, DPR 3）**，适配 Dynamic Island 安全区（注：本轮尝试的深色卡片方案已于 M26 全面回退为纯净浅色瓷釉）。
+    2. **全仓清零微信小程序 `<Text>` 顶边不居中缺陷并固化静态门禁**：修复 `match`（7 处）、`water`（3 处）、`aa-calc`（1 处）共 11 处 `<Text>` 设固定高/行高/flex 导致文字贴顶的问题（统一改为外层 `<View className="... flex items-center justify-center"><Text className="leading-none">`），并在 `apps/taro-app/scripts/arch-check.mjs` 新增 **Rule F（`[WEAPP-TEXT]`）** 永久拦截。
   - **M24（`3d15bfb`）**：基于微信开发者工具真实渲染的全站 Apple 原厂光影净化与 8 页细节精修：
     1. **全局卡片光影系统净化（`app.css`）**：告别发灰厚重阴影与竖向灰底渐变，全站卡片回归纯净 `#FFFFFF` 实白浮板 + 极轻冷灰环境影与 `0.5px` 细轮廓；收紧主按钮 `.app-btn-primary` 翡翠外发光；去除顶栏 `.ios-glass-bar` 生硬底线；提亮 `SegmentTabs` 分段器轨道至 `bg-black/[0.045]`；优化返回键 `‹` 几何居中。
     2. **悬浮毛玻璃 Dock 与底部操作浮岛升级**：`custom-tab-bar` 选中项升级为清晰通透的浅翡翠玻璃折射胶囊（`rgba(16, 185, 107, 0.11)`），解决与白色 Dock 融为一体的问题；`StickyActionBar` 底部新增画布渐隐护裙 `.sticky-bottom-fade`，彻底防止下方列表文字从浮岛底缝漏出半截。
@@ -57,14 +60,14 @@
   - **M15（`1baee86` → `286ad67`）**：双端闭环与云契约补全（`cloud.ts`、H5 + Weapp 离屏 2D Canvas 战报、`useShareAppMessage`、`preview-ci.mjs`）。
   - **M14（`cbd8edd`）**：`SafeNavBar` 真实胶囊坐标适配、UI 原语库、8 页重构与 `<CustomWrapper>` 局部渲染隔离。
   - **M13（`e56ef29`）**：文档瘦身（`1 + 4` 活文档）+ 三层自动化验收基建（`arch-check.mjs` / `visual-audit.mjs` / `verify.mjs` / 14 态 Review Board）。
-- **最新自动化门禁结果（Round 3 全绿）**：
-  - `arch:check`：55 个 TS/TSX 文件、8 个注册页面、15 条路由链接，**0 违规**
+- **最新自动化门禁结果（M27 `f3c307b` 全绿）**：
+  - `arch:check`：59 个 TS/TSX 文件、8 个注册页面、15 条路由链接、Rule F `[WEAPP-TEXT]`，**0 违规**
   - `typecheck`：`tsc --noEmit` **0 错误**
   - `test`：16 个测试文件、**61/61 通过**（含 8 人 2 场 0 重复搭档与黄金搭档平滑排序单测）
-  - `e2e:smoke`：**8/8 端到端链路通过，0 运行时错误**
-  - `visual:audit`：**14/14 视口状态全部通过**（390×844 & 430×932，0px 横向溢出、0 胶囊重叠、0 小热区主按钮）
+  - `e2e:smoke`：**8/8 端到端链路通过，0 运行时错误**（iPhone 16 `393×852`, DPR 3）
+  - `visual:audit`：**14/14 视口状态全部通过**（iPhone 16 `393×852` & Pro Max `430×932`，0px 横向溢出、0 胶囊重叠、0 小热区主按钮）
   - 双端生产构建：`build:weapp` 与 `build:h5` 均 0 错误通过
-  - `npm run verify`：已兼容无 `pnpm` 环境，一条命令跑通全部 5 门禁。
+  - 微信开发者工具实时联调：清编译缓存后连续 4 次点击 TabBar（`首页→发起→我的→首页→发起`）切换流畅、0 报错，并已推送 iOS 真机自动预览。
 
 ## 历史里程碑摘要
 - **M1–M5** (`214a838` → `bf4739c`)：Taro 4 + React 18 + TS + Vite 4 + Tailwind + `weapp-tailwindcss` 工程骨架、3 种赛制（多人轮转 / 固搭循环 / 红蓝小队）、11/15/21 分制、`SafeNavBar`、`tournamentStore`、乐观云同步、独立打水记账。
@@ -72,6 +75,14 @@
 
 ## 当前验收状态与新会话交接（Next Steps）
 1. **已完成项**：
-   - M20 Round 1 / Round 2 / Round 3 审美与体验盲审打磨已全部闭环并通过 5 门禁 + 双端生产构建，`.visual-qa/baseline/` 与 `review-board.html` 已同步刷新。
-2. **桌面一页式验收看板**：`D:\projects\badminton-miniapp\worktrees\v7-taro4\apps\taro-app\.visual-qa\review-board.html`。
-3. **真机体验码（待授权）**：如需真机扫码复验，请显式授权后执行 `node scripts/preview-ci.mjs --confirm-preview`（不触碰 `main` 与线上云函数）。
+   - M24–M27 全部视觉质感升级、iPhone 16 基准适配、`lucide-react-taro` 矢量图标化、纯 `<View>` `AppButton`、常驻保活 3-Tab 零闪烁 iOS 26 液态玻璃 Dock 与微信编译链路排雷已全部合入 `origin/v7/taro4`（`f3c307b`）并通过 5 门禁 + 双端构建。
+2. **真机待续确认**：
+   - iOS 真机当前已收到 `f3c307b` 推送；下次会话可结合真机体验反馈，重点打磨细节动效、次级页（`lobby` / `match` / `water` / `aa-calc` / `history-detail`）真机手感，或进入灰度体验版提审准备。
+3. **关键微信工程红线（详阅 `DESIGN_SYSTEM.md` §5 与 `ACCEPTANCE_PLAYBOOK.md` §3）**：
+   - `project.config.json` 必须保持 `"es6": false, "enhance": false`；
+   - `app.css` 严禁在 `@media (prefers-reduced-motion: reduce)` 后追加样式；
+   - 点击区域外层严禁套 `pointer-events-none`；`<Text>` 严禁直接写高度/行高/flex；
+   - `build:weapp` 后推送/调试前必须执行 `cli.bat cache --clean compile`。
+4. **真机预览推送（需当轮显式授权）**：
+   - 直推 iOS 真机：`cli.bat cache --clean compile` + `cli.bat auto-preview --auto-preview-type mobile`；
+   - 二维码预览：`node scripts/preview-ci.mjs --confirm-preview`（严禁触碰 `main` 与线上云函数）。
