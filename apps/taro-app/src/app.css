@@ -618,7 +618,173 @@ body::-webkit-scrollbar {
   .tap-card,
   .tap-pill,
   .seg-indicator,
-  .hero-progress-fill {
+  .hero-progress-fill,
+  .liquid-lens-track,
+  .liquid-dock-icon-wrap,
+  .liquid-dock-label {
     transition: none !important;
   }
+  .liquid-lens-morph,
+  .liquid-lens-sheen-run {
+    animation: none !important;
+  }
+}
+
+/* ============================================================
+   iOS 26 Crystal Clear 常驻悬浮液态玻璃 Dock（全双端全局加载）
+   ============================================================ */
+.liquid-dock-wrap {
+  position: fixed;
+  left: 20px;
+  right: 20px;
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+  z-index: 999;
+  pointer-events: none;
+}
+
+.liquid-dock {
+  position: relative;
+  pointer-events: auto;
+  height: 62px;
+  padding: 5px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.52) 0%,
+    rgba(255, 255, 255, 0.36) 100%
+  );
+  -webkit-backdrop-filter: blur(24px) saturate(215%) brightness(1.06);
+  backdrop-filter: blur(24px) saturate(215%) brightness(1.06);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.62),
+    inset 1px 0 1px rgba(255, 255, 255, 0.72),
+    inset -1px 0 1px rgba(255, 255, 255, 0.50),
+    0 0 0 0.5px rgba(17, 19, 21, 0.08),
+    0 12px 32px rgba(17, 19, 21, 0.10),
+    0 2px 8px rgba(17, 19, 21, 0.045);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.liquid-lens-track {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc((100% - 10px) / 3);
+  z-index: 1;
+  pointer-events: none;
+  will-change: transform;
+  transition: transform 380ms cubic-bezier(0.26, 1.16, 0.36, 1);
+}
+
+.liquid-lens-body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  overflow: hidden;
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 255, 255, 0.52) 56%,
+    rgba(255, 255, 255, 0.74) 100%
+  );
+  -webkit-backdrop-filter: blur(12px) saturate(220%) brightness(1.08);
+  backdrop-filter: blur(12px) saturate(220%) brightness(1.08);
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 1),
+    inset 0 -1px 1.5px rgba(5, 150, 105, 0.14),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.92),
+    0 4px 14px rgba(17, 19, 21, 0.08),
+    0 1px 3px rgba(17, 19, 21, 0.04);
+  will-change: transform;
+}
+
+.liquid-lens-morph {
+  animation: liquidDropStretch 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes liquidDropStretch {
+  0% { transform: scaleX(1) scaleY(1); }
+  35% { transform: scaleX(1.14) scaleY(0.90); }
+  72% { transform: scaleX(0.97) scaleY(1.03); }
+  100% { transform: scaleX(1) scaleY(1); }
+}
+
+.liquid-lens-sheen {
+  position: absolute;
+  top: -20%;
+  left: -60%;
+  width: 55%;
+  height: 140%;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.85) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: skewX(-18deg) translateX(0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.liquid-lens-sheen-run {
+  animation: liquidSheenSweep 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes liquidSheenSweep {
+  0% {
+    opacity: 0;
+    transform: skewX(-18deg) translateX(0%);
+  }
+  28% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: skewX(-18deg) translateX(340%);
+  }
+}
+
+.liquid-dock-item {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  height: 52px;
+  border-radius: 9999px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.liquid-dock-icon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 300ms cubic-bezier(0.26, 1.18, 0.36, 1);
+}
+
+.liquid-dock-icon-active {
+  transform: translateY(-0.5px) scale(1.08);
+}
+
+.liquid-dock-label {
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 600;
+  color: #4B5563;
+  letter-spacing: 0.015em;
+  transition: color 220ms ease;
+}
+
+.liquid-dock-label-active {
+  color: #059669;
+  font-weight: 700;
 }

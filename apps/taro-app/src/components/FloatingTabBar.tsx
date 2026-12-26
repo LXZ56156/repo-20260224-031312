@@ -2,7 +2,6 @@ import { View, Text } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { House, CirclePlus, User } from 'lucide-react-taro';
 import { tabBarStore, useTabBarState } from '@/store/tabBarStore';
-import './index.css';
 
 const TAB_ITEMS = [
   {
@@ -22,11 +21,11 @@ const TAB_ITEMS = [
   }
 ];
 
-interface CustomTabBarProps {
+interface FloatingTabBarProps {
   inShell?: boolean;
 }
 
-export default function CustomTabBar({ inShell = false }: CustomTabBarProps) {
+export function FloatingTabBar({ inShell = false }: FloatingTabBarProps) {
   const { selected, prevSelected, transitionId } = useTabBarState();
   const hasMoved = transitionId > 0 && prevSelected !== selected;
 

@@ -3,7 +3,7 @@ import { View, Text, ScrollView } from '@tarojs/components';
 import Taro, { useDidShow, usePullDownRefresh, useRouter } from '@tarojs/taro';
 import { Activity, CircleCheck, ChevronRight, Clock } from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
-import CustomTabBar from '@/custom-tab-bar';
+import { FloatingTabBar } from '@/components/FloatingTabBar';
 import {
   AppButton,
   EmptyState,
@@ -521,7 +521,7 @@ export default function HomePage() {
           </View>
         </View>
       )}
-      <CustomTabBar inShell />
+      <FloatingTabBar inShell />
     </View>
   );
 }

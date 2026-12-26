@@ -3,7 +3,7 @@ import { View, Text, Input, ScrollView } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { Award, Flame, Swords, TrendingUp, Trophy, UserPen } from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
-import CustomTabBar from '@/custom-tab-bar';
+import { FloatingTabBar } from '@/components/FloatingTabBar';
 import { GenderBadge } from '@/components/GenderBadge';
 import {
   AppButton,
@@ -579,7 +579,7 @@ export function StatsTabView({ embedded = false }: { embedded?: boolean }) {
           </AppButton>
         </View>
       </View>
-      {!embedded && <CustomTabBar />}
+      {!embedded && <FloatingTabBar />}
     </View>
   );
 }

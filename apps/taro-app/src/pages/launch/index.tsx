@@ -11,7 +11,7 @@ import {
   Users
 } from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
-import CustomTabBar from '@/custom-tab-bar';
+import { FloatingTabBar } from '@/components/FloatingTabBar';
 import { AppButton, SectionHeader, SegmentTabs, SurfaceCard, ToggleSwitch } from '@/components/ui';
 import { cloudCreateTournament, fetchTournamentDetail, isH5Preview } from '@/platform/cloud';
 import { useUserProfile } from '@/store/profileStore';
@@ -288,7 +288,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
           </SurfaceCard>
         </View>
       </View>
-      {!embedded && <CustomTabBar />}
+      {!embedded && <FloatingTabBar />}
     </View>
   );
 }
