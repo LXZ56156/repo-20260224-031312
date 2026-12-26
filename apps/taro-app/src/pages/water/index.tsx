@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
 import Taro from '@tarojs/taro';
+import { Droplets } from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import {
   AppButton,
@@ -249,13 +250,15 @@ export default function WaterPage() {
     <View className='min-h-screen bg-court-bg safe-bottom'>
       <SafeNavBar title='独立打水记账' showBack />
 
-      <View className='px-4 pt-3 flex flex-col gap-4'>
-        {/* 顶部紧凑笔数与结算操作条 */}
-        <SurfaceCard className='px-4 py-3 reveal reveal-1'>
+      <View className='px-5 pt-3 flex flex-col gap-4'>
+        {/* 顶部深曜石水账汇总条 */}
+        <SurfaceCard variant='hero-dark' className='px-4 py-3.5 reveal reveal-1'>
           <View className='flex items-center justify-between gap-2'>
-            <View className='flex items-center gap-2'>
-              <View className='w-2 h-2 rounded-full bg-brand-500' />
-              <Text className='text-[14px] font-bold text-court-ink tabular-nums'>
+            <View className='flex items-center gap-2.5'>
+              <View className='w-8 h-8 rounded-[10px] bg-white/10 flex items-center justify-center'>
+                <Droplets size={16} color='#34D399' strokeWidth={1.9} />
+              </View>
+              <Text className='text-[15px] font-bold text-white tabular-nums'>
                 水账 · {entries.length} 笔
               </Text>
             </View>
@@ -263,14 +266,14 @@ export default function WaterPage() {
               {entries.length > 0 && (
                 <Text
                   onClick={handleReset}
-                  className='px-3 py-1 rounded-full bg-court-soft text-court-muted text-[12px] font-semibold whitespace-nowrap active:opacity-70'
+                  className='px-3 py-1 rounded-full bg-white/10 text-white/75 text-[12px] font-semibold whitespace-nowrap active:opacity-70'
                 >
                   清空
                 </Text>
               )}
               <Text
                 onClick={handleCopy}
-                className='px-3.5 py-1 rounded-full bg-brand-50 text-brand-600 text-[12px] font-semibold whitespace-nowrap active:opacity-70'
+                className='px-3.5 py-1.5 rounded-full bg-white text-obsidian-900 text-[12px] font-bold whitespace-nowrap active:opacity-75'
               >
                 复制结算
               </Text>
@@ -289,7 +292,7 @@ export default function WaterPage() {
                   onClick={() => setStake(n)}
                   className={`px-3 py-1 rounded-full text-[12px] font-bold tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
                     stake === n
-                      ? 'bg-brand-500 text-white shadow-card'
+                      ? 'bg-obsidian-900 text-white shadow-card'
                       : 'bg-court-soft text-court-muted'
                   }`}
                 >

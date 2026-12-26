@@ -60,29 +60,29 @@ function startStaticServer(rootDir) {
 }
 
 const ROUTES = [
-  { name: 'home-390', group: '1. 首页与入口', label: '首页 · 常规态 (390px)', hash: '#/pages/home/index', width: 390, height: 844 },
-  { name: 'home-large-390', group: '1. 首页与入口', label: '首页 · 24人大局 (390px)', hash: '#/pages/home/index', width: 390, height: 844, openScenario: '24人大局' },
-  { name: 'home-empty-390', group: '1. 首页与入口', label: '首页 · 空态 (390px)', hash: '#/pages/home/index', width: 390, height: 844, openScenario: '空态' },
-  { name: 'home-430', group: '1. 首页与入口', label: '首页 · Pro Max 大屏 (430px)', hash: '#/pages/home/index', width: 430, height: 932 },
-  { name: 'launch-390', group: '2. 发起与组局', label: '发起球局 (390px)', hash: '#/pages/launch/index', width: 390, height: 844 },
-  { name: 'lobby-import-390', group: '2. 发起与组局', label: '赛事大厅 · 接龙导入 (390px)', hash: '#/pages/lobby/index', width: 390, height: 844 },
+  { name: 'home-390', group: '1. 首页与入口', label: '首页 · 常规态 (iPhone 16 · 393px)', hash: '#/pages/home/index', width: 393, height: 852 },
+  { name: 'home-large-390', group: '1. 首页与入口', label: '首页 · 24人大局 (iPhone 16 · 393px)', hash: '#/pages/home/index', width: 393, height: 852, openScenario: '24人大局' },
+  { name: 'home-empty-390', group: '1. 首页与入口', label: '首页 · 空态 (iPhone 16 · 393px)', hash: '#/pages/home/index', width: 393, height: 852, openScenario: '空态' },
+  { name: 'home-430', group: '1. 首页与入口', label: '首页 · iPhone 16 Pro Max (430px)', hash: '#/pages/home/index', width: 430, height: 932 },
+  { name: 'launch-390', group: '2. 发起与组局', label: '发起球局 (iPhone 16 · 393px)', hash: '#/pages/launch/index', width: 393, height: 852 },
+  { name: 'lobby-import-390', group: '2. 发起与组局', label: '赛事大厅 · 接龙导入 (iPhone 16 · 393px)', hash: '#/pages/lobby/index', width: 393, height: 852 },
   {
     name: 'lobby-squad-390',
     group: '2. 发起与组局',
-    label: '赛事大厅 · 红蓝小队 (390px)',
+    label: '赛事大厅 · 红蓝小队 (iPhone 16 · 393px)',
     hash: '#/pages/launch/index',
-    width: 390,
-    height: 844,
+    width: 393,
+    height: 852,
     clickText: '去发起',
     clickIndex: 2
   },
-  { name: 'match-score-390', group: '3. 现场赛程与录分', label: '现场录分 · 记分牌 (390px)', hash: '#/pages/match/index', width: 390, height: 844 },
-  { name: 'match-score-430', group: '3. 现场赛程与录分', label: '现场录分 · Pro Max (430px)', hash: '#/pages/match/index', width: 430, height: 932 },
-  { name: 'match-standings-390', group: '3. 现场赛程与录分', label: '实时战绩榜 & 公平度 (390px)', hash: '#/pages/match/index', width: 390, height: 844, clickText: '实时战绩榜' },
-  { name: 'aa-calc-390', group: '4. 结算与统计', label: '费用 AA 计算 (390px)', hash: '#/pages/aa-calc/index', width: 390, height: 844 },
-  { name: 'water-390', group: '4. 结算与统计', label: '独立打水记账 (390px)', hash: '#/pages/water/index', width: 390, height: 844 },
-  { name: 'stats-390', group: '4. 结算与统计', label: '个人战绩与球友名片 (390px)', hash: '#/pages/stats/index', width: 390, height: 844 },
-  { name: 'history-detail-390', group: '4. 结算与统计', label: '历史详情与战报长图 (390px)', hash: '#/pages/history-detail/index?id=mock_sun_03', width: 390, height: 844 }
+  { name: 'match-score-390', group: '3. 现场赛程与录分', label: '现场录分 · 记分牌 (iPhone 16 · 393px)', hash: '#/pages/match/index', width: 393, height: 852 },
+  { name: 'match-score-430', group: '3. 现场赛程与录分', label: '现场录分 · iPhone 16 Pro Max (430px)', hash: '#/pages/match/index', width: 430, height: 932 },
+  { name: 'match-standings-390', group: '3. 现场赛程与录分', label: '实时战绩榜 & 公平度 (iPhone 16 · 393px)', hash: '#/pages/match/index', width: 393, height: 852, clickText: '实时战绩榜' },
+  { name: 'aa-calc-390', group: '4. 结算与统计', label: '费用 AA 计算 (iPhone 16 · 393px)', hash: '#/pages/aa-calc/index', width: 393, height: 852 },
+  { name: 'water-390', group: '4. 结算与统计', label: '独立打水记账 (iPhone 16 · 393px)', hash: '#/pages/water/index', width: 393, height: 852 },
+  { name: 'stats-390', group: '4. 结算与统计', label: '个人战绩与球友名片 (iPhone 16 · 393px)', hash: '#/pages/stats/index', width: 393, height: 852 },
+  { name: 'history-detail-390', group: '4. 结算与统计', label: '历史详情与战报长图 (iPhone 16 · 393px)', hash: '#/pages/history-detail/index?id=mock_sun_03', width: 393, height: 852 }
 ];
 
 async function runDomAudit(page) {

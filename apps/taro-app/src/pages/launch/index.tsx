@@ -1,6 +1,15 @@
 import { useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
 import Taro, { useDidShow } from '@tarojs/taro';
+import {
+  ArrowUpRight,
+  Droplets,
+  Receipt,
+  Shuffle,
+  SlidersHorizontal,
+  Swords,
+  Users
+} from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import CustomTabBar from '@/custom-tab-bar';
 import { AppButton, SectionHeader, SegmentTabs, SurfaceCard, ToggleSwitch } from '@/components/ui';
@@ -138,49 +147,40 @@ export default function LaunchPage() {
     <View className='min-h-screen bg-court-bg pb-32'>
       <SafeNavBar title='发起' />
 
-      <View className='px-4 pt-3 flex flex-col gap-5'>
-        {/* 快捷工具组：快速打水 + 费用 AA */}
-        <View className='flex flex-col gap-2.5 reveal reveal-1'>
+      <View className='px-5 pt-3 flex flex-col gap-5'>
+        {/* Bento 2 列高定快捷工具（深曜石打水 × 实白费用 AA） */}
+        <View className='grid grid-cols-2 gap-3 reveal reveal-1'>
           <SurfaceCard
-            variant='hero'
+            variant='hero-dark'
             onClick={() => Taro.navigateTo({ url: '/pages/water/index' })}
-            className='px-4 py-3.5 flex items-center justify-between gap-3'
+            className='p-4 flex flex-col justify-between min-h-[126px]'
           >
-            <View className='flex items-center gap-3 min-w-0 flex-1'>
-              <View className='w-10 h-10 rounded-[12px] bg-brand-50 flex items-center justify-center flex-shrink-0'>
-                <View
-                  className='w-[14px] h-[14px] bg-brand-500'
-                  style={{
-                    borderRadius: '0 50% 50% 50%',
-                    transform: 'translateY(1.5px) rotate(45deg)'
-                  }}
-                />
+            <View className='flex items-center justify-between'>
+              <View className='w-10 h-10 rounded-[13px] bg-white/10 border border-white/10 flex items-center justify-center'>
+                <Droplets size={20} color='#34D399' strokeWidth={1.85} />
               </View>
-              <Text className='text-[16px] font-bold text-court-ink tracking-tight truncate'>
-                快速打水
-              </Text>
+              <ArrowUpRight size={18} color='rgba(255,255,255,0.45)' strokeWidth={1.85} />
             </View>
-            <View
-              data-primary-cta='true'
-              className='h-[44px] px-4 rounded-full bg-brand-50 border border-brand-200/70 text-brand-700 flex items-center justify-center text-[13px] font-semibold flex-shrink-0 whitespace-nowrap active:scale-95 transition-transform'
-            >
-              记一局
+            <View className='mt-4'>
+              <Text className='block text-[16px] font-bold text-white tracking-tight'>快速打水</Text>
+              <Text className='block mt-0.5 text-[12px] font-medium text-brand-400'>记一局</Text>
             </View>
           </SurfaceCard>
 
           <SurfaceCard
             onClick={() => Taro.navigateTo({ url: '/pages/aa-calc/index' })}
-            className='px-4 py-3 flex items-center justify-between gap-3'
+            className='p-4 flex flex-col justify-between min-h-[126px]'
           >
-            <View className='flex items-center gap-3 min-w-0 flex-1'>
-              <View className='w-10 h-10 rounded-[12px] bg-accent-blueSoft flex items-center justify-center flex-shrink-0'>
-                <View className='w-[20px] h-[20px] rounded-full bg-accent-blue flex items-center justify-center'>
-                  <Text className='text-[11px] font-bold text-white leading-none tabular-nums'>¥</Text>
-                </View>
+            <View className='flex items-center justify-between'>
+              <View className='w-10 h-10 rounded-[13px] bg-accent-blueSoft flex items-center justify-center'>
+                <Receipt size={20} color='#2563EB' strokeWidth={1.85} />
               </View>
-              <Text className='text-[15px] font-semibold text-court-ink truncate'>费用 AA 计算</Text>
+              <ArrowUpRight size={18} color='#9CA3AF' strokeWidth={1.85} />
             </View>
-            <Text className='text-[18px] text-court-muted/60 leading-none flex-shrink-0'>›</Text>
+            <View className='mt-4'>
+              <Text className='block text-[16px] font-bold text-court-ink tracking-tight'>费用 AA 计算</Text>
+              <Text className='block mt-0.5 text-[12px] font-medium text-court-muted'>场租 · 用球</Text>
+            </View>
           </SurfaceCard>
         </View>
 
@@ -189,12 +189,15 @@ export default function LaunchPage() {
           <SectionHeader
             title='完整比赛'
             right={
-              <Text
+              <View
                 onClick={() => setShowMoreConfig((v) => !v)}
-                className='text-[13px] font-semibold text-brand-600 whitespace-nowrap active:opacity-70'
+                className='flex items-center gap-1 active:opacity-70'
               >
-                {showMoreConfig ? '收起' : '更多设置'}
-              </Text>
+                <SlidersHorizontal size={13} color='#111315' strokeWidth={2} />
+                <Text className='text-[13px] font-semibold text-court-ink whitespace-nowrap'>
+                  {showMoreConfig ? '收起' : '更多设置'}
+                </Text>
+              </View>
             }
           />
 
@@ -243,29 +246,45 @@ export default function LaunchPage() {
           </SurfaceCard>
 
           <SurfaceCard className='overflow-hidden reveal reveal-3'>
-            {MATCH_MODES.map((m, idx) => (
-              <View
-                key={m.key}
-                className={`px-4 py-3 flex items-center justify-between gap-3 ${
-                  idx > 0 ? 'border-t border-court-line/70' : ''
-                }`}
-              >
-                <View className='min-w-0 flex-1'>
-                  <Text className='block text-[15px] font-semibold text-court-ink'>{m.name}</Text>
-                  <Text className='block mt-0.5 text-[12px] text-court-muted'>{m.tag}</Text>
-                </View>
-                <AppButton
-                  variant={idx === 0 ? 'primary' : 'secondary'}
-                  size='md'
-                  disabled={creating}
-                  primaryCta={idx === 0}
-                  className='flex-shrink-0 !px-5 !text-[13px]'
-                  onClick={() => handleCreate(m.key)}
+            {MATCH_MODES.map((m, idx) => {
+              const ModeIcon = idx === 0 ? Shuffle : idx === 1 ? Users : Swords;
+              return (
+                <View
+                  key={m.key}
+                  className={`px-4 py-3.5 flex items-center justify-between gap-3 ${
+                    idx > 0 ? 'border-t border-court-line/70' : ''
+                  }`}
                 >
-                  去发起
-                </AppButton>
-              </View>
-            ))}
+                  <View className='flex items-center gap-3 min-w-0 flex-1'>
+                    <View
+                      className={`w-10 h-10 rounded-[13px] flex items-center justify-center flex-shrink-0 ${
+                        idx === 0 ? 'bg-obsidian-900' : 'bg-court-soft'
+                      }`}
+                    >
+                      <ModeIcon
+                        size={18}
+                        color={idx === 0 ? '#34D399' : '#374151'}
+                        strokeWidth={1.85}
+                      />
+                    </View>
+                    <View className='min-w-0 flex-1'>
+                      <Text className='block text-[15px] font-bold text-court-ink'>{m.name}</Text>
+                      <Text className='block mt-0.5 text-[12px] text-court-muted'>{m.tag}</Text>
+                    </View>
+                  </View>
+                  <AppButton
+                    variant={idx === 0 ? 'primary' : 'secondary'}
+                    size='md'
+                    disabled={creating}
+                    primaryCta={idx === 0}
+                    className='flex-shrink-0 !px-5 !text-[13px]'
+                    onClick={() => handleCreate(m.key)}
+                  >
+                    去发起
+                  </AppButton>
+                </View>
+              );
+            })}
           </SurfaceCard>
         </View>
       </View>

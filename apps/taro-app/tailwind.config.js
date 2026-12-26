@@ -7,40 +7,47 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Apple HIG iOS 18 极简赛事体系 · 翡翠绿主色
+        // v8 Flagship Court Editorial · 曜石黑 × 球场翡翠高定体系
+        obsidian: {
+          950: '#0B0D10',
+          900: '#111315',
+          800: '#1A1E24',
+          700: '#272C35'
+        },
         brand: {
-          50: '#ECFDF3',
+          50: '#ECFDF5',
           100: '#D1FAE5',
           200: '#A7F3D0',
+          400: '#34D399',
           500: '#10B96B',
-          600: '#059656',
-          700: '#047844',
-          800: '#065F38',
-          900: '#064E2F'
+          600: '#059669',
+          700: '#047857',
+          800: '#065F46',
+          900: '#064E3B'
         },
         court: {
-          bg: '#F2F2F7',
+          bg: '#F3F4F6',
           surface: '#FFFFFF',
-          soft: '#F2F2F7',
-          mint: '#F2FBF6',
-          ink: '#1C1C1E',
-          body: '#3A3A3C',
-          muted: '#8E8E93',
-          line: '#E5E5EA'
+          soft: '#F1F2F5',
+          mint: '#ECFDF5',
+          ink: '#111315',
+          body: '#374151',
+          muted: '#6B7280',
+          line: '#E5E7EB'
         },
         accent: {
+          lime: '#C8F135',
           gold: '#D97706',
-          amber: '#FF9500',
-          blue: '#007AFF',
-          blueSoft: '#EBF5FF',
-          lime: '#34C759',
-          rose: '#FF3B30'
+          amber: '#F59E0B',
+          blue: '#2563EB',
+          blueSoft: '#EFF6FF',
+          rose: '#E11D48'
         }
       },
       borderRadius: {
-        hero: '24px',
-        card: '18px',
-        control: '12px'
+        hero: '26px',
+        card: '22px',
+        control: '14px'
       },
       boxShadow: {
         card: '0 2px 12px rgba(0, 0, 0, 0.038), 0 0 1px rgba(0, 0, 0, 0.04)',

@@ -1,7 +1,18 @@
 import type { ReactNode } from 'react';
 import { View, Text, Button } from '@tarojs/components';
+import { Trophy } from 'lucide-react-taro';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'muted' | 'ghost' | 'dark' | 'gold' | 'danger';
+export type ButtonVariant =
+  | 'primary'
+  | 'light'
+  | 'glass-dark'
+  | 'emerald'
+  | 'secondary'
+  | 'muted'
+  | 'ghost'
+  | 'dark'
+  | 'gold'
+  | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface AppButtonProps {
@@ -17,6 +28,9 @@ interface AppButtonProps {
 
 const BTN_VARIANT: Record<ButtonVariant, string> = {
   primary: 'app-btn-primary',
+  light: 'app-btn-light',
+  'glass-dark': 'app-btn-glass-dark',
+  emerald: 'app-btn-emerald',
   secondary: 'app-btn-secondary',
   muted: 'app-btn-muted',
   ghost: 'app-btn-ghost',
@@ -27,8 +41,8 @@ const BTN_VARIANT: Record<ButtonVariant, string> = {
 
 const BTN_SIZE: Record<ButtonSize, string> = {
   sm: 'h-[36px] px-4 text-[13px] rounded-full',
-  md: 'h-[45px] px-5 text-[15px] rounded-full',
-  lg: 'h-[50px] px-6 text-[16px] rounded-full'
+  md: 'h-[46px] px-5 text-[15px] rounded-full',
+  lg: 'h-[52px] px-6 text-[16px] rounded-full'
 };
 
 export function AppButton({
@@ -67,7 +81,7 @@ interface SurfaceCardProps {
 const CARD_VARIANT: Record<CardVariant, string> = {
   default: 'card-jade-surface rounded-card',
   hero: 'hero-jade-surface rounded-hero',
-  'hero-dark': 'hero-jade-surface rounded-hero',
+  'hero-dark': 'hero-obsidian-surface rounded-hero',
   elevated: 'card-elevated-surface rounded-card',
   tinted: 'bg-white shadow-card rounded-card'
 };
@@ -225,17 +239,17 @@ export function EmptyState({
   onAction
 }: EmptyStateProps) {
   return (
-    <SurfaceCard variant='hero' className='px-6 py-8 text-center reveal reveal-1'>
-      <View className='w-14 h-14 mx-auto rounded-[18px] bg-brand-50 flex items-center justify-center'>
-        <Text className='text-[24px] text-brand-500 font-bold'>羽</Text>
+    <SurfaceCard variant='hero-dark' className='px-6 py-9 text-center reveal reveal-1'>
+      <View className='w-14 h-14 mx-auto rounded-[18px] bg-white/10 border border-white/15 flex items-center justify-center'>
+        <Trophy size={26} color='#34D399' strokeWidth={1.75} />
       </View>
-      <Text className='block mt-4 text-[19px] font-bold text-court-ink tracking-tight'>{title}</Text>
+      <Text className='block mt-4 text-[20px] font-bold text-white tracking-tight'>{title}</Text>
       {description && (
-        <Text className='block mt-1.5 text-[13px] text-court-muted leading-relaxed'>{description}</Text>
+        <Text className='block mt-1.5 text-[13px] text-white/60 leading-relaxed'>{description}</Text>
       )}
       {actionLabel && onAction && (
         <View className='mt-6'>
-          <AppButton block size='lg' primaryCta onClick={onAction}>
+          <AppButton variant='light' block size='lg' primaryCta onClick={onAction}>
             {actionLabel}
           </AppButton>
         </View>

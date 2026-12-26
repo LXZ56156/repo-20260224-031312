@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { View, Text } from '@tarojs/components';
 import Taro from '@tarojs/taro';
+import { ChevronLeft } from 'lucide-react-taro';
 import { isH5Preview } from '@/platform/cloud';
 
 interface SafeNavBarProps {
@@ -48,7 +49,7 @@ function getWeappNavMetrics(): NavMetrics {
 export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: SafeNavBarProps) {
   const h5 = isH5Preview();
   const metrics = useMemo<NavMetrics>(
-    () => (h5 ? { statusBarHeight: 44, navBarHeight: 46, rightSafePadding: 0 } : getWeappNavMetrics()),
+    () => (h5 ? { statusBarHeight: 54, navBarHeight: 46, rightSafePadding: 0 } : getWeappNavMetrics()),
     [h5]
   );
 
@@ -68,16 +69,20 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
       >
         <View
           style={{ height: `${metrics.statusBarHeight}px` }}
-          className='flex items-center justify-between px-4 text-[11px] text-court-muted select-none'
+          className='flex items-end justify-between px-5 pb-1.5 text-[12px] text-court-muted select-none'
         >
           {h5 ? (
-            <Text className='font-semibold text-court-ink tabular-nums'>9:41</Text>
+            <>
+              <Text className='font-semibold text-court-ink tabular-nums'>9:41</Text>
+              <View className='w-[92px] h-[24px] rounded-full bg-[#0B0D10]' />
+              <Text className='text-[11px] font-semibold text-court-ink tabular-nums'>5G · 100%</Text>
+            </>
           ) : null}
         </View>
 
         <View
           style={{ height: `${metrics.navBarHeight}px` }}
-          className='px-4 flex items-center justify-between gap-2.5 relative'
+          className='px-5 flex items-center justify-between gap-2.5 relative'
         >
           <View
             style={!h5 ? { paddingRight: `${metrics.rightSafePadding}px` } : undefined}
@@ -85,16 +90,16 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
           >
             {showBack && (
               <View
-                className='w-8 h-8 -ml-1 rounded-full ios-glass-pill flex items-center justify-center active:scale-90 transition-transform flex-shrink-0'
+                className='w-9 h-9 -ml-1 rounded-full ios-glass-pill flex items-center justify-center active:scale-90 transition-transform flex-shrink-0'
                 onClick={handleBack}
               >
-                <Text className='text-[20px] font-semibold text-court-ink leading-none -mt-[2px] -ml-[1px]'>‹</Text>
+                <ChevronLeft size={20} color='#111315' strokeWidth={2} />
               </View>
             )}
             <View className='min-w-0 flex-1'>
               <Text
-                className={`block font-bold text-court-ink truncate leading-tight tracking-tight ${
-                  showBack ? 'text-[17px]' : 'text-[22px]'
+                className={`block font-extrabold text-court-ink truncate leading-tight tracking-tight ${
+                  showBack ? 'text-[18px]' : 'text-[24px]'
                 }`}
               >
                 {title}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView } from '@tarojs/components';
 import Taro, { useDidShow, usePullDownRefresh, useRouter } from '@tarojs/taro';
+import { Activity, CircleCheck, ChevronRight, Clock } from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import CustomTabBar from '@/custom-tab-bar';
 import {
@@ -211,7 +212,7 @@ export default function HomePage() {
         }
       />
 
-      <View className='px-4 pt-3 flex flex-col gap-5'>
+      <View className='px-5 pt-3 flex flex-col gap-5'>
         {h5 && scenarioOpen && (
           <View className='sheet-up flex items-center justify-between px-3.5 py-2.5 rounded-card card-jade-surface'>
             <Text className='text-[12px] text-court-muted font-medium'>预览场景</Text>
@@ -237,34 +238,36 @@ export default function HomePage() {
           </View>
         )}
 
-        {/* Apple Card 风格焦点球局 Hero（纯白大圆角、零嵌套边框、清晰视觉锚点） */}
+        {/* Apple Sports 风格深曜石焦点球局旗舰 Hero 卡 */}
         {loading ? (
           <View className='space-y-3'>
             <SkeletonCard variant='hero' />
             <SkeletonCard variant='list' />
           </View>
         ) : activeMatch ? (
-          <SurfaceCard variant='hero' className='p-5 relative overflow-hidden reveal reveal-1'>
+          <SurfaceCard variant='hero-dark' className='p-6 relative overflow-hidden reveal reveal-1'>
             <View className='flex items-center justify-between gap-2'>
               <View className='flex items-center gap-2'>
                 <View
                   className={`w-2 h-2 rounded-full ${
                     activeMatch.status === 'running'
-                      ? 'bg-brand-500 live-dot'
+                      ? 'bg-brand-400 live-dot'
                       : activeMatch.status === 'finished'
-                      ? 'bg-court-muted'
+                      ? 'bg-white/40'
                       : 'bg-accent-amber'
                   }`}
                 />
-                <Text className='text-[12px] font-semibold text-court-muted'>当前焦点球局</Text>
+                <Text className='text-[12px] font-semibold text-white/65 tracking-wide'>
+                  当前焦点球局
+                </Text>
               </View>
               <Text
                 className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap ${
                   activeMatch.status === 'running'
-                    ? 'bg-brand-50 text-brand-600'
+                    ? 'bg-brand-400/15 text-brand-400 border border-brand-400/25'
                     : activeMatch.status === 'finished'
-                    ? 'bg-court-soft text-court-muted'
-                    : 'bg-amber-50 text-accent-gold'
+                    ? 'bg-white/10 text-white/70'
+                    : 'bg-amber-400/15 text-amber-300 border border-amber-400/25'
                 }`}
               >
                 {STATUS_BADGE[activeMatch.status].label}
@@ -272,14 +275,14 @@ export default function HomePage() {
             </View>
 
             <Text
-              className={`block mt-2.5 text-[21px] font-bold text-court-ink leading-snug tracking-tight ${
+              className={`block mt-3 text-[23px] font-extrabold text-white leading-snug tracking-tight ${
                 /^[【（]/.test(activeMatch.name) ? '-indent-[0.35em]' : ''
               }`}
             >
               {activeMatch.name}
             </Text>
 
-            <Text className='block mt-1.5 text-[13px] font-medium text-court-muted tabular-nums'>
+            <Text className='block mt-1.5 text-[13px] font-medium text-white/55 tabular-nums'>
               {[
                 activeMatch.modeLabel,
                 activeMatch.playerCount > 0 ? `${activeMatch.playerCount} 人` : '',
@@ -289,16 +292,23 @@ export default function HomePage() {
                 .join(' · ')}
             </Text>
 
-            <View className='mt-4'>
-              <View className='flex items-center justify-between text-[12px] mb-2'>
-                <Text className='text-court-muted font-medium'>进度</Text>
-                <Text className='font-bold text-court-ink tabular-nums'>
-                  {activeMatch.totalMatches > 0
-                    ? `${activeMatch.finishedMatches} / ${activeMatch.totalMatches} 场 · ${progressPct}%`
-                    : '待开赛'}
-                </Text>
+            <View className='mt-5 pt-4 border-t border-white/10'>
+              <View className='flex items-baseline justify-between mb-2.5'>
+                <Text className='text-[12px] text-white/55 font-medium'>进度</Text>
+                <View className='flex items-baseline gap-2'>
+                  <Text className='text-[12px] font-semibold text-white/70 tabular-nums'>
+                    {activeMatch.totalMatches > 0
+                      ? `${activeMatch.finishedMatches} / ${activeMatch.totalMatches} 场`
+                      : '待开赛'}
+                  </Text>
+                  {activeMatch.totalMatches > 0 && (
+                    <Text className='text-[20px] font-black text-brand-400 tabular-nums leading-none'>
+                      {progressPct}%
+                    </Text>
+                  )}
+                </View>
               </View>
-              <View className='h-[6px] rounded-full bg-court-soft overflow-hidden'>
+              <View className='h-[6px] rounded-full bg-white/12 overflow-hidden'>
                 <View
                   className='h-full rounded-full hero-progress-fill'
                   style={{ width: `${progressPct}%` }}
@@ -306,9 +316,9 @@ export default function HomePage() {
               </View>
             </View>
 
-            <View className='mt-5 flex items-center gap-2.5'>
+            <View className='mt-6 flex items-center gap-2.5'>
               <AppButton
-                variant='primary'
+                variant='light'
                 size='md'
                 primaryCta
                 className='flex-1'
@@ -321,9 +331,9 @@ export default function HomePage() {
                   : '进入赛程'}
               </AppButton>
               <AppButton
-                variant='secondary'
+                variant='glass-dark'
                 size='md'
-                className='w-[104px] flex-shrink-0'
+                className='w-[108px] flex-shrink-0'
                 onClick={() =>
                   activeMatch.status === 'finished'
                     ? goLaunch()
@@ -435,30 +445,26 @@ export default function HomePage() {
                         idx > 0 ? 'border-t border-court-line/70' : ''
                       }`}
                     >
-                      <View className='flex items-center gap-3 min-w-0 flex-1'>
+                      <View className='flex items-center gap-3.5 min-w-0 flex-1'>
                         <View
-                          className={`w-9 h-9 rounded-[11px] flex items-center justify-center flex-shrink-0 ${
+                          className={`w-10 h-10 rounded-[13px] flex items-center justify-center flex-shrink-0 ${
                             t.status === 'running'
-                              ? 'bg-brand-50'
+                              ? 'bg-obsidian-900'
                               : t.status === 'draft'
                               ? 'bg-amber-50'
                               : 'bg-court-soft'
                           }`}
                         >
                           {t.status === 'finished' ? (
-                            <Text className='text-[13px] font-bold text-court-muted leading-none'>✓</Text>
+                            <CircleCheck size={18} color='#6B7280' strokeWidth={1.8} />
+                          ) : t.status === 'running' ? (
+                            <Activity size={18} color='#34D399' strokeWidth={2} />
                           ) : (
-                            <View
-                              className={`w-2.5 h-2.5 rounded-full ${
-                                t.status === 'running'
-                                  ? 'bg-brand-500 live-dot'
-                                  : 'bg-accent-amber'
-                              }`}
-                            />
+                            <Clock size={18} color='#D97706' strokeWidth={1.8} />
                           )}
                         </View>
                         <View className='min-w-0 flex-1'>
-                          <Text className='block text-[15px] font-semibold text-court-ink truncate'>
+                          <Text className='block text-[15px] font-bold text-court-ink truncate'>
                             {t.name}
                           </Text>
                           <Text className='block mt-1 text-[12px] text-court-muted tabular-nums truncate'>
@@ -466,7 +472,7 @@ export default function HomePage() {
                           </Text>
                         </View>
                       </View>
-                      <View className='flex items-center gap-1.5 flex-shrink-0'>
+                      <View className='flex items-center gap-1 flex-shrink-0'>
                         <Text
                           className={`text-[12px] font-semibold whitespace-nowrap ${
                             t.status === 'running'
@@ -478,7 +484,7 @@ export default function HomePage() {
                         >
                           {STATUS_BADGE[t.status].label}
                         </Text>
-                        <Text className='text-[16px] text-court-muted/50 leading-none'>›</Text>
+                        <ChevronRight size={15} color='#9CA3AF' strokeWidth={2} />
                       </View>
                     </View>
                   );

@@ -87,8 +87,8 @@ async function main() {
 
   const errors = [];
   const ctx = await browser.newContext({
-    viewport: { width: 375, height: 812 },
-    deviceScaleFactor: 2
+    viewport: { width: 393, height: 852 },
+    deviceScaleFactor: 3
   });
   const page = await ctx.newPage();
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));

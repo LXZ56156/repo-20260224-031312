@@ -389,15 +389,15 @@ export default function LobbyPage() {
     <View className='min-h-screen bg-court-bg pb-40'>
       <SafeNavBar title='赛事大厅' showBack />
 
-      <View className='px-4 pt-3 flex flex-col gap-4'>
-        {/* 赛事概览卡 */}
-        <SurfaceCard variant='elevated' className='p-4'>
+      <View className='px-5 pt-3 flex flex-col gap-4'>
+        {/* 深曜石赛事概览旗舰卡 */}
+        <SurfaceCard variant='hero-dark' className='p-5'>
           <View className='flex items-start justify-between gap-2'>
             <View className='min-w-0 flex-1'>
-              <Text className='block text-[18px] font-extrabold text-court-ink leading-snug'>
+              <Text className='block text-[20px] font-extrabold text-white leading-snug tracking-tight'>
                 {tournament.name}
               </Text>
-              <Text className='block mt-1 text-[12px] text-court-muted tabular-nums'>
+              <Text className='block mt-1 text-[12px] text-white/55 tabular-nums'>
                 {tournament.modeLabel} · {tournament.pointsPerGame}分制 · {tournament.courtCount} 片场地
               </Text>
             </View>
@@ -405,10 +405,10 @@ export default function LobbyPage() {
               <Text
                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${
                   tournament.status === 'running'
-                    ? 'bg-brand-50 text-brand-600'
+                    ? 'bg-brand-400/15 text-brand-400 border border-brand-400/25'
                     : tournament.status === 'finished'
-                    ? 'bg-court-soft text-court-muted'
-                    : 'bg-amber-50 text-amber-700'
+                    ? 'bg-white/10 text-white/70'
+                    : 'bg-amber-400/15 text-amber-300 border border-amber-400/25'
                 }`}
               >
                 {tournament.status === 'running' ? '进行中' : tournament.status === 'finished' ? '已完赛' : '待开赛'}
@@ -417,25 +417,25 @@ export default function LobbyPage() {
             </View>
           </View>
 
-          <View className='mt-3.5 pt-3 border-t border-court-line/70 flex flex-wrap items-center justify-between gap-y-2'>
+          <View className='mt-4 pt-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-y-2'>
             <View className='flex items-center gap-2.5 text-[12px] tabular-nums'>
-              <Text className='font-extrabold text-court-ink'>已报名 {rosterSummary.total} 人</Text>
+              <Text className='font-extrabold text-white'>已报名 {rosterSummary.total} 人</Text>
               <View className='inline-flex items-center gap-1'>
-                <View className='w-1.5 h-1.5 rounded-full bg-accent-blue' />
-                <Text className='text-accent-blue font-bold'>男 {rosterSummary.male}</Text>
+                <View className='w-1.5 h-1.5 rounded-full bg-sky-400' />
+                <Text className='text-sky-300 font-bold'>男 {rosterSummary.male}</Text>
               </View>
               <View className='inline-flex items-center gap-1'>
-                <View className='w-1.5 h-1.5 rounded-full bg-accent-rose' />
-                <Text className='text-accent-rose font-bold'>女 {rosterSummary.female}</Text>
+                <View className='w-1.5 h-1.5 rounded-full bg-rose-400' />
+                <Text className='text-rose-300 font-bold'>女 {rosterSummary.female}</Text>
               </View>
               {rosterSummary.unknown > 0 && (
-                <Text className='text-accent-gold font-bold'>待定 {rosterSummary.unknown}</Text>
+                <Text className='text-amber-300 font-bold'>待定 {rosterSummary.unknown}</Text>
               )}
             </View>
             <View className='flex items-center gap-2 flex-shrink-0'>
               <Text
                 onClick={handleCopyInvite}
-                className='px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold whitespace-nowrap active:opacity-70'
+                className='px-3 py-1 rounded-full bg-white text-obsidian-900 text-[11px] font-bold whitespace-nowrap active:opacity-75'
               >
                 邀请口令
               </Text>
