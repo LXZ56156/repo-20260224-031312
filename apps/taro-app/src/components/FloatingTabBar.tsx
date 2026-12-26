@@ -40,7 +40,7 @@ export function FloatingTabBar({ inShell = false }: FloatingTabBarProps) {
   };
 
   return (
-    <View className='fixed left-0 right-0 bottom-0 z-50 px-5 safe-bottom-bar pointer-events-none'>
+    <View className='fixed left-5 right-5 bottom-0 z-50 safe-bottom-bar'>
       <View className='liquid-dock'>
         {/* 常驻单实例物理弹簧液态玻璃透镜（零销毁、零白闪、原生级丝滑飞跃） */}
         <View

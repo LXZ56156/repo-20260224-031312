@@ -263,8 +263,8 @@ interface StickyActionBarProps {
 
 export function StickyActionBar({ children }: StickyActionBarProps) {
   return (
-    <View className='fixed left-0 right-0 bottom-0 z-20 px-3 pt-2 safe-bottom-bar sticky-bottom-fade pointer-events-none'>
-      <View className='pointer-events-auto rounded-[28px] ios-glass-bottom px-3.5 py-2.5'>
+    <View className='fixed left-0 right-0 bottom-0 z-20 px-3 pt-2 safe-bottom-bar sticky-bottom-fade'>
+      <View className='rounded-[28px] ios-glass-bottom px-3.5 py-2.5'>
         {children}
       </View>
     </View>
