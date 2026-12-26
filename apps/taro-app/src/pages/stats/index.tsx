@@ -241,7 +241,7 @@ export default function StatsPage() {
         {/* Whoop / Apple Fitness 风格深曜石个人战绩仪表盘 */}
         <SurfaceCard
           variant='hero-dark'
-          className='p-5 rounded-hero reveal reveal-1'
+          className='p-5 rounded-hero'
         >
           <View className='flex items-center justify-between gap-2'>
             <View className='flex items-center gap-3 min-w-0 flex-1'>

@@ -149,7 +149,7 @@ export default function LaunchPage() {
 
       <View className='px-5 pt-3 flex flex-col gap-5'>
         {/* Bento 2 列高定快捷工具（深曜石打水 × 实白费用 AA） */}
-        <View className='grid grid-cols-2 gap-3 reveal reveal-1'>
+        <View className='grid grid-cols-2 gap-3'>
           <SurfaceCard
             variant='hero-dark'
             onClick={() => Taro.navigateTo({ url: '/pages/water/index' })}
@@ -185,7 +185,7 @@ export default function LaunchPage() {
         </View>
 
         {/* 完整比赛 · iOS Inset Grouped 配置面板 */}
-        <View className='flex flex-col gap-3 reveal reveal-2'>
+        <View className='flex flex-col gap-3'>
           <SectionHeader
             title='完整比赛'
             right={
@@ -245,7 +245,7 @@ export default function LaunchPage() {
             )}
           </SurfaceCard>
 
-          <SurfaceCard className='overflow-hidden reveal reveal-3'>
+          <SurfaceCard className='overflow-hidden'>
             {MATCH_MODES.map((m, idx) => {
               const ModeIcon = idx === 0 ? Shuffle : idx === 1 ? Users : Swords;
               return (

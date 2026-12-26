@@ -23,16 +23,6 @@ const TAB_ITEMS = [
   }
 ];
 
-function triggerTabHaptic() {
-  try {
-    if (typeof Taro.vibrateShort === 'function') {
-      void Taro.vibrateShort({ type: 'light' });
-    }
-  } catch {
-    // ignore unsupported environment
-  }
-}
-
 export default function CustomTabBar() {
   const { selected, prevSelected, transitionId } = useTabBarState();
   const [visualIndex, setVisualIndex] = useState(
@@ -40,7 +30,6 @@ export default function CustomTabBar() {
   );
   const [animateGlide, setAnimateGlide] = useState(false);
   const [morphClass, setMorphClass] = useState('');
-  const [pressing, setPressing] = useState(false);
   const lastHandledIdRef = useRef(-1);
 
   useEffect(() => {
@@ -53,7 +42,7 @@ export default function CustomTabBar() {
     lastHandledIdRef.current = transitionId;
 
     const distance = Math.abs(selected - prevSelected);
-    // 第一帧落位在 prevSelected（解决微信小程序独立实例丢过渡），下一帧弹簧滑向 selected
+    // 首帧稳态落位在 prevSelected，下一帧平滑飞向 selected（解决微信独立实例丢过渡）
     setAnimateGlide(false);
     setVisualIndex(prevSelected);
 
@@ -65,7 +54,7 @@ export default function CustomTabBar() {
 
     const t2 = setTimeout(() => {
       setMorphClass('');
-    }, 480);
+    }, 440);
 
     return () => {
       clearTimeout(t1);
@@ -75,20 +64,14 @@ export default function CustomTabBar() {
 
   const handleSwitch = (index: number, url: string) => {
     if (index === selected) return;
-    triggerTabHaptic();
     tabBarStore.triggerSwitch(index);
     Taro.switchTab({ url });
   };
 
   return (
     <View className='liquid-dock-wrap'>
-      <View
-        className={`liquid-dock ${pressing ? 'liquid-dock-pressing' : ''}`}
-        onTouchStart={() => setPressing(true)}
-        onTouchEnd={() => setPressing(false)}
-        onTouchCancel={() => setPressing(false)}
-      >
-        {/* iOS 26 物理液态玻璃透镜滑块：弹簧位移 + 水滴拉伸果冻形变 + 镜面折射扫光 */}
+      <View className='liquid-dock'>
+        {/* iOS 26 Crystal Clear 高透液态玻璃透镜滑块 */}
         <View
           className={`liquid-lens-track ${animateGlide ? 'liquid-lens-track-animate' : ''}`}
           style={{
@@ -112,7 +95,7 @@ export default function CustomTabBar() {
               <View className={`liquid-dock-icon-wrap ${active ? 'liquid-dock-icon-active' : ''}`}>
                 <IconComp
                   size={21}
-                  color={active ? '#34D399' : 'rgba(255, 255, 255, 0.72)'}
+                  color={active ? '#059669' : '#374151'}
                   strokeWidth={active ? 2.15 : 1.75}
                 />
               </View>

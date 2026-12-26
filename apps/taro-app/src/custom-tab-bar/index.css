@@ -7,11 +7,11 @@
   pointer-events: none;
 }
 
-/* Layer 1: iOS 26 高通透深烟熏液态玻璃外舱（45° 镜面高光环 + 强折射模糊） */
+/* Layer 1: iOS 26 Crystal Clear 高透液态玻璃外舱（极净高透明 + 45° 强光学白边折射） */
 .liquid-dock {
   position: relative;
   pointer-events: auto;
-  height: 64px;
+  height: 62px;
   padding: 5px;
   border-radius: 9999px;
   display: flex;
@@ -19,27 +19,24 @@
   justify-content: space-between;
   background: linear-gradient(
     180deg,
-    rgba(28, 33, 42, 0.62) 0%,
-    rgba(16, 19, 24, 0.72) 100%
+    rgba(255, 255, 255, 0.46) 0%,
+    rgba(255, 255, 255, 0.30) 100%
   );
-  -webkit-backdrop-filter: blur(32px) saturate(210%) brightness(1.06);
-  backdrop-filter: blur(32px) saturate(210%) brightness(1.06);
+  -webkit-backdrop-filter: blur(22px) saturate(210%) brightness(1.06);
+  backdrop-filter: blur(22px) saturate(210%) brightness(1.06);
   box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.34),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.08),
-    0 0 0 0.5px rgba(255, 255, 255, 0.16),
-    0 18px 38px rgba(11, 13, 16, 0.26),
-    0 4px 12px rgba(11, 13, 16, 0.12);
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.58),
+    inset 1px 0 1px rgba(255, 255, 255, 0.65),
+    inset -1px 0 1px rgba(255, 255, 255, 0.45),
+    0 0 0 0.5px rgba(17, 19, 21, 0.08),
+    0 12px 32px rgba(17, 19, 21, 0.11),
+    0 2px 8px rgba(17, 19, 21, 0.05);
   box-sizing: border-box;
   overflow: hidden;
-  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.liquid-dock-pressing {
-  transform: scale(1.018);
-}
-
-/* Layer 2: 独立滑动液态玻璃透镜轨道（GPU 合成 translate3d + 弹簧过冲阻尼） */
+/* Layer 2: 独立滑动晶莹水滴透镜轨道（柔和丝滑阻尼，零震感） */
 .liquid-lens-track {
   position: absolute;
   top: 5px;
@@ -52,10 +49,10 @@
 }
 
 .liquid-lens-track-animate {
-  transition: transform 420ms cubic-bezier(0.28, 1.24, 0.42, 1);
+  transition: transform 380ms cubic-bezier(0.22, 1.12, 0.36, 1);
 }
 
-/* 透镜本体：顶亮底透的液态水滴折射质感 + 镜面高光内环 */
+/* 透镜本体：高透光学水晶水滴（强顶高光 + 极淡翡翠色散底边） */
 .liquid-lens-body {
   position: relative;
   width: 100%;
@@ -64,26 +61,22 @@
   overflow: hidden;
   background: linear-gradient(
     155deg,
-    rgba(255, 255, 255, 0.28) 0%,
-    rgba(255, 255, 255, 0.13) 48%,
-    rgba(52, 211, 153, 0.12) 100%
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(255, 255, 255, 0.48) 55%,
+    rgba(255, 255, 255, 0.68) 100%
   );
-  -webkit-backdrop-filter: blur(14px) saturate(220%) brightness(1.14);
-  backdrop-filter: blur(14px) saturate(220%) brightness(1.14);
+  -webkit-backdrop-filter: blur(12px) saturate(220%) brightness(1.08);
+  backdrop-filter: blur(12px) saturate(220%) brightness(1.08);
   box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.52),
-    inset 0 -1px 1.5px rgba(0, 0, 0, 0.24),
-    0 0 0 0.5px rgba(255, 255, 255, 0.26),
-    0 6px 16px rgba(0, 0, 0, 0.22);
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 1),
+    inset 0 -1px 1.5px rgba(5, 150, 105, 0.14),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.9),
+    0 4px 14px rgba(17, 19, 21, 0.08),
+    0 1px 3px rgba(17, 19, 21, 0.04);
   will-change: transform;
 }
 
-.liquid-dock-pressing .liquid-lens-body {
-  transform: scale(1.04, 1.06);
-  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-/* 透镜内部焦散流光层 */
+/* 透镜内部焦散流光扫过 */
 .liquid-lens-sheen {
   position: absolute;
   top: -20%;
@@ -93,7 +86,7 @@
   background: linear-gradient(
     105deg,
     rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.36) 50%,
+    rgba(255, 255, 255, 0.78) 50%,
     rgba(255, 255, 255, 0) 100%
   );
   transform: skewX(-18deg) translateX(0);
@@ -102,7 +95,7 @@
 }
 
 .liquid-lens-sheen-run {
-  animation: liquidSheenSweep 460ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: liquidSheenSweep 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes liquidSheenSweep {
@@ -110,7 +103,7 @@
     opacity: 0;
     transform: skewX(-18deg) translateX(0%);
   }
-  25% {
+  28% {
     opacity: 1;
   }
   100% {
@@ -119,40 +112,40 @@
   }
 }
 
-/* 水滴果冻拉伸形变：相邻格（1格） */
+/* 克制优雅的水滴流体拉伸：相邻格（1格） */
 .liquid-morph-near {
-  animation: liquidStretchNear 440ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: liquidStretchNear 400ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes liquidStretchNear {
   0% {
     transform: scaleX(1) scaleY(1);
   }
-  32% {
-    transform: scaleX(1.16) scaleY(0.88);
+  35% {
+    transform: scaleX(1.10) scaleY(0.93);
   }
-  68% {
-    transform: scaleX(0.95) scaleY(1.05);
+  72% {
+    transform: scaleX(0.98) scaleY(1.02);
   }
   100% {
     transform: scaleX(1) scaleY(1);
   }
 }
 
-/* 水滴果冻拉伸形变：跨格飞跃（2格） */
+/* 克制优雅的水滴流体拉伸：跨格（2格） */
 .liquid-morph-far {
-  animation: liquidStretchFar 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: liquidStretchFar 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes liquidStretchFar {
   0% {
     transform: scaleX(1) scaleY(1);
   }
-  30% {
-    transform: scaleX(1.26) scaleY(0.84);
+  32% {
+    transform: scaleX(1.16) scaleY(0.90);
   }
-  66% {
-    transform: scaleX(0.94) scaleY(1.06);
+  70% {
+    transform: scaleX(0.97) scaleY(1.03);
   }
   100% {
     transform: scaleX(1) scaleY(1);
@@ -164,47 +157,41 @@
   position: relative;
   z-index: 2;
   flex: 1;
-  height: 54px;
+  height: 52px;
   border-radius: 9999px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.liquid-dock-item:active {
-  transform: scale(0.92);
+  gap: 2px;
 }
 
 .liquid-dock-icon-wrap {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 280ms cubic-bezier(0.22, 1.12, 0.36, 1);
 }
 
 .liquid-dock-icon-active {
-  transform: translateY(-1px) scale(1.1);
+  transform: translateY(-0.5px) scale(1.06);
 }
 
 .liquid-dock-label {
   font-size: 10px;
   line-height: 12px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.68);
+  color: #374151;
   letter-spacing: 0.015em;
-  transition: color 220ms ease, transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: color 200ms ease;
 }
 
 .liquid-dock-label-active {
-  color: #34D399;
+  color: #059669;
   font-weight: 700;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .liquid-dock,
   .liquid-lens-track-animate,
   .liquid-dock-icon-wrap,
   .liquid-dock-label {

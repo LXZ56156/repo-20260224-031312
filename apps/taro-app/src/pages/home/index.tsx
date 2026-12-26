@@ -245,7 +245,7 @@ export default function HomePage() {
             <SkeletonCard variant='list' />
           </View>
         ) : activeMatch ? (
-          <SurfaceCard variant='hero-dark' className='p-6 relative overflow-hidden reveal reveal-1'>
+          <SurfaceCard variant='hero-dark' className='p-6 relative overflow-hidden'>
             <View className='flex items-center justify-between gap-2'>
               <View className='flex items-center gap-2'>
                 <View
@@ -354,7 +354,7 @@ export default function HomePage() {
 
         {/* 我的赛事 · iOS Inset Grouped List */}
         {items.length > 0 && (
-          <View className='flex flex-col gap-3 reveal reveal-3'>
+          <View className='flex flex-col gap-3'>
             <SectionHeader
               title='我的赛事'
               right={
