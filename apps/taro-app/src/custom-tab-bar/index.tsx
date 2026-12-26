@@ -22,26 +22,38 @@ const TAB_ITEMS = [
   }
 ];
 
-export default function CustomTabBar() {
+interface CustomTabBarProps {
+  inShell?: boolean;
+}
+
+export default function CustomTabBar({ inShell = false }: CustomTabBarProps) {
   const { selected, prevSelected, transitionId } = useTabBarState();
   const hasMoved = transitionId > 0 && prevSelected !== selected;
-  const glideClass = hasMoved ? `liquid-glide-${prevSelected}-${selected}` : `liquid-pos-${selected}`;
 
-  const handleSwitch = (index: number, url: string) => {
+  const handleSwitch = (index: number) => {
     if (index === selected) return;
     tabBarStore.triggerSwitch(index);
-    Taro.switchTab({ url });
+    if (inShell) {
+      Taro.pageScrollTo({ scrollTop: 0, duration: 0 });
+    } else {
+      Taro.reLaunch({ url: '/pages/home/index' });
+    }
   };
 
   return (
     <View className='liquid-dock-wrap'>
       <View className='liquid-dock'>
-        {/* iOS 26 确定性 6 轨原生 @keyframes 液态玻璃透镜（微信小程序 0 丢帧丝滑滑行） */}
+        {/* 常驻单实例物理弹簧液态玻璃透镜（零销毁、零白闪、原生级丝滑飞跃） */}
         <View
-          key={`lens-${transitionId}-${prevSelected}-${selected}`}
-          className={`liquid-lens-track ${glideClass}`}
+          className='liquid-lens-track'
+          style={{
+            transform: `translate3d(${selected * 100}%, 0, 0)`
+          }}
         >
-          <View className={`liquid-lens-body ${hasMoved ? 'liquid-lens-morph' : ''}`}>
+          <View
+            key={`morph-${transitionId}`}
+            className={`liquid-lens-body ${hasMoved ? 'liquid-lens-morph' : ''}`}
+          >
             <View className={`liquid-lens-sheen ${hasMoved ? 'liquid-lens-sheen-run' : ''}`} />
           </View>
         </View>
@@ -52,7 +64,7 @@ export default function CustomTabBar() {
           return (
             <View
               key={item.pagePath}
-              onClick={() => handleSwitch(idx, item.pagePath)}
+              onClick={() => handleSwitch(idx)}
               className={`liquid-dock-item ${active ? 'liquid-dock-item-active' : ''}`}
             >
               <View className={`liquid-dock-icon-wrap ${active ? 'liquid-dock-icon-active' : ''}`}>

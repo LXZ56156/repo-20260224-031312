@@ -7,7 +7,7 @@
   pointer-events: none;
 }
 
-/* Layer 1: iOS 26 高透晶莹浅色液态玻璃外舱 */
+/* Layer 1: iOS 26 高透晶莹浅色液态玻璃外舱（常驻单实例，永不闪烁） */
 .liquid-dock {
   position: relative;
   pointer-events: auto;
@@ -19,8 +19,8 @@
   justify-content: space-between;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.50) 0%,
-    rgba(255, 255, 255, 0.34) 100%
+    rgba(255, 255, 255, 0.52) 0%,
+    rgba(255, 255, 255, 0.36) 100%
   );
   -webkit-backdrop-filter: blur(24px) saturate(215%) brightness(1.06);
   backdrop-filter: blur(24px) saturate(215%) brightness(1.06);
@@ -36,7 +36,7 @@
   overflow: hidden;
 }
 
-/* Layer 2: 独立液态透镜轨道（6 轨原生 @keyframes，微信小程序首帧 100% 丝滑播放不丢帧） */
+/* Layer 2: 常驻单实例物理弹簧轨道（真正的 CSS GPU transition，丝滑过冲阻尼） */
 .liquid-lens-track {
   position: absolute;
   top: 5px;
@@ -46,49 +46,8 @@
   z-index: 1;
   pointer-events: none;
   will-change: transform;
+  transition: transform 380ms cubic-bezier(0.26, 1.16, 0.36, 1);
 }
-
-.liquid-pos-0 { transform: translate3d(0%, 0, 0); }
-.liquid-pos-1 { transform: translate3d(100%, 0, 0); }
-.liquid-pos-2 { transform: translate3d(200%, 0, 0); }
-
-@keyframes glide0to1 {
-  0% { transform: translate3d(0%, 0, 0); }
-  68% { transform: translate3d(104%, 0, 0); }
-  100% { transform: translate3d(100%, 0, 0); }
-}
-@keyframes glide0to2 {
-  0% { transform: translate3d(0%, 0, 0); }
-  68% { transform: translate3d(205%, 0, 0); }
-  100% { transform: translate3d(200%, 0, 0); }
-}
-@keyframes glide1to0 {
-  0% { transform: translate3d(100%, 0, 0); }
-  68% { transform: translate3d(-4%, 0, 0); }
-  100% { transform: translate3d(0%, 0, 0); }
-}
-@keyframes glide1to2 {
-  0% { transform: translate3d(100%, 0, 0); }
-  68% { transform: translate3d(204%, 0, 0); }
-  100% { transform: translate3d(200%, 0, 0); }
-}
-@keyframes glide2to0 {
-  0% { transform: translate3d(200%, 0, 0); }
-  68% { transform: translate3d(-5%, 0, 0); }
-  100% { transform: translate3d(0%, 0, 0); }
-}
-@keyframes glide2to1 {
-  0% { transform: translate3d(200%, 0, 0); }
-  68% { transform: translate3d(96%, 0, 0); }
-  100% { transform: translate3d(100%, 0, 0); }
-}
-
-.liquid-glide-0-1 { animation: glide0to1 400ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-.liquid-glide-0-2 { animation: glide0to2 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-.liquid-glide-1-0 { animation: glide1to0 400ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-.liquid-glide-1-2 { animation: glide1to2 400ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-.liquid-glide-2-0 { animation: glide2to0 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-.liquid-glide-2-1 { animation: glide2to1 400ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
 /* 透镜本体：晶莹光学水滴（强镜面顶光 + 极淡翡翠折射底边） */
 .liquid-lens-body {
@@ -99,9 +58,9 @@
   overflow: hidden;
   background: linear-gradient(
     155deg,
-    rgba(255, 255, 255, 0.86) 0%,
-    rgba(255, 255, 255, 0.50) 56%,
-    rgba(255, 255, 255, 0.72) 100%
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 255, 255, 0.52) 56%,
+    rgba(255, 255, 255, 0.74) 100%
   );
   -webkit-backdrop-filter: blur(12px) saturate(220%) brightness(1.08);
   backdrop-filter: blur(12px) saturate(220%) brightness(1.08);
@@ -115,12 +74,12 @@
 }
 
 .liquid-lens-morph {
-  animation: liquidDropStretch 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: liquidDropStretch 400ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes liquidDropStretch {
   0% { transform: scaleX(1) scaleY(1); }
-  35% { transform: scaleX(1.13) scaleY(0.91); }
+  35% { transform: scaleX(1.14) scaleY(0.90); }
   72% { transform: scaleX(0.97) scaleY(1.03); }
   100% { transform: scaleX(1) scaleY(1); }
 }
@@ -135,7 +94,7 @@
   background: linear-gradient(
     105deg,
     rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.82) 50%,
+    rgba(255, 255, 255, 0.85) 50%,
     rgba(255, 255, 255, 0) 100%
   );
   transform: skewX(-18deg) translateX(0);
@@ -179,11 +138,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 280ms cubic-bezier(0.22, 1.12, 0.36, 1);
+  transition: transform 300ms cubic-bezier(0.26, 1.18, 0.36, 1);
 }
 
 .liquid-dock-icon-active {
-  transform: translateY(-0.5px) scale(1.07);
+  transform: translateY(-0.5px) scale(1.08);
 }
 
 .liquid-dock-label {
@@ -192,7 +151,7 @@
   font-weight: 600;
   color: #4B5563;
   letter-spacing: 0.015em;
-  transition: color 200ms ease;
+  transition: color 220ms ease;
 }
 
 .liquid-dock-label-active {
@@ -202,12 +161,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .liquid-lens-track,
-  .liquid-lens-body,
-  .liquid-lens-sheen {
-    animation: none !important;
-  }
   .liquid-dock-icon-wrap,
   .liquid-dock-label {
     transition: none !important;
+  }
+  .liquid-lens-morph,
+  .liquid-lens-sheen-run {
+    animation: none !important;
   }
 }

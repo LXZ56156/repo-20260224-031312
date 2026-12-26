@@ -40,7 +40,7 @@ const MATCH_MODES: Array<{
   }
 ];
 
-export default function LaunchPage() {
+export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
   const userProfile = useUserProfile();
   const [title, setTitle] = useState('');
   const [courtCount, setCourtCount] = useState(2);
@@ -50,7 +50,7 @@ export default function LaunchPage() {
   const [creating, setCreating] = useState(false);
 
   useDidShow(() => {
-    tabBarStore.setSelected(1);
+    if (!embedded) tabBarStore.setSelected(1);
   });
 
   const handleCreate = async (mode: MatchMode) => {
@@ -288,7 +288,11 @@ export default function LaunchPage() {
           </SurfaceCard>
         </View>
       </View>
-      {isH5Preview() && <CustomTabBar />}
+      {!embedded && <CustomTabBar />}
     </View>
   );
+}
+
+export default function LaunchPage() {
+  return <LaunchTabView />;
 }

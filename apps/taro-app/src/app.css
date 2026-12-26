@@ -185,18 +185,48 @@ body::-webkit-scrollbar {
     0 2px 6px rgba(17, 19, 21, 0.025);
 }
 
-/* Tab 主页切换柔滑纯淡入（零位移不震动，消除 switchTab 生硬硬切感） */
+/* Tab 主页方向感知优雅过渡（单页常驻壳内零闪烁微滑淡入） */
 @keyframes tabFadeIn {
   0% {
-    opacity: 0.82;
+    opacity: 0.85;
   }
   100% {
     opacity: 1;
   }
 }
 
+@keyframes tabSlideFromRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(14px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tabSlideFromLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .tab-page-fade {
   animation: tabFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tab-slide-right {
+  animation: tabSlideFromRight 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tab-slide-left {
+  animation: tabSlideFromLeft 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* 内容层卡片：纯净高定实白浮板 */
@@ -351,37 +381,31 @@ body::-webkit-scrollbar {
 .app-btn-primary {
   background: linear-gradient(180deg, #13BC6D 0%, #0A9F59 100%) !important;
   color: #FFFFFF !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 4px 14px rgba(10, 159, 89, 0.22);
+  box-shadow: 0 4px 12px rgba(10, 159, 89, 0.2);
 }
 
 .app-btn-light {
   background: linear-gradient(180deg, #13BC6D 0%, #0A9F59 100%) !important;
   color: #FFFFFF !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 4px 14px rgba(10, 159, 89, 0.22);
+  box-shadow: 0 4px 12px rgba(10, 159, 89, 0.2);
 }
 
 .app-btn-glass-dark {
-  background: #F1F3F5 !important;
+  background: #F0F2F5 !important;
   color: #111315 !important;
-  box-shadow: inset 0 0 0 0.5px rgba(17, 19, 21, 0.06);
+  box-shadow: none;
 }
 
 .app-btn-emerald {
   background: linear-gradient(180deg, #10B96B 0%, #059669 100%) !important;
   color: #FFFFFF !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 4px 12px rgba(5, 150, 105, 0.24);
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.22);
 }
 
 .app-btn-secondary {
-  background: #F1F2F5 !important;
+  background: #F0F2F5 !important;
   color: #111315 !important;
-  box-shadow: inset 0 0 0 0.5px rgba(17, 19, 21, 0.06);
+  box-shadow: none;
 }
 
 .app-btn-muted {

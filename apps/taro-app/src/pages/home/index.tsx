@@ -27,8 +27,10 @@ import {
   type TournamentSummary
 } from '@/platform/cloud';
 import { useUserProfile } from '@/store/profileStore';
-import { tabBarStore } from '@/store/tabBarStore';
+import { tabBarStore, useTabBarState } from '@/store/tabBarStore';
 import { tournamentStore } from '@/store/tournamentStore';
+import { LaunchTabView } from '@/pages/launch/index';
+import { StatsTabView } from '@/pages/stats/index';
 
 const STATUS_BADGE: Record<TournamentSummary['status'], { label: string; cls: string }> = {
   running: {
@@ -61,6 +63,7 @@ const SORT_OPTIONS: Array<{ key: TournamentSortMode; label: string }> = [
 export default function HomePage() {
   const router = useRouter();
   const userProfile = useUserProfile();
+  const { selected: activeTab, prevSelected, transitionId } = useTabBarState();
   const [scenario, setScenario] = useState<PreviewScenario>('active');
   const [scenarioOpen, setScenarioOpen] = useState(false);
   const [items, setItems] = useState<TournamentSummary[]>([]);
@@ -91,8 +94,7 @@ export default function HomePage() {
   }, [loadTournaments]);
 
   useDidShow(() => {
-    tabBarStore.setSelected(0);
-    if (mountedRef.current && !h5) {
+    if (mountedRef.current && !h5 && activeTab === 0) {
       void loadTournaments(true);
     }
   });
@@ -110,7 +112,10 @@ export default function HomePage() {
     [items, statusFilter, sortMode]
   );
 
-  const goLaunch = () => Taro.switchTab({ url: '/pages/launch/index' });
+  const goLaunch = () => {
+    tabBarStore.triggerSwitch(1);
+    Taro.pageScrollTo({ scrollTop: 0, duration: 0 });
+  };
   const goLobby = (id?: string) =>
     Taro.navigateTo({ url: id ? `/pages/lobby/index?id=${encodeURIComponent(id)}` : '/pages/lobby/index' });
   const goMatch = (id?: string) =>
@@ -169,7 +174,8 @@ export default function HomePage() {
             confirmText: '去设置',
             success: (modalRes) => {
               if (modalRes.confirm) {
-                Taro.switchTab({ url: '/pages/stats/index' });
+                tabBarStore.triggerSwitch(2);
+                Taro.pageScrollTo({ scrollTop: 0, duration: 0 });
               }
             }
           });
@@ -189,30 +195,49 @@ export default function HomePage() {
     ? computeProgressPercent(activeMatch.finishedMatches, activeMatch.totalMatches)
     : 0;
 
-  return (
-    <View className='min-h-screen bg-court-bg pb-32'>
-      <SafeNavBar
-        title='羽球轮转助手'
-        rightSlot={
-          h5 ? (
-            <Text
-              data-h5-scenario-toggle='true'
-              onClick={() =>
-                setScenarioOpen((v) => {
-                  const next = !v;
-                  if (next) Taro.pageScrollTo({ scrollTop: 0, duration: 150 });
-                  return next;
-                })
-              }
-              className='px-2.5 py-1 rounded-full ios-glass-pill text-court-body text-[11px] font-semibold whitespace-nowrap tap-pill'
-            >
-              {scenarioOpen ? '收起' : '演示'}
-            </Text>
-          ) : null
-        }
-      />
+  const tabAnimCls =
+    transitionId === 0
+      ? ''
+      : activeTab > prevSelected
+      ? 'tab-slide-right'
+      : activeTab < prevSelected
+      ? 'tab-slide-left'
+      : 'tab-page-fade';
 
-      <View className='px-5 pt-3 flex flex-col gap-5 tab-page-fade'>
+  return (
+    <View className='min-h-screen bg-court-bg'>
+      {activeTab === 1 ? (
+        <View key={`tab-1-${transitionId}`} className={tabAnimCls}>
+          <LaunchTabView embedded />
+        </View>
+      ) : activeTab === 2 ? (
+        <View key={`tab-2-${transitionId}`} className={tabAnimCls}>
+          <StatsTabView embedded />
+        </View>
+      ) : (
+        <View key={`tab-0-${transitionId}`} className={`min-h-screen bg-court-bg pb-32 ${tabAnimCls}`}>
+          <SafeNavBar
+            title='羽球轮转助手'
+            rightSlot={
+              h5 ? (
+                <Text
+                  data-h5-scenario-toggle='true'
+                  onClick={() =>
+                    setScenarioOpen((v) => {
+                      const next = !v;
+                      if (next) Taro.pageScrollTo({ scrollTop: 0, duration: 150 });
+                      return next;
+                    })
+                  }
+                  className='px-2.5 py-1 rounded-full ios-glass-pill text-court-body text-[11px] font-semibold whitespace-nowrap tap-pill'
+                >
+                  {scenarioOpen ? '收起' : '演示'}
+                </Text>
+              ) : null
+            }
+          />
+
+          <View className='px-5 pt-3 flex flex-col gap-5'>
         {h5 && scenarioOpen && (
           <View className='sheet-up flex items-center justify-between px-3.5 py-2.5 rounded-card card-jade-surface'>
             <Text className='text-[12px] text-court-muted font-medium'>预览场景</Text>
@@ -493,8 +518,10 @@ export default function HomePage() {
             )}
           </View>
         )}
-      </View>
-      {h5 && <CustomTabBar />}
+          </View>
+        </View>
+      )}
+      <CustomTabBar inShell />
     </View>
   );
 }

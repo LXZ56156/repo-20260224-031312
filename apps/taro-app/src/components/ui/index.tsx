@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { View, Text, Button } from '@tarojs/components';
+import { View, Text } from '@tarojs/components';
 import { Trophy } from 'lucide-react-taro';
 
 export type ButtonVariant =
@@ -56,16 +56,15 @@ export function AppButton({
   className = ''
 }: AppButtonProps) {
   return (
-    <Button
+    <View
       data-primary-cta={primaryCta ? 'true' : undefined}
-      disabled={disabled}
       onClick={disabled ? undefined : onClick}
       className={`app-btn ${BTN_VARIANT[variant]} ${BTN_SIZE[size]} ${
         block ? 'app-btn-block' : ''
       } ${disabled ? 'app-btn-disabled' : ''} ${className}`}
     >
-      {children}
-    </Button>
+      <Text className='leading-none truncate'>{children}</Text>
+    </View>
   );
 }
 

@@ -32,7 +32,7 @@ import { useActiveTournament } from '@/store/tournamentStore';
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
-export default function StatsPage() {
+export function StatsTabView({ embedded = false }: { embedded?: boolean }) {
   const userProfile = useUserProfile();
   const activeTournament = useActiveTournament();
   const h5 = isH5Preview();
@@ -76,7 +76,7 @@ export default function StatsPage() {
   }, [loadData]);
 
   useDidShow(() => {
-    tabBarStore.setSelected(2);
+    if (!embedded) tabBarStore.setSelected(2);
     if (mountedRef.current) {
       void loadData(true);
     }
@@ -530,7 +530,14 @@ export default function StatsPage() {
               </Text>
               {windowType === 'all' && (
                 <Text
-                  onClick={() => Taro.switchTab({ url: '/pages/launch/index' })}
+                  onClick={() => {
+                    if (embedded) {
+                      tabBarStore.triggerSwitch(1);
+                    } else {
+                      tabBarStore.triggerSwitch(1);
+                      Taro.reLaunch({ url: '/pages/home/index' });
+                    }
+                  }}
                   className='px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-[12px] font-semibold whitespace-nowrap flex-shrink-0 tap-pill'
                 >
                   去发起
@@ -572,7 +579,11 @@ export default function StatsPage() {
           </AppButton>
         </View>
       </View>
-      {h5 && <CustomTabBar />}
+      {!embedded && <CustomTabBar />}
     </View>
   );
+}
+
+export default function StatsPage() {
+  return <StatsTabView />;
 }
