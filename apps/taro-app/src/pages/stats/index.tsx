@@ -365,16 +365,16 @@ export default function StatsPage() {
                 const res = stats.last10.results[idx];
                 const cls =
                   res === true
-                    ? 'bg-brand-500 text-white'
+                    ? 'bg-brand-50 text-brand-600 border border-brand-200/70'
                     : res === false
-                    ? 'bg-accent-rose/85 text-white'
+                    ? 'bg-rose-50 text-accent-rose border border-rose-200/70'
                     : 'bg-court-soft text-court-muted/50';
                 return (
                   <View
                     key={idx}
-                    className={`flex-1 h-[24px] rounded-lg flex items-center justify-center ${cls}`}
+                    className={`flex-1 h-[26px] rounded-lg flex items-center justify-center ${cls}`}
                   >
-                    <Text className='text-[10px] font-bold'>
+                    <Text className='text-[11px] font-bold leading-none'>
                       {res === true ? '胜' : res === false ? '负' : '·'}
                     </Text>
                   </View>
@@ -384,35 +384,53 @@ export default function StatsPage() {
           </View>
         </SurfaceCard>
 
-        {/* 4 格核心指标（瓷釉立体浮卡） */}
+        {/* 4 格核心指标（紧凑精致瓷釉浮卡） */}
         <View className='grid grid-cols-2 gap-3'>
-          <SurfaceCard className='p-4'>
+          <SurfaceCard className='px-4 py-3.5'>
             <Text className='block text-[12px] font-medium text-court-muted'>完赛球局</Text>
-            <Text className='block mt-1.5 text-[24px] font-black text-court-ink tabular-nums tracking-tight'>
-              {stats.tournamentsCompleted} <Text className='text-[14px] font-bold text-court-muted'>场</Text>
-            </Text>
+            <View className='mt-1.5 flex items-baseline gap-1'>
+              <Text className='text-[24px] leading-none font-black text-court-ink tabular-nums tracking-tight'>
+                {stats.tournamentsCompleted}
+              </Text>
+              <Text className='text-[12px] font-semibold text-court-muted'>场</Text>
+            </View>
           </SurfaceCard>
-          <SurfaceCard className='p-4'>
+          <SurfaceCard className='px-4 py-3.5'>
             <Text className='block text-[12px] font-medium text-court-muted'>累计对局</Text>
-            <Text className='block mt-1.5 text-[24px] font-black text-court-ink tabular-nums tracking-tight'>
-              {stats.matchesPlayed} <Text className='text-[14px] font-bold text-court-muted'>局</Text>
-            </Text>
+            <View className='mt-1.5 flex items-baseline gap-1'>
+              <Text className='text-[24px] leading-none font-black text-court-ink tabular-nums tracking-tight'>
+                {stats.matchesPlayed}
+              </Text>
+              <Text className='text-[12px] font-semibold text-court-muted'>局</Text>
+            </View>
           </SurfaceCard>
-          <SurfaceCard className='p-4'>
+          <SurfaceCard className='px-4 py-3.5'>
             <Text className='block text-[12px] font-medium text-court-muted'>场均净胜</Text>
-            <Text
-              className={`block mt-1.5 text-[24px] font-black tabular-nums tracking-tight ${
-                stats.avgPointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
-              }`}
-            >
-              {avgDiffLabel} <Text className='text-[14px] font-bold'>分</Text>
-            </Text>
+            <View className='mt-1.5 flex items-baseline gap-1'>
+              <Text
+                className={`text-[24px] leading-none font-black tabular-nums tracking-tight ${
+                  stats.avgPointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
+                }`}
+              >
+                {avgDiffLabel}
+              </Text>
+              <Text
+                className={`text-[12px] font-semibold ${
+                  stats.avgPointDiff >= 0 ? 'text-brand-600/80' : 'text-accent-rose/80'
+                }`}
+              >
+                分
+              </Text>
+            </View>
           </SurfaceCard>
-          <SurfaceCard className='p-4'>
+          <SurfaceCard className='px-4 py-3.5'>
             <Text className='block text-[12px] font-medium text-court-muted'>最高连胜</Text>
-            <Text className='block mt-1.5 text-[24px] font-black text-court-ink tabular-nums tracking-tight'>
-              {stats.bestWinStreak} <Text className='text-[14px] font-bold text-court-muted'>连胜</Text>
-            </Text>
+            <View className='mt-1.5 flex items-baseline gap-1'>
+              <Text className='text-[24px] leading-none font-black text-court-ink tabular-nums tracking-tight'>
+                {stats.bestWinStreak}
+              </Text>
+              <Text className='text-[12px] font-semibold text-court-muted'>连胜</Text>
+            </View>
           </SurfaceCard>
         </View>
 

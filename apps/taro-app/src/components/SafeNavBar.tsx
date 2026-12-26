@@ -88,7 +88,7 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
                 className='w-8 h-8 -ml-1 rounded-full ios-glass-pill flex items-center justify-center active:scale-90 transition-transform flex-shrink-0'
                 onClick={handleBack}
               >
-                <Text className='text-[19px] font-medium text-court-ink leading-none -mt-0.5'>‹</Text>
+                <Text className='text-[20px] font-semibold text-court-ink leading-none -mt-[2px] -ml-[1px]'>‹</Text>
               </View>
             )}
             <View className='min-w-0 flex-1'>

@@ -400,7 +400,7 @@ function MatchScoreCard({
                     setBumpA((n) => n + 1);
                     onUpdateScore(match.id, -1, 0);
                   }}
-                  className='flex-1 h-[40px] leading-[40px] text-center rounded-full bg-court-soft text-court-ink text-[16px] font-bold active:scale-95 transition-transform'
+                  className='flex-1 h-[40px] leading-[40px] text-center rounded-full bg-court-soft border border-black/[0.04] text-court-ink text-[16px] font-bold active:scale-95 transition-transform'
                 >
                   -
                 </Text>
@@ -410,7 +410,7 @@ function MatchScoreCard({
                     setBumpA((n) => n + 1);
                     onUpdateScore(match.id, 1, 0);
                   }}
-                  className='flex-1 h-[40px] leading-[40px] text-center rounded-full bg-brand-50 text-brand-600 text-[14px] font-bold active:scale-95 transition-transform'
+                  className='flex-1 h-[40px] leading-[40px] text-center rounded-full bg-brand-50 border border-brand-200/60 text-brand-600 text-[14px] font-bold active:scale-95 transition-transform'
                 >
                   +1
                 </Text>
@@ -437,7 +437,7 @@ function MatchScoreCard({
                     setBumpB((n) => n + 1);
                     onUpdateScore(match.id, 0, 1);
                   }}
-                  className='flex-1 h-[40px] leading-[40px] text-center rounded-full bg-brand-50 text-brand-600 text-[14px] font-bold active:scale-95 transition-transform'
+                  className='flex-1 h-[40px] leading-[40px] text-center rounded-full bg-brand-50 border border-brand-200/60 text-brand-600 text-[14px] font-bold active:scale-95 transition-transform'
                 >
                   +1
                 </Text>
@@ -447,7 +447,7 @@ function MatchScoreCard({
                     setBumpB((n) => n + 1);
                     onUpdateScore(match.id, 0, -1);
                   }}
-                  className='flex-1 h-[40px] leading-[40px] text-center rounded-full bg-court-soft text-court-ink text-[16px] font-bold active:scale-95 transition-transform'
+                  className='flex-1 h-[40px] leading-[40px] text-center rounded-full bg-court-soft border border-black/[0.04] text-court-ink text-[16px] font-bold active:scale-95 transition-transform'
                 >
                   -
                 </Text>

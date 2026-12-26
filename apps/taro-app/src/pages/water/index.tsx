@@ -253,9 +253,12 @@ export default function WaterPage() {
         {/* 顶部紧凑笔数与结算操作条 */}
         <SurfaceCard className='px-4 py-3 reveal reveal-1'>
           <View className='flex items-center justify-between gap-2'>
-            <Text className='text-[14px] font-bold text-court-ink tabular-nums'>
-              水账 · {entries.length} 笔
-            </Text>
+            <View className='flex items-center gap-2'>
+              <View className='w-2 h-2 rounded-full bg-brand-500' />
+              <Text className='text-[14px] font-bold text-court-ink tabular-nums'>
+                水账 · {entries.length} 笔
+              </Text>
+            </View>
             <View className='flex items-center gap-2 flex-shrink-0'>
               {entries.length > 0 && (
                 <Text
@@ -318,7 +321,7 @@ export default function WaterPage() {
                         ? 'bg-brand-500 text-white shadow-card'
                         : disabledByOpposite
                         ? 'bg-court-soft/60 text-court-muted/55'
-                        : 'bg-court-soft text-court-ink'
+                        : 'bg-court-soft border border-black/[0.03] text-court-ink'
                     }`}
                   >
                     <Text className='text-[12px] font-bold whitespace-nowrap'>
@@ -357,7 +360,7 @@ export default function WaterPage() {
                         ? 'bg-accent-rose text-white shadow-card'
                         : disabledByOpposite
                         ? 'bg-court-soft/60 text-court-muted/55'
-                        : 'bg-court-soft text-court-ink'
+                        : 'bg-court-soft border border-black/[0.03] text-court-ink'
                     }`}
                   >
                     <Text className='text-[12px] font-bold whitespace-nowrap'>

@@ -162,7 +162,7 @@ export default function LaunchPage() {
             </View>
             <View
               data-primary-cta='true'
-              className='h-[44px] px-4 rounded-full bg-brand-50 text-brand-700 flex items-center justify-center text-[13px] font-semibold flex-shrink-0 whitespace-nowrap active:scale-95 transition-transform'
+              className='h-[44px] px-4 rounded-full bg-brand-50 border border-brand-200/70 text-brand-700 flex items-center justify-center text-[13px] font-semibold flex-shrink-0 whitespace-nowrap active:scale-95 transition-transform'
             >
               记一局
             </View>
@@ -259,10 +259,10 @@ export default function LaunchPage() {
                   size='md'
                   disabled={creating}
                   primaryCta={idx === 0}
-                  className='flex-shrink-0 !px-4 !text-[13px]'
+                  className='flex-shrink-0 !px-5 !text-[13px]'
                   onClick={() => handleCreate(m.key)}
                 >
-                  发起并导名单
+                  去发起
                 </AppButton>
               </View>
             ))}

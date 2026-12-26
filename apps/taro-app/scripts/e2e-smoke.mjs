@@ -133,7 +133,7 @@ async function main() {
       assert(await page.getByText('15分').isVisible(), '15-point option should be visible');
       await page.getByText('15分', { exact: true }).click();
       await page.waitForTimeout(150);
-      await page.getByText('发起并导名单', { exact: true }).first().click();
+      await page.getByText('去发起', { exact: true }).first().click();
       await page.waitForTimeout(400);
       assert(await page.getByText('生成排阵开赛').isVisible(), 'Should navigate to Lobby');
     });

@@ -67,7 +67,7 @@ const ROUTES = [
     hash: '#/pages/launch/index',
     width: 375,
     height: 812,
-    clickText: '发起并导名单',
+    clickText: '去发起',
     clickIndex: 2
   },
   { name: 'home-390', hash: '#/pages/home/index', width: 390, height: 844 }

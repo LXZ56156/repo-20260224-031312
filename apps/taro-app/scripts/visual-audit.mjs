@@ -73,7 +73,7 @@ const ROUTES = [
     hash: '#/pages/launch/index',
     width: 390,
     height: 844,
-    clickText: '发起并导名单',
+    clickText: '去发起',
     clickIndex: 2
   },
   { name: 'match-score-390', group: '3. 现场赛程与录分', label: '现场录分 · 记分牌 (390px)', hash: '#/pages/match/index', width: 390, height: 844 },

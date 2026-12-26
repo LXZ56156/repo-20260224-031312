@@ -279,7 +279,7 @@ export default function AACalcPage() {
             ].map((f) => (
               <View key={f.label}>
                 <Text className='block text-[11px] font-semibold text-court-muted mb-1'>{f.label}</Text>
-                <View className='flex items-center h-[42px] px-2.5 rounded-control bg-court-soft'>
+                <View className='flex items-center h-[42px] px-2.5 rounded-control bg-court-soft border border-black/[0.04]'>
                   <Text className='text-[12px] font-bold text-court-muted mr-1 flex-shrink-0'>¥</Text>
                   <Input
                     type='digit'

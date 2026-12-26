@@ -415,13 +415,17 @@ export default function HomePage() {
             ) : (
               <SurfaceCard className='overflow-hidden'>
                 {visibleList.map((t, idx) => {
+                  const compactTime = String(t.updatedAtLabel || '').replace(
+                    /^(\d{2}-\d{2})\s+\d{2}:\d{2}$/,
+                    '$1'
+                  );
                   const metaParts = [
                     t.modeLabel,
                     t.playerCount > 0 ? `${t.playerCount}人` : '',
                     t.status === 'running' && t.totalMatches > 0
                       ? `${t.finishedMatches}/${t.totalMatches}场`
                       : '',
-                    t.updatedAtLabel
+                    compactTime
                   ].filter(Boolean);
                   return (
                     <View
