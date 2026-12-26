@@ -331,9 +331,9 @@ export default function WaterPage() {
                       {active ? `✓ ${p.name}` : p.name}
                     </Text>
                     {disabledByOpposite && (
-                      <Text className='absolute -top-1 -right-1 text-[9px] font-bold w-4 h-4 leading-4 text-center rounded-full bg-rose-50 text-accent-rose shadow-card'>
-                        负
-                      </Text>
+                      <View className='absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-50 text-accent-rose shadow-card flex items-center justify-center'>
+                        <Text className='text-[9px] font-bold leading-none'>负</Text>
+                      </View>
                     )}
                   </View>
                 );
@@ -370,9 +370,9 @@ export default function WaterPage() {
                       {active ? `✕ ${p.name}` : p.name}
                     </Text>
                     {disabledByOpposite && (
-                      <Text className='absolute -top-1 -right-1 text-[9px] font-bold w-4 h-4 leading-4 text-center rounded-full bg-brand-50 text-brand-700 shadow-card'>
-                        胜
-                      </Text>
+                      <View className='absolute -top-1 -right-1 w-4 h-4 rounded-full bg-brand-50 text-brand-700 shadow-card flex items-center justify-center'>
+                        <Text className='text-[9px] font-bold leading-none'>胜</Text>
+                      </View>
                     )}
                   </View>
                 );
@@ -477,12 +477,12 @@ export default function WaterPage() {
               onConfirm={handleAddWaterPlayer}
               className='flex-1 h-[38px] px-3.5 rounded-full bg-court-soft text-[13px] text-court-ink'
             />
-            <Text
+            <View
               onClick={handleAddWaterPlayer}
-              className='px-3.5 h-[38px] leading-[38px] rounded-full bg-court-ink text-white text-[12px] font-semibold whitespace-nowrap active:opacity-80'
+              className='px-3.5 h-[38px] rounded-full bg-court-ink text-white text-[12px] font-semibold flex items-center justify-center whitespace-nowrap active:opacity-80 flex-shrink-0'
             >
-              + 加人
-            </Text>
+              <Text className='leading-none'>+ 加人</Text>
+            </View>
           </View>
         </SurfaceCard>
 

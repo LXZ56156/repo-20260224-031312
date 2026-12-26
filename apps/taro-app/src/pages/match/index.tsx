@@ -407,22 +407,22 @@ function MatchScoreCard({
             </View>
 
             <View className='grid grid-cols-2 gap-2 pt-0.5'>
-              <Text
+              <View
                 onClick={() => handleApplyQuickScore(false)}
-                className='h-[38px] leading-[38px] text-center rounded-full bg-white text-court-ink text-[13px] font-semibold active:opacity-75 whitespace-nowrap'
+                className='h-[38px] flex items-center justify-center rounded-full bg-white text-court-ink text-[13px] font-semibold active:opacity-75 whitespace-nowrap'
               >
-                仅更新比分
-              </Text>
-              <Text
+                <Text className='leading-none'>仅更新比分</Text>
+              </View>
+              <View
                 onClick={() => handleApplyQuickScore(true)}
-                className={`h-[38px] leading-[38px] text-center rounded-full text-[13px] font-semibold active:scale-95 transition-transform whitespace-nowrap ${
+                className={`h-[38px] flex items-center justify-center rounded-full text-[13px] font-semibold active:scale-95 transition-transform whitespace-nowrap ${
                   isDraftTied
                     ? 'bg-black/[0.06] text-court-muted'
                     : 'app-btn-primary'
                 }`}
               >
-                确认并完赛
-              </Text>
+                <Text className='leading-none'>确认并完赛</Text>
+              </View>
             </View>
           </View>
         )}
@@ -432,42 +432,42 @@ function MatchScoreCard({
           <View className={`mt-4 pt-3.5 border-t space-y-2.5 ${isLive ? 'border-white/10' : 'border-court-line/60'}`}>
             <View className='grid grid-cols-[1fr_auto_1fr] items-center gap-2'>
               <View className='flex items-center gap-1.5 min-w-0'>
-                <Text
+                <View
                   onClick={() => {
                     triggerLightHaptic();
                     setBumpA((n) => n + 1);
                     onUpdateScore(match.id, -1, 0);
                   }}
-                  className={`flex-1 h-[42px] leading-[42px] text-center rounded-full text-[16px] font-bold active:scale-95 transition-transform ${
+                  className={`flex-1 h-[42px] flex items-center justify-center rounded-full text-[16px] font-bold active:scale-95 transition-transform ${
                     isLive
                       ? 'bg-white/10 border border-white/12 text-white'
                       : 'bg-court-soft border border-black/[0.04] text-court-ink'
                   }`}
                 >
-                  -
-                </Text>
-                <Text
+                  <Text className='leading-none'>-</Text>
+                </View>
+                <View
                   onClick={() => {
                     triggerLightHaptic();
                     setBumpA((n) => n + 1);
                     onUpdateScore(match.id, 1, 0);
                   }}
-                  className={`flex-1 h-[42px] leading-[42px] text-center rounded-full text-[14px] font-bold active:scale-95 transition-transform ${
+                  className={`flex-1 h-[42px] flex items-center justify-center rounded-full text-[14px] font-bold active:scale-95 transition-transform ${
                     isLive
                       ? 'bg-brand-400/20 border border-brand-400/35 text-brand-400'
                       : 'bg-brand-50 border border-brand-200/60 text-brand-600'
                   }`}
                 >
-                  +1
-                </Text>
+                  <Text className='leading-none'>+1</Text>
+                </View>
               </View>
 
-              <Text
+              <View
                 onClick={() => {
                   triggerLightHaptic();
                   onFinishMatch(match.id);
                 }}
-                className={`px-4 h-[42px] leading-[42px] rounded-full text-[13px] font-bold whitespace-nowrap active:scale-95 transition-transform ${
+                className={`px-4 h-[42px] flex items-center justify-center rounded-full text-[13px] font-bold whitespace-nowrap active:scale-95 transition-transform ${
                   isTied
                     ? isLive
                       ? 'bg-white/10 text-white/40'
@@ -477,38 +477,38 @@ function MatchScoreCard({
                     : 'app-btn-primary'
                 }`}
               >
-                结束本场
-              </Text>
+                <Text className='leading-none'>结束本场</Text>
+              </View>
 
               <View className='flex items-center gap-1.5 min-w-0'>
-                <Text
+                <View
                   onClick={() => {
                     triggerLightHaptic();
                     setBumpB((n) => n + 1);
                     onUpdateScore(match.id, 0, 1);
                   }}
-                  className={`flex-1 h-[42px] leading-[42px] text-center rounded-full text-[14px] font-bold active:scale-95 transition-transform ${
+                  className={`flex-1 h-[42px] flex items-center justify-center rounded-full text-[14px] font-bold active:scale-95 transition-transform ${
                     isLive
                       ? 'bg-brand-400/20 border border-brand-400/35 text-brand-400'
                       : 'bg-brand-50 border border-brand-200/60 text-brand-600'
                   }`}
                 >
-                  +1
-                </Text>
-                <Text
+                  <Text className='leading-none'>+1</Text>
+                </View>
+                <View
                   onClick={() => {
                     triggerLightHaptic();
                     setBumpB((n) => n + 1);
                     onUpdateScore(match.id, 0, -1);
                   }}
-                  className={`flex-1 h-[42px] leading-[42px] text-center rounded-full text-[16px] font-bold active:scale-95 transition-transform ${
+                  className={`flex-1 h-[42px] flex items-center justify-center rounded-full text-[16px] font-bold active:scale-95 transition-transform ${
                     isLive
                       ? 'bg-white/10 border border-white/12 text-white'
                       : 'bg-court-soft border border-black/[0.04] text-court-ink'
                   }`}
                 >
-                  -
-                </Text>
+                  <Text className='leading-none'>-</Text>
+                </View>
               </View>
             </View>
 

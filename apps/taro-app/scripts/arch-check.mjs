@@ -56,6 +56,43 @@ for (const file of files) {
       }
     }
   }
+
+  // Rule F: WeApp <Text> layout guard — never put fixed height / numeric line-height / flex container on <Text>
+  // (WeChat native <text> is inline; h-[..]/leading-[..] causes text to stick to the top edge instead of centering.)
+  if (!isTest && rel.endsWith('.tsx')) {
+    let idx = 0;
+    while ((idx = text.indexOf('<Text', idx)) !== -1) {
+      const next = text[idx + 5];
+      if (next && !/[\s>]/.test(next)) {
+        idx += 5;
+        continue;
+      }
+      let i = idx + 5;
+      let depth = 0;
+      let inStr = null;
+      while (i < text.length) {
+        const ch = text[i];
+        if (inStr) {
+          if (ch === '\\') i++;
+          else if (ch === inStr) inStr = null;
+        } else {
+          if (ch === '"' || ch === "'" || ch === '`') inStr = ch;
+          else if (ch === '{') depth++;
+          else if (ch === '}') depth--;
+          else if (ch === '>' && depth === 0) break;
+        }
+        i++;
+      }
+      const tag = text.slice(idx, i + 1);
+      if (/(?:^|[\s'"`])(h-\[|h-\d|leading-\[|leading-\d|(?:inline-)?flex(?=[\s'"`]))/.test(tag)) {
+        const line = text.slice(0, idx).split('\n').length;
+        failures.push(
+          `[WEAPP-TEXT] Forbidden height/leading/flex on <Text> at ${rel}:${line} — wrap with <View className="flex items-center justify-center ...">`
+        );
+      }
+      idx = i + 1;
+    }
+  }
 }
 
 // Rule E: CustomWrapper isolation in match page

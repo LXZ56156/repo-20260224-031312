@@ -502,12 +502,12 @@ export default function AACalcPage() {
                           >
                             {item.isPayer ? '已垫付' : '垫付'}
                           </Text>
-                          <Text
+                          <View
                             onClick={() => removeMember(item.id)}
                             className='w-6 h-6 rounded-full bg-white text-[12px] text-slate-400 flex items-center justify-center active:text-accent-rose'
                           >
-                            ×
-                          </Text>
+                            <Text className='leading-none'>×</Text>
+                          </View>
                         </View>
                       </View>
                     </View>
