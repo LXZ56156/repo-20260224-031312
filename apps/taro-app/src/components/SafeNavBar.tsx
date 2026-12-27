@@ -3,42 +3,13 @@ import { View, Text } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { ChevronLeft } from 'lucide-react-taro';
 import { isH5Preview } from '@/platform/cloud';
+import { getSafeWindowMetrics } from '../platform/windowMetrics';
 
 interface SafeNavBarProps {
   title: string;
   showBack?: boolean;
   subtitle?: string;
   rightSlot?: React.ReactNode;
-}
-
-interface NavMetrics {
-  statusBarHeight: number;
-  navBarHeight: number;
-  rightSafePadding: number;
-}
-
-function getWeappNavMetrics(): NavMetrics {
-  try {
-    const win =
-      typeof Taro.getWindowInfo === 'function'
-        ? Taro.getWindowInfo()
-        : Taro.getSystemInfoSync();
-    const statusBarHeight = Math.max(20, win?.statusBarHeight ?? 44);
-    const screenWidth = win?.windowWidth ?? 390;
-    const menu =
-      typeof Taro.getMenuButtonBoundingClientRect === 'function'
-        ? Taro.getMenuButtonBoundingClientRect()
-        : null;
-    if (menu && menu.height > 0 && menu.top >= statusBarHeight) {
-      const gap = menu.top - statusBarHeight;
-      const navBarHeight = Math.max(40, menu.height + gap * 2);
-      const rightSafePadding = Math.max(96, Math.ceil(screenWidth - menu.left + 8));
-      return { statusBarHeight, navBarHeight, rightSafePadding };
-    }
-    return { statusBarHeight, navBarHeight: 44, rightSafePadding: 100 };
-  } catch {
-    return { statusBarHeight: 44, navBarHeight: 44, rightSafePadding: 100 };
-  }
 }
 
 /**
@@ -48,10 +19,7 @@ function getWeappNavMetrics(): NavMetrics {
  */
 export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: SafeNavBarProps) {
   const h5 = isH5Preview();
-  const metrics = useMemo<NavMetrics>(
-    () => (h5 ? { statusBarHeight: 54, navBarHeight: 46, rightSafePadding: 0 } : getWeappNavMetrics()),
-    [h5]
-  );
+  const metrics = useMemo(() => getSafeWindowMetrics(), []);
 
   const handleBack = () => {
     Taro.navigateBack().catch(() => {
@@ -59,7 +27,7 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
     });
   };
 
-  const totalHeight = metrics.statusBarHeight + metrics.navBarHeight;
+  const totalHeight = metrics.totalTopHeight;
 
   return (
     <>

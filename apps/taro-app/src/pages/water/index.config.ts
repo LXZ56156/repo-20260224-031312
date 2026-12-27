@@ -1,4 +1,6 @@
 export default definePageConfig({
   navigationStyle: 'custom',
-  navigationBarTitleText: '打水记账'
+  navigationBarTitleText: '快速打水',
+  enableShareAppMessage: true,
+  enableShareTimeline: true
 });

@@ -212,9 +212,9 @@ async function main() {
       }
     });
 
-    await runStep('6. 独立打水记账页（1步快记与零和）', async () => {
+    await runStep('6. 快速打水页（1步快记与零和）', async () => {
       await gotoHash(page, url, '#/pages/water/index');
-      assert(await page.getByText('独立打水记账').first().isVisible(), 'Water ledger title visible');
+      assert(await page.getByText('快记一局').first().isVisible(), 'Water ledger quick-record card visible');
       const recordBtn = page.getByText(/记一笔/).first();
       assert(await recordBtn.isVisible(), 'Record water button should be visible');
       await recordBtn.click();
@@ -253,17 +253,52 @@ async function main() {
       assert(await page.getByText('生成排阵开赛').isVisible(), 'Rematch should land in Lobby');
     });
 
-    await runStep('8. 首页分享参数直达入局端到端流验证', async () => {
+    await runStep('8. 首页分享参数直达受邀确认与入局流验证', async () => {
       await gotoHash(page, url, '#/pages/home/index?shareCode=mock_sat_01');
-      await page.waitForTimeout(450);
+      await page.waitForTimeout(550);
+      const confirmJoinBtn = page.getByText('确认加入', { exact: true }).first();
+      if (await confirmJoinBtn.isVisible()) {
+        await confirmJoinBtn.click();
+        await page.waitForTimeout(450);
+      }
       assert(
-        await page.getByText(/生成排阵开赛|返回赛程/).isVisible(),
+        await page.getByText(/生成排阵开赛|返回赛程/).first().isVisible(),
         'Joining via shareCode param should land in Lobby'
       );
     });
 
+    await runStep('9. 3-Tab 保活壳切换流（首页 -> 发起 -> 我的 -> 首页）', async () => {
+      const errBefore = errors.length;
+      await gotoHash(page, url, '#/pages/home/index');
+      assert(await page.locator('.liquid-dock').last().isVisible(), 'FloatingTabBar dock should be visible on Home');
+      assert(await page.getByText('当前焦点球局').last().isVisible(), 'Home view should be visible initially');
+
+      await page.locator('.liquid-dock-item').filter({ hasText: '发起' }).last().click();
+      await page.waitForTimeout(300);
+      assert(await page.getByText('快速打水', { exact: true }).last().isVisible(), 'Launch view should be visible after switching tab');
+
+      await page.locator('.liquid-dock-item').filter({ hasText: '我的' }).last().click();
+      await page.waitForTimeout(300);
+      assert(await page.getByText('综合胜率').last().isVisible(), 'Stats view should be visible after switching tab');
+
+      await page.locator('.liquid-dock-item').filter({ hasText: '首页' }).last().click();
+      await page.waitForTimeout(300);
+      assert(await page.getByText('当前焦点球局').last().isVisible(), 'Home view should be visible after switching back');
+      assert(errors.length === errBefore, `Unexpected console/page errors during 3-Tab switching: ${errors.slice(errBefore).join('; ')}`);
+    });
+
+    await runStep('10. 旧路由落地防 404（share-entry 直达渲染校验）', async () => {
+      const errBefore = errors.length;
+      await gotoHash(page, url, '#/pages/share-entry/index?tournamentId=mock_sat_01');
+      await page.waitForTimeout(500);
+      const bodyText = await page.evaluate(() => (document.body?.innerText || '').trim());
+      assert(bodyText.length > 10, 'share-entry page should render non-empty content (no white screen)');
+      assert(!/\b404\b|Not Found|页面不存在/i.test(bodyText), `share-entry rendered 404 fallback: ${bodyText.slice(0, 120)}`);
+      assert(errors.length === errBefore, `Unexpected runtime errors on share-entry: ${errors.slice(errBefore).join('; ')}`);
+    });
+
     assert(errors.length === 0, `Runtime errors detected:\n${errors.join('\n')}`);
-    console.log('\nALL 8 E2E SMOKE STEPS PASSED WITH 0 ERRORS.');
+    console.log('\nALL 10 E2E SMOKE STEPS PASSED WITH 0 ERRORS.');
   } catch (err) {
     const failPath = path.join(OUT_DIR, 'e2e-failure.png');
     await page.screenshot({ path: failPath, fullPage: true }).catch(() => {});

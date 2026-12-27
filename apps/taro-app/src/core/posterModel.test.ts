@@ -60,12 +60,16 @@ describe('posterModel', () => {
     expect(data.podium).toHaveLength(3);
     expect(data.podium[0]).toMatchObject({
       rank: 1,
-      badge: 'MVP #1',
+      badge: '冠军 #1',
       name: '林子轩',
       recordLabel: '3胜0负',
       diffLabel: '+15'
     });
+    expect(data.podium[1].badge).toBe('亚军 #2');
+    expect(data.podium[2].badge).toBe('季军 #3');
     expect(data.rows).toHaveLength(4);
+    expect(data.totalPlayers).toBe(4);
+    expect(data.omittedCount).toBe(0);
     expect(data.rows[3]).toMatchObject({
       rank: 4,
       recordLabel: '0-3',
@@ -73,6 +77,8 @@ describe('posterModel', () => {
       positive: false
     });
     expect(data.squadBanner).toBeUndefined();
+    expect(data.footerNote).toBe('羽球轮转助手 · 战报归档');
+    expect(data.footerNote.toLowerCase()).not.toContain('v7');
   });
 
   it('includes squad banner when squadTotals is provided', () => {
@@ -90,29 +96,32 @@ describe('posterModel', () => {
 
     expect(data.squadBanner).toContain('红队 3 胜');
     expect(data.squadBanner).toContain('蓝队 1 胜');
-    expect(data.footerNote).toContain('12-14 已完赛');
+    expect(data.footerNote).toBe('羽球轮转助手 · 12-14 已完赛');
+    expect(data.footerNote.toLowerCase()).not.toContain('v7');
   });
 
-  it('caps poster rows at 8 entries for clean single-page layout', () => {
-    const bigStandings: PlayerStanding[] = Array.from({ length: 12 }, (_, idx) => ({
+  it('caps poster rows at 12 entries and reports totalPlayers and omittedCount', () => {
+    const bigStandings: PlayerStanding[] = Array.from({ length: 16 }, (_, idx) => ({
       player: { id: `p${idx}`, name: `球友${idx + 1}`, gender: 'male' },
-      wins: 12 - idx,
+      wins: 16 - idx,
       losses: idx,
       pointsFor: 100,
       pointsAgainst: 90,
       pointDiff: 10 - idx,
-      played: 12,
-      winRate: (12 - idx) / 12
+      played: 16,
+      winRate: (16 - idx) / 16
     }));
     const data = buildTournamentPosterData({
-      name: '12人大型交流赛',
+      name: '16人大型交流赛',
       modeLabel: '多人轮转',
       pointsPerGame: 21,
-      courtCount: 3,
-      finishedMatches: 18,
-      totalMatches: 18,
+      courtCount: 4,
+      finishedMatches: 24,
+      totalMatches: 24,
       standings: bigStandings
     });
-    expect(data.rows).toHaveLength(8);
+    expect(data.rows).toHaveLength(12);
+    expect(data.totalPlayers).toBe(16);
+    expect(data.omittedCount).toBe(4);
   });
 });

@@ -7,13 +7,7 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // v8 Flagship Court Editorial · 曜石黑 × 球场翡翠高定体系
-        obsidian: {
-          950: '#0B0D10',
-          900: '#111315',
-          800: '#1A1E24',
-          700: '#272C35'
-        },
+        // v8 Apple Porcelain Light · 极净浅色瓷釉 × 球场翡翠体系
         brand: {
           50: '#ECFDF5',
           100: '#D1FAE5',

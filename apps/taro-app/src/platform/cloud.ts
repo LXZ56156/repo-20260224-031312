@@ -37,6 +37,56 @@ export interface CloudResult<T = unknown> {
   offlineFallback?: boolean;
 }
 
+export interface RemoteUserProfile {
+  nickName: string;
+  gender: 'male' | 'female' | 'unknown';
+  avatar: string;
+}
+
+interface CloudFunctionResponse<T> {
+  ok?: boolean;
+  data?: T;
+  code?: string;
+  message?: string;
+  error?: string;
+}
+
+interface CloudErrorLike {
+  errMsg?: string;
+  message?: string;
+  errCode?: number | string;
+}
+
+interface CloudPerformancePayload {
+  tournamentsCompleted?: number;
+  matchesPlayed?: number;
+  wins?: number;
+  losses?: number;
+  winRate?: number;
+  pointsFor?: number;
+  pointsAgainst?: number;
+  pointDiff?: number;
+  last10?: {
+    wins?: number;
+    losses?: number;
+  };
+}
+
+const OPENID_STORAGE_KEY = 'BADMINTON_CACHED_OPENID_V1';
+const AVATAR_URL_CACHE_TTL_MS = 30 * 60 * 1000;
+const NETWORK_RETRY_DELAY_MS = 350;
+
+const READONLY_FUNCTIONS = new Set<string>([
+  'login',
+  'getMyTournaments',
+  'getUserProfile',
+  'getMyPerformanceStats'
+]);
+
+let cachedOpenIdMemory = '';
+let lastCloudFetchError: string | null = null;
+const avatarUrlCache = new Map<string, { url: string; expiresAt: number }>();
+
 const MOCK_SCENARIOS: Record<PreviewScenario, TournamentSummary[]> = {
   active: [
     {
@@ -136,6 +186,95 @@ function makeClientRequestId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function extractRawErrorMessage(err: unknown): string {
+  if (!err) return '';
+  if (typeof err === 'string') return err;
+  if (err instanceof Error) return err.message || '';
+  if (typeof err === 'object') {
+    const obj = err as CloudErrorLike;
+    return String(obj.errMsg || obj.message || '');
+  }
+  return '';
+}
+
+function isNetworkOrTimeoutError(rawMessage: string): boolean {
+  return /timeout|timed\s*out|etimedout|enotfound|econnreset|network|net::|request:fail|socket|abort|offline|504|502|503/i.test(
+    rawMessage
+  );
+}
+
+/**
+ * 面向用户的云端错误信息脱敏：
+ * 过滤 SDK 堆栈、函数名、路径、errCode 等技术文本，统一映射为清晰简洁的中文提示。
+ */
+export function sanitizeCloudError(
+  rawMessage?: string,
+  fallback = '服务开小差了，请稍后重试'
+): string {
+  const clean = String(rawMessage || '').trim();
+  if (!clean) return fallback;
+
+  if (isNetworkOrTimeoutError(clean)) {
+    return '网络连接超时，请检查网络后重试';
+  }
+  if (/permission\s*denied|forbidden|unauthorized|not\s*authorized/i.test(clean)) {
+    return '当前没有操作权限';
+  }
+  if (/not\s*found|does\s*not\s*exist|doc.*not.*exist/i.test(clean)) {
+    return '相关数据不存在或已被删除';
+  }
+
+  const containsTechnicalArtifact =
+    /cloud\.callFunction|\/var\/user|Error:|errCode|errMsg|FunctionName|\bat\s+[A-Za-z0-9_$.]+\s*\(|stack|TypeError|ReferenceError|SyntaxError|wx-server-sdk|requestId|openapi/i.test(
+      clean
+    );
+  if (containsTechnicalArtifact) {
+    return fallback;
+  }
+
+  // 若整条消息几乎全是英文/符号（无中文字符），视为技术错误回退到友好中文
+  if (!/[\u4e00-\u9fa5]/.test(clean)) {
+    return fallback;
+  }
+
+  return clean.length > 60 ? `${clean.slice(0, 60)}…` : clean;
+}
+
+export function getLastCloudFetchError(): string | null {
+  return lastCloudFetchError;
+}
+
+export function getCachedOpenId(): string {
+  if (cachedOpenIdMemory) return cachedOpenIdMemory;
+  try {
+    const stored = Taro.getStorageSync(OPENID_STORAGE_KEY);
+    if (typeof stored === 'string' && stored.trim()) {
+      cachedOpenIdMemory = stored.trim();
+      return cachedOpenIdMemory;
+    }
+  } catch {
+    // ignore storage read failure
+  }
+  return '';
+}
+
+function setCachedOpenId(openid: string): void {
+  const clean = String(openid || '').trim();
+  if (!clean) return;
+  cachedOpenIdMemory = clean;
+  try {
+    Taro.setStorageSync(OPENID_STORAGE_KEY, clean);
+  } catch {
+    // ignore storage write failure
+  }
+}
+
 export function initPlatformCloud(): void {
   if (isH5Preview()) return;
   try {
@@ -152,36 +291,103 @@ export function initPlatformCloud(): void {
 
 async function callCloudFunction<T>(
   name: string,
-  data: Record<string, unknown>
+  data: Record<string, unknown>,
+  options?: { retryOnNetworkError?: boolean }
 ): Promise<CloudResult<T>> {
   if (isH5Preview()) {
     return { ok: true, offlineFallback: true };
   }
-  try {
-    const res = await Taro.cloud.callFunction({
-      name,
-      data: {
-        ...data,
-        clientRequestId: data.clientRequestId || makeClientRequestId(name)
+
+  const clientRequestId =
+    typeof data.clientRequestId === 'string' && data.clientRequestId.trim()
+      ? data.clientRequestId.trim()
+      : makeClientRequestId(name);
+
+  const requestData: Record<string, unknown> = {
+    ...data,
+    clientRequestId
+  };
+
+  const canRetry =
+    options?.retryOnNetworkError ??
+    (READONLY_FUNCTIONS.has(name) || Boolean(clientRequestId));
+  const maxAttempts = canRetry ? 2 : 1;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const res = await Taro.cloud.callFunction({
+        name,
+        data: requestData
+      });
+      const payload = (res && res.result) as CloudFunctionResponse<T> | undefined;
+      if (payload && payload.ok === false) {
+        return {
+          ok: false,
+          code: payload.code,
+          error: sanitizeCloudError(payload.message || payload.error, '操作失败，请稍后重试')
+        };
       }
-    });
-    const payload = (res && res.result) as
-      | { ok?: boolean; data?: T; code?: string; message?: string; error?: string }
-      | undefined;
-    if (payload && payload.ok === false) {
+      return {
+        ok: true,
+        code: payload?.code,
+        data: payload?.data ?? (payload as unknown as T)
+      };
+    } catch (err) {
+      const rawMsg = extractRawErrorMessage(err);
+      if (attempt < maxAttempts && isNetworkOrTimeoutError(rawMsg)) {
+        await delay(NETWORK_RETRY_DELAY_MS);
+        continue;
+      }
       return {
         ok: false,
-        code: payload.code,
-        error: payload.message || payload.error || `${name} 调用失败`
+        error: sanitizeCloudError(rawMsg, '网络连接异常，请稍后重试')
       };
     }
-    return { ok: true, code: payload?.code, data: (payload?.data ?? (payload as unknown as T)) };
-  } catch (err) {
+  }
+
+  return {
+    ok: false,
+    error: '网络连接异常，请稍后重试'
+  };
+}
+
+export async function cloudLogin(): Promise<
+  CloudResult<{ openid: string; appid?: string; unionid?: string }>
+> {
+  if (isH5Preview()) {
+    const previewId = getCachedOpenId() || 'h5_preview_user';
+    setCachedOpenId(previewId);
     return {
-      ok: false,
-      error: err instanceof Error ? err.message : `${name} 网络异常`
+      ok: true,
+      offlineFallback: true,
+      data: { openid: previewId }
     };
   }
+  const res = await callCloudFunction<{
+    openid?: string;
+    appid?: string;
+    unionid?: string;
+  }>('login', {}, { retryOnNetworkError: true });
+  if (!res.ok) {
+    return {
+      ok: false,
+      code: res.code,
+      error: res.error || '登录状态获取失败，请稍后重试'
+    };
+  }
+  const openid = String(res.data?.openid || '').trim();
+  if (openid) {
+    setCachedOpenId(openid);
+  }
+  return {
+    ok: true,
+    code: res.code,
+    data: {
+      openid,
+      appid: res.data?.appid,
+      unionid: res.data?.unionid
+    }
+  };
 }
 
 async function fetchCloudTournamentDocsByIds(
@@ -241,14 +447,18 @@ export async function fetchTournamentDetail(
     const rawDoc = await getCloudDocById(cleanId);
     if (!rawDoc) return null;
     return normalizeCloudDocToActiveState(rawDoc);
-  } catch {
+  } catch (err) {
+    lastCloudFetchError = sanitizeCloudError(
+      extractRawErrorMessage(err),
+      '获取赛事详情失败，请检查网络后重试'
+    );
     return null;
   }
 }
 
 async function fetchAllMyTournamentSummariesRaw(
   maxPages = 3
-): Promise<Array<Record<string, unknown>>> {
+): Promise<{ ok: boolean; items: Array<Record<string, unknown>>; error?: string }> {
   const all: Array<Record<string, unknown>> = [];
   let cursor: unknown = undefined;
   for (let page = 0; page < maxPages; page += 1) {
@@ -256,23 +466,35 @@ async function fetchAllMyTournamentSummariesRaw(
       items?: Array<Record<string, unknown>>;
       hasMore?: boolean;
       nextCursor?: unknown;
-    }>('getMyTournaments', cursor ? { cursor } : {});
-    if (!res.ok) break;
+    }>('getMyTournaments', cursor ? { cursor } : {}, { retryOnNetworkError: true });
+    if (!res.ok) {
+      return {
+        ok: page > 0,
+        items: all,
+        error: res.error || '加载赛事列表失败，请检查网络后重试'
+      };
+    }
     const items = Array.isArray(res.data?.items) ? res.data.items : [];
     all.push(...items);
     if (!res.data?.hasMore || !res.data?.nextCursor) break;
     cursor = res.data.nextCursor;
   }
-  return all;
+  return { ok: true, items: all };
 }
 
 export async function fetchMyTournaments(
   scenario: PreviewScenario = 'active'
 ): Promise<TournamentSummary[]> {
+  lastCloudFetchError = null;
   if (isH5Preview()) {
     return MOCK_SCENARIOS[scenario] || MOCK_SCENARIOS.active;
   }
-  const rawItems = await fetchAllMyTournamentSummariesRaw(3);
+  const fetched = await fetchAllMyTournamentSummariesRaw(3);
+  if (!fetched.ok) {
+    lastCloudFetchError = fetched.error || '加载赛事列表失败，请检查网络后重试';
+    return [];
+  }
+  const rawItems = fetched.items;
   if (rawItems.length === 0) return [];
 
   const ids = rawItems
@@ -308,6 +530,27 @@ export async function cloudCreateTournament(payload: {
   });
 }
 
+export async function cloudCloneTournament(
+  sourceTournamentId: string,
+  name?: string
+): Promise<CloudResult<{ tournamentId?: string }>> {
+  const cleanId = String(sourceTournamentId || '').trim();
+  if (!cleanId) {
+    return { ok: false, code: 'SOURCE_TOURNAMENT_ID_REQUIRED', error: '缺少源赛事标识' };
+  }
+  if (isH5Preview()) {
+    return {
+      ok: true,
+      offlineFallback: true,
+      data: { tournamentId: `mock_clone_${Date.now()}` }
+    };
+  }
+  return callCloudFunction('cloneTournament', {
+    sourceTournamentId: cleanId,
+    ...(name ? { name } : {})
+  });
+}
+
 export async function cloudAddPlayers(payload: {
   tournamentId: string;
   players: Array<{ name: string; gender: PlayerGender }>;
@@ -329,7 +572,7 @@ export async function cloudScoreLock(payload: {
   lockSessionId?: string;
   force?: boolean;
 }): Promise<CloudResult<{ state?: string; lockSessionId?: string; ownerName?: string }>> {
-  return callCloudFunction('scoreLock', payload);
+  return callCloudFunction('scoreLock', payload, { retryOnNetworkError: false });
 }
 
 export async function cloudSubmitScore(payload: {
@@ -352,17 +595,55 @@ export async function cloudSubmitScore(payload: {
     lockSessionId
   });
   if (!lockRes.ok) {
+    const isOccupied =
+      lockRes.code === 'LOCK_OCCUPIED' || lockRes.data?.state === 'occupied';
+    if (isOccupied) {
+      const ownerName = lockRes.data?.ownerName;
+      return {
+        ok: false,
+        code: 'LOCK_OCCUPIED',
+        error: ownerName
+          ? `${ownerName} 正在录分，请稍后再试`
+          : '其他球友正在录分，请稍后再试'
+      };
+    }
     return {
       ok: false,
       code: lockRes.code,
       error: lockRes.error || '获取录分锁失败，请重试'
     };
   }
+
   const effectiveSessionId = lockRes.data?.lockSessionId || lockSessionId;
-  return callCloudFunction('submitScore', {
-    ...payload,
-    lockSessionId: effectiveSessionId
-  });
+  let submittedOk = false;
+  try {
+    const submitRes = await callCloudFunction('submitScore', {
+      ...payload,
+      lockSessionId: effectiveSessionId
+    });
+    if (submitRes.ok) {
+      submittedOk = true;
+      return submitRes;
+    }
+    if (submitRes.code === 'LOCK_OCCUPIED') {
+      return {
+        ok: false,
+        code: 'LOCK_OCCUPIED',
+        error: submitRes.error || '其他球友正在录分，请稍后再试'
+      };
+    }
+    return submitRes;
+  } finally {
+    if (!submittedOk) {
+      cloudScoreLock({
+        tournamentId: payload.tournamentId,
+        roundIndex: payload.roundIndex,
+        matchIndex: payload.matchIndex,
+        action: 'release',
+        lockSessionId: effectiveSessionId
+      }).catch(() => undefined);
+    }
+  }
 }
 
 export async function cloudManagePairTeams(payload: {
@@ -371,6 +652,7 @@ export async function cloudManagePairTeams(payload: {
   playerIds?: string[];
   teamId?: string;
   name?: string;
+  teamOrder?: string[];
 }): Promise<CloudResult<{ pairTeams?: Array<{ id: string; playerIds: string[]; name?: string }> }>> {
   return callCloudFunction('managePairTeams', payload);
 }
@@ -554,6 +836,7 @@ function buildMockCompletedHistory(): CompletedTournamentSnapshot[] {
 }
 
 export async function fetchCompletedHistory(): Promise<CompletedTournamentSnapshot[]> {
+  lastCloudFetchError = null;
   const local = tournamentStore.getCompletedHistory();
   if (isH5Preview()) {
     const mocks = buildMockCompletedHistory();
@@ -561,7 +844,12 @@ export async function fetchCompletedHistory(): Promise<CompletedTournamentSnapsh
     return [...local, ...mocks.filter((item) => !seen.has(item.id))];
   }
   try {
-    const rawItems = await fetchAllMyTournamentSummariesRaw(3);
+    const fetched = await fetchAllMyTournamentSummariesRaw(3);
+    if (!fetched.ok) {
+      lastCloudFetchError = fetched.error || '获取历史战绩失败，请检查网络后重试';
+      return local;
+    }
+    const rawItems = fetched.items;
     const finishedIds = rawItems
       .filter((item) => String(item.status || '').trim().toLowerCase() === 'finished')
       .map((item) => String(item.id || item._id || '').trim())
@@ -580,7 +868,11 @@ export async function fetchCompletedHistory(): Promise<CompletedTournamentSnapsh
     const merged = [...cloudSnaps, ...local.filter((item) => !seen.has(item.id))];
     merged.sort((a, b) => b.finishedAt - a.finishedAt);
     return merged;
-  } catch {
+  } catch (err) {
+    lastCloudFetchError = sanitizeCloudError(
+      extractRawErrorMessage(err),
+      '获取历史战绩失败，请检查网络后重试'
+    );
     return local;
   }
 }
@@ -605,24 +897,90 @@ export async function fetchCompletedTournamentById(
   return all.find((item) => item.id === cleanId) || null;
 }
 
+function mergeCloudPerformanceStats(
+  localStats: PerformanceStats,
+  cloud: CloudPerformancePayload | undefined
+): PerformanceStats {
+  if (!cloud || typeof cloud !== 'object') return localStats;
+  const cloudMatches = Number(cloud.matchesPlayed);
+  if (!Number.isFinite(cloudMatches) || cloudMatches <= localStats.matchesPlayed) {
+    return localStats;
+  }
+
+  const wins = Number.isFinite(Number(cloud.wins)) ? Number(cloud.wins) : localStats.wins;
+  const losses = Number.isFinite(Number(cloud.losses))
+    ? Number(cloud.losses)
+    : Math.max(0, cloudMatches - wins);
+  const pointsFor = Number.isFinite(Number(cloud.pointsFor))
+    ? Number(cloud.pointsFor)
+    : localStats.pointsFor;
+  const pointsAgainst = Number.isFinite(Number(cloud.pointsAgainst))
+    ? Number(cloud.pointsAgainst)
+    : localStats.pointsAgainst;
+  const pointDiff = Number.isFinite(Number(cloud.pointDiff))
+    ? Number(cloud.pointDiff)
+    : pointsFor - pointsAgainst;
+  const rawWinRate = Number(cloud.winRate);
+  const winRate =
+    Number.isFinite(rawWinRate) && rawWinRate >= 0
+      ? rawWinRate > 1
+        ? Number((rawWinRate / 100).toFixed(4))
+        : Number(rawWinRate.toFixed(4))
+      : cloudMatches > 0
+      ? Number((wins / cloudMatches).toFixed(4))
+      : 0;
+  const tournamentsCompleted = Number.isFinite(Number(cloud.tournamentsCompleted))
+    ? Math.max(localStats.tournamentsCompleted, Number(cloud.tournamentsCompleted))
+    : localStats.tournamentsCompleted;
+  const last10Wins = Number.isFinite(Number(cloud.last10?.wins))
+    ? Number(cloud.last10?.wins)
+    : localStats.last10.wins;
+  const last10Losses = Number.isFinite(Number(cloud.last10?.losses))
+    ? Number(cloud.last10?.losses)
+    : localStats.last10.losses;
+
+  return {
+    ...localStats,
+    tournamentsCompleted,
+    matchesPlayed: cloudMatches,
+    wins,
+    losses,
+    winRate,
+    pointsFor,
+    pointsAgainst,
+    pointDiff,
+    avgPointDiff: cloudMatches > 0 ? Number((pointDiff / cloudMatches).toFixed(1)) : 0,
+    last10: {
+      wins: last10Wins,
+      losses: last10Losses,
+      results: localStats.last10.results
+    }
+  };
+}
+
 export async function fetchMyPerformanceStats(
   playerName: string,
   window: PerformanceWindow = 'all'
 ): Promise<PerformanceStats> {
   const history = await fetchCompletedHistory();
-  if (!isH5Preview()) {
-    await callCloudFunction('getMyPerformanceStats', { window });
+  const localStats = computePersonalPerformance(history, playerName, window);
+  if (isH5Preview()) {
+    return localStats;
   }
-  return computePersonalPerformance(history, playerName, window);
+  const cloudRes = await callCloudFunction<CloudPerformancePayload>(
+    'getMyPerformanceStats',
+    { window },
+    { retryOnNetworkError: true }
+  );
+  if (!cloudRes.ok) {
+    return localStats;
+  }
+  return mergeCloudPerformanceStats(localStats, cloudRes.data);
 }
 
-export interface RemoteUserProfile {
-  nickName: string;
-  gender: 'male' | 'female' | 'unknown';
-  avatar: string;
-}
-
-export async function cloudGetUserProfile(): Promise<CloudResult<{ profile: RemoteUserProfile | null }>> {
+export async function cloudGetUserProfile(): Promise<
+  CloudResult<{ profile: RemoteUserProfile | null }>
+> {
   if (isH5Preview()) {
     return { ok: true, offlineFallback: true, data: { profile: null } };
   }
@@ -676,7 +1034,13 @@ export async function cloudJoinTournament(payload: {
     avatar: payload.avatar || '',
     ...(payload.squadChoice ? { squadChoice: payload.squadChoice } : {})
   });
-  if (!joinRes.ok) return { ok: false, error: joinRes.error };
+  if (!joinRes.ok) {
+    return {
+      ok: false,
+      code: joinRes.code,
+      error: joinRes.error
+    };
+  }
   const detail = await fetchTournamentDetail(payload.tournamentId);
   if (detail) {
     tournamentStore.hydrateFromCloudDoc(detail);
@@ -738,4 +1102,136 @@ export async function cloudDeleteTournament(payload: {
   tournamentId: string;
 }): Promise<CloudResult> {
   return callCloudFunction('deleteTournament', payload);
+}
+
+export async function cloudFeedbackSubmit(payload: {
+  category: string;
+  content: string;
+  contact?: string;
+}): Promise<CloudResult<{ feedbackId?: string }>> {
+  if (isH5Preview()) {
+    return {
+      ok: true,
+      offlineFallback: true,
+      data: { feedbackId: `mock_fb_${Date.now()}` }
+    };
+  }
+  return callCloudFunction('feedbackSubmit', {
+    category: payload.category,
+    content: payload.content,
+    contact: payload.contact || ''
+  });
+}
+
+export async function cloudWaterSession<T = Record<string, unknown>>(
+  action: string,
+  payload?: Record<string, unknown>
+): Promise<CloudResult<T>> {
+  const cleanAction = String(action || '').trim();
+  if (!cleanAction) {
+    return { ok: false, code: 'ACTION_REQUIRED', error: '缺少打水操作类型' };
+  }
+  if (isH5Preview()) {
+    return { ok: true, offlineFallback: true, data: {} as T };
+  }
+  return callCloudFunction<T>('waterSession', {
+    action: cleanAction,
+    ...(payload || {})
+  });
+}
+
+export async function cloudUploadAvatar(
+  tempFilePath: string
+): Promise<CloudResult<{ fileID: string }>> {
+  const cleanPath = String(tempFilePath || '').trim();
+  if (!cleanPath) {
+    return { ok: false, code: 'PROFILE_AVATAR_INVALID', error: '请先选择头像图片' };
+  }
+  if (isH5Preview()) {
+    return {
+      ok: true,
+      offlineFallback: true,
+      data: { fileID: cleanPath }
+    };
+  }
+  try {
+    if (!Taro.cloud || typeof Taro.cloud.uploadFile !== 'function') {
+      return { ok: false, error: '当前环境暂不支持上传头像' };
+    }
+    const extMatch = cleanPath.match(/\.([a-zA-Z0-9]{2,5})(?:\?|$)/);
+    const ext = extMatch ? extMatch[1].toLowerCase() : 'png';
+    const userTag = (getCachedOpenId() || 'user').replace(/[^a-zA-Z0-9_-]/g, '').slice(-12);
+    const cloudPath = `avatars/${userTag}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
+    const res = await Taro.cloud.uploadFile({
+      cloudPath,
+      filePath: cleanPath
+    });
+    const fileID = String(res?.fileID || '').trim();
+    if (!fileID) {
+      return { ok: false, error: '头像上传失败，请重新选择' };
+    }
+    return { ok: true, data: { fileID } };
+  } catch (err) {
+    return {
+      ok: false,
+      error: sanitizeCloudError(extractRawErrorMessage(err), '头像上传失败，请稍后重试')
+    };
+  }
+}
+
+export async function cloudResolveAvatarUrls(
+  fileIds: string[]
+): Promise<Record<string, string>> {
+  const result: Record<string, string> = {};
+  const uniqueIds = Array.from(
+    new Set((fileIds || []).map((id) => String(id || '').trim()).filter(Boolean))
+  );
+  if (uniqueIds.length === 0) return result;
+
+  const now = Date.now();
+  const pendingCloudIds: string[] = [];
+
+  for (const id of uniqueIds) {
+    if (/^https?:\/\//i.test(id)) {
+      result[id] = id;
+      continue;
+    }
+    if (!id.startsWith('cloud://')) {
+      continue;
+    }
+    const cached = avatarUrlCache.get(id);
+    if (cached && cached.expiresAt > now) {
+      result[id] = cached.url;
+      continue;
+    }
+    pendingCloudIds.push(id);
+  }
+
+  if (pendingCloudIds.length === 0 || isH5Preview()) {
+    return result;
+  }
+
+  try {
+    if (!Taro.cloud || typeof Taro.cloud.getTempFileURL !== 'function') {
+      return result;
+    }
+    // CloudBase getTempFileURL 单次上限 50 条
+    for (let i = 0; i < pendingCloudIds.length; i += 50) {
+      const batch = pendingCloudIds.slice(i, i + 50);
+      const res = await Taro.cloud.getTempFileURL({ fileList: batch });
+      const list = Array.isArray(res?.fileList) ? res.fileList : [];
+      for (const item of list) {
+        const fid = String(item?.fileID || '').trim();
+        const url = String(item?.tempFileURL || '').trim();
+        if (fid && url) {
+          avatarUrlCache.set(fid, { url, expiresAt: now + AVATAR_URL_CACHE_TTL_MS });
+          result[fid] = url;
+        }
+      }
+    }
+  } catch {
+    // 批量换链失败时不阻断页面渲染
+  }
+
+  return result;
 }

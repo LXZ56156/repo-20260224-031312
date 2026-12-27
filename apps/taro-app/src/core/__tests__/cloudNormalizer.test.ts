@@ -7,7 +7,8 @@ import {
   normalizeCloudPlayers,
   normalizeCloudRoundsToMatches,
   normalizeMode,
-  normalizeTournamentSummary
+  normalizeTournamentSummary,
+  parseTimestampMs
 } from '../cloudNormalizer';
 
 describe('cloudNormalizer (production CloudBase contract resilience)', () => {
@@ -204,5 +205,130 @@ describe('cloudNormalizer (production CloudBase contract resilience)', () => {
     expect(formatRelativeTimeLabel(Date.parse('2026-12-20T20:30:00+08:00'), 'running', now)).toBe(
       '昨天 20:30'
     );
+  });
+
+  it('supports legacy score formats (empty string scoreA fallback, scores array, teamAScore1) and seconds timestamps', () => {
+    const players = normalizeCloudPlayers([
+      { id: 'p1', name: '甲', gender: 'male' },
+      { id: 'p2', name: '乙', gender: 'female' },
+      { id: 'p3', name: '丙', gender: 'male' },
+      { id: 'p4', name: '丁', gender: 'female' }
+    ]);
+
+    const matches = normalizeCloudRoundsToMatches(
+      [
+        {
+          roundIndex: 0,
+          matches: [
+            {
+              matchIndex: 0,
+              court: 1,
+              teamA: ['p1', 'p2'],
+              teamB: ['p3', 'p4'],
+              scoreA: '',
+              scoreB: '',
+              score: { teamA: 21, teamB: 16 },
+              status: 'finished'
+            },
+            {
+              matchIndex: 1,
+              court: 2,
+              teamA: ['p1', 'p3'],
+              teamB: ['p2', 'p4'],
+              scores: [21, 18],
+              status: 'finished'
+            },
+            {
+              matchIndex: 2,
+              court: 3,
+              teamA: ['p1', 'p4'],
+              teamB: ['p2', 'p3'],
+              teamAScore1: 15,
+              teamBScore1: 12,
+              status: 'finished'
+            }
+          ]
+        }
+      ],
+      players,
+      'running'
+    );
+
+    expect(matches[0].scoreA).toBe(21);
+    expect(matches[0].scoreB).toBe(16);
+    expect(matches[1].scoreA).toBe(21);
+    expect(matches[1].scoreB).toBe(18);
+    expect(matches[2].scoreA).toBe(15);
+    expect(matches[2].scoreB).toBe(12);
+
+    expect(parseTimestampMs({ seconds: 1734740000 })).toBe(1734740000 * 1000);
+    expect(parseTimestampMs({ _seconds: 1734740123 })).toBe(1734740123 * 1000);
+  });
+
+  it('reconstructs players from rounds when doc.players is missing', () => {
+    const doc = {
+      _id: 'tour_no_players_01',
+      name: '历史无players字段球局',
+      mode: 'multi_rotate',
+      status: 'running',
+      rounds: [
+        {
+          roundIndex: 0,
+          matches: [
+            {
+              matchIndex: 0,
+              court: 1,
+              teamA: [
+                { id: 'u1', name: '阿明', gender: 'male' },
+                { id: 'u2', name: '小美', gender: 'female' }
+              ],
+              teamB: [
+                { id: 'u3', name: '老张', gender: 'male' },
+                { id: 'u4', name: '小红', gender: 'female' }
+              ],
+              scoreA: 21,
+              scoreB: 19,
+              status: 'finished'
+            }
+          ]
+        }
+      ]
+    };
+
+    const active = normalizeCloudDocToActiveState(doc);
+    expect(active.players).toHaveLength(4);
+    expect(active.players.map((p) => p.name)).toEqual(['阿明', '小美', '老张', '小红']);
+
+    const summary = normalizeTournamentSummary({ id: 'tour_no_players_01' }, doc);
+    expect(summary.playerCount).toBe(4);
+    expect(summary.players).toHaveLength(4);
+  });
+
+  it('passes through creatorId, coManagers, version, isSingles, and player avatar', () => {
+    const doc = {
+      _id: 'tour_meta_01',
+      name: '单打巡回赛',
+      mode: 'singles_round_robin',
+      status: 'running',
+      courts: 2,
+      creatorId: 'openid_creator',
+      coManagers: ['openid_co_1', '  openid_co_2  ', ''],
+      version: 7,
+      updatedAt: { _seconds: 1734740500 },
+      players: [
+        { id: 'p1', name: '林丹', gender: 'male', avatar: 'cloud://env/a1.png' },
+        { id: 'p2', name: '李宗伟', gender: 'male', avatarUrl: 'https://cdn.example.com/a2.png' }
+      ],
+      rounds: []
+    };
+
+    const active = normalizeCloudDocToActiveState(doc);
+    expect(active.creatorId).toBe('openid_creator');
+    expect(active.coManagers).toEqual(['openid_co_1', 'openid_co_2']);
+    expect(active.version).toBe(7);
+    expect(active.isSingles).toBe(true);
+    expect(active.updatedAt).toBe(1734740500 * 1000);
+    expect(active.players[0].avatar).toBe('cloud://env/a1.png');
+    expect(active.players[1].avatar).toBe('https://cdn.example.com/a2.png');
   });
 });

@@ -1,3 +1,6 @@
 export default definePageConfig({
-  navigationBarTitleText: '发起球局'
+  navigationStyle: 'custom',
+  navigationBarTitleText: '发起球局',
+  enableShareAppMessage: true,
+  enableShareTimeline: true
 });

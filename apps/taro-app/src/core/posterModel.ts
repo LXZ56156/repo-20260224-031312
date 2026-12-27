@@ -24,8 +24,12 @@ export interface TournamentPosterData {
   squadBanner?: string;
   podium: PosterPodiumEntry[];
   rows: PosterRowEntry[];
+  totalPlayers: number;
+  omittedCount: number;
   footerNote: string;
 }
+
+const MAX_POSTER_ROWS = 12;
 
 function formatDiff(diff: number): string {
   return diff > 0 ? `+${diff}` : `${diff}`;
@@ -44,7 +48,8 @@ export function buildTournamentPosterData(input: {
 }): TournamentPosterData {
   const title = (input.name || '羽球双打战报').trim();
   const subtitle = `${input.modeLabel} · ${input.pointsPerGame}分制 · ${input.courtCount}片场地`;
-  const statsLine = `已完成 ${input.finishedMatches}/${input.totalMatches} 局 · 共 ${input.standings.length} 位球友`;
+  const totalPlayers = input.standings.length;
+  const statsLine = `已完成 ${input.finishedMatches}/${input.totalMatches} 局 · 共 ${totalPlayers} 位球友`;
 
   const squadBanner = input.squadTotals
     ? `红队 ${input.squadTotals.winsA} 胜 (${input.squadTotals.pointsA}分)  VS  蓝队 ${input.squadTotals.winsB} 胜 (${input.squadTotals.pointsB}分)`
@@ -52,7 +57,7 @@ export function buildTournamentPosterData(input: {
 
   const podium: PosterPodiumEntry[] = input.standings.slice(0, 3).map((row, idx) => {
     const rank = (idx + 1) as 1 | 2 | 3;
-    const badge = rank === 1 ? 'MVP #1' : rank === 2 ? '亚军 #2' : '季军 #3';
+    const badge = rank === 1 ? '冠军 #1' : rank === 2 ? '亚军 #2' : '季军 #3';
     return {
       rank,
       badge,
@@ -62,7 +67,7 @@ export function buildTournamentPosterData(input: {
     };
   });
 
-  const rows: PosterRowEntry[] = input.standings.slice(0, 8).map((row, idx) => ({
+  const rows: PosterRowEntry[] = input.standings.slice(0, MAX_POSTER_ROWS).map((row, idx) => ({
     rank: idx + 1,
     name: row.player.name,
     gender: row.player.gender,
@@ -71,9 +76,11 @@ export function buildTournamentPosterData(input: {
     positive: row.pointDiff >= 0
   }));
 
+  const omittedCount = Math.max(0, totalPlayers - rows.length);
+
   const footerNote = input.updatedAtLabel
-    ? `羽球轮转助手 v7 · ${input.updatedAtLabel}`
-    : '羽球轮转助手 v7 · 公平轮转 · 实时战报';
+    ? `羽球轮转助手 · ${input.updatedAtLabel}`
+    : '羽球轮转助手 · 战报归档';
 
   return {
     title,
@@ -82,6 +89,8 @@ export function buildTournamentPosterData(input: {
     squadBanner,
     podium,
     rows,
+    totalPlayers,
+    omittedCount,
     footerNote
   };
 }

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, Image, ScrollView } from '@tarojs/components';
-import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro';
+import Taro, { useRouter, useShareAppMessage, useShareTimeline } from '@tarojs/taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { GenderBadge } from '@/components/GenderBadge';
 import {
@@ -13,8 +13,15 @@ import {
 import type { CompletedTournamentSnapshot } from '@/core/performanceStats';
 import { buildTournamentPosterData } from '@/core/posterModel';
 import { computeSquadTotals, computeStandings } from '@/core/rotation';
+import { buildTournamentSharePayload, isShareableCloudId } from '@/core/shareDefaults';
 import { copyTextWithToast } from '@/platform/clipboard';
-import { fetchCompletedTournamentById, isH5Preview } from '@/platform/cloud';
+import {
+  cloudCloneTournament,
+  fetchCompletedTournamentById,
+  fetchTournamentDetail,
+  getLastCloudFetchError,
+  isH5Preview
+} from '@/platform/cloud';
 import { renderTournamentPosterPng, savePosterImage } from '@/platform/posterCanvas';
 import { buildShareReportText, tournamentStore } from '@/store/tournamentStore';
 
@@ -23,23 +30,28 @@ export default function HistoryDetailPage() {
   const rawId = router.params?.id ? decodeURIComponent(router.params.id) : '';
   const [snap, setSnap] = useState<CompletedTournamentSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [posterUrl, setPosterUrl] = useState<string>('');
   const [generatingPoster, setGeneratingPoster] = useState(false);
+  const [rematching, setRematching] = useState(false);
+
+  const loadDetail = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const item = await fetchCompletedTournamentById(rawId);
+      setSnap(item);
+      if (!item) {
+        setLoadError(getLastCloudFetchError());
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [rawId]);
 
   useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    fetchCompletedTournamentById(rawId)
-      .then((item) => {
-        if (alive) setSnap(item);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [rawId]);
+    void loadDetail();
+  }, [loadDetail]);
 
   const standings = useMemo(
     () => (snap ? computeStandings(snap.players, snap.matches) : []),
@@ -51,11 +63,41 @@ export default function HistoryDetailPage() {
     [snap]
   );
 
-  const handleRematch = () => {
-    if (!snap) return;
-    tournamentStore.cloneTournamentAsDraft(snap);
-    Taro.showToast({ title: '已复制名单与赛制', icon: 'none' });
-    Taro.navigateTo({ url: '/pages/lobby/index' });
+  const handleRematch = async () => {
+    if (!snap || rematching) return;
+    setRematching(true);
+
+    if (!isH5Preview() && isShareableCloudId(snap.id)) {
+      Taro.showLoading({ title: '创建新球局中...' });
+      try {
+        const cloneRes = await cloudCloneTournament(snap.id);
+        const newCloudId = String(cloneRes.data?.tournamentId || '').trim();
+        if (cloneRes.ok && newCloudId) {
+          const detail = await fetchTournamentDetail(newCloudId);
+          if (detail) {
+            tournamentStore.hydrateFromCloudDoc(detail);
+          }
+          Taro.hideLoading();
+          Taro.navigateTo({
+            url: `/pages/lobby/index?id=${encodeURIComponent(newCloudId)}`
+          });
+          return;
+        }
+      } catch {
+        // fall through to local draft fallback
+      } finally {
+        Taro.hideLoading();
+        setRematching(false);
+      }
+    }
+
+    try {
+      tournamentStore.cloneTournamentAsDraft(snap);
+      Taro.showToast({ title: '已复制名单与赛制', icon: 'none' });
+      Taro.navigateTo({ url: '/pages/lobby/index' });
+    } finally {
+      setRematching(false);
+    }
   };
 
   const handleCopyReport = () => {
@@ -84,6 +126,7 @@ export default function HistoryDetailPage() {
   const handleGeneratePoster = async () => {
     if (!snap || generatingPoster) return;
     setGeneratingPoster(true);
+    Taro.showLoading({ title: '生成战报中...' });
     try {
       const finishedMatches = snap.matches.filter((m) => m.status === 'finished').length;
       const posterData = buildTournamentPosterData({
@@ -104,11 +147,12 @@ export default function HistoryDetailPage() {
       }
       setPosterUrl(res.dataUrl);
     } finally {
+      Taro.hideLoading();
       setGeneratingPoster(false);
     }
   };
 
-  const handleDownloadPoster = async () => {
+  const executeSavePoster = useCallback(async () => {
     if (!posterUrl || !snap) return;
     const res = await savePosterImage(posterUrl, `${snap.name}-战报.png`);
     if (res.ok) {
@@ -118,28 +162,81 @@ export default function HistoryDetailPage() {
       });
       return;
     }
-    if (res.reason?.includes('相册') && !isH5Preview()) {
+
+    if (res.code === 'PRIVACY_DENIED' && !isH5Preview()) {
       Taro.showModal({
-        title: '需要相册权限',
-        content: '开启相册写入权限后即可一键保存高清战报长图',
-        confirmText: '去设置',
+        title: '需要同意隐私指引',
+        content: '请先阅读并同意小程序隐私保护指引，再保存战报图到相册',
+        confirmText: '查看隐私指引',
         success: (modalRes) => {
           if (modalRes.confirm) {
-            void Taro.openSetting();
+            const openPrivacy = (
+              Taro as unknown as {
+                openPrivacyContract?: (opts?: Record<string, unknown>) => void;
+              }
+            ).openPrivacyContract;
+            openPrivacy?.({});
           }
         }
       });
       return;
     }
-    Taro.showToast({ title: res.reason || '保存失败', icon: 'none' });
-  };
 
-  useShareAppMessage(() => ({
-    title: snap ? `${snap.name} · 完赛战报榜` : '羽球轮转助手 · 完赛战报榜',
-    path: snap
-      ? `/pages/history-detail/index?id=${encodeURIComponent(snap.id)}`
-      : '/pages/home/index'
-  }));
+    if (res.code === 'AUTH_DENIED' && !isH5Preview()) {
+      Taro.showModal({
+        title: '需要相册权限',
+        content: '开启相册写入权限后即可一键保存高清战报长图',
+        confirmText: '去设置',
+        success: async (modalRes) => {
+          if (!modalRes.confirm) return;
+          try {
+            const settingRes = await Taro.openSetting();
+            if (settingRes?.authSetting?.['scope.writePhotosAlbum'] === true) {
+              const retryRes = await savePosterImage(posterUrl, `${snap.name}-战报.png`);
+              if (retryRes.ok) {
+                Taro.showToast({ title: '已保存战报图到相册', icon: 'success' });
+              } else {
+                Taro.showToast({ title: retryRes.reason || '保存失败', icon: 'none' });
+              }
+            }
+          } catch {
+            // ignore openSetting cancel
+          }
+        }
+      });
+      return;
+    }
+
+    Taro.showToast({ title: res.reason || '保存失败', icon: 'none' });
+  }, [posterUrl, snap]);
+
+  useShareAppMessage(() => {
+    const payload = buildTournamentSharePayload({
+      cloudId: snap?.id,
+      title: snap?.name,
+      status: 'finished',
+      playerCount: snap?.players.length
+    });
+    return {
+      title: payload.title,
+      path: payload.path
+    };
+  });
+
+  useShareTimeline(() => {
+    const payload = buildTournamentSharePayload({
+      cloudId: snap?.id,
+      title: snap?.name,
+      status: 'finished',
+      playerCount: snap?.players.length
+    });
+    return {
+      title: payload.title,
+      query: payload.timelineQuery
+    };
+  });
+
+  const needsOpticalIndent = Boolean(snap && /^[【（]/.test(snap.name.trim()));
 
   return (
     <View className='min-h-screen bg-court-bg pb-32'>
@@ -147,26 +244,40 @@ export default function HistoryDetailPage() {
 
       <View className='px-5 pt-3 flex flex-col gap-4'>
         {loading ? (
-          <View className='space-y-3'>
+          <View className='flex flex-col gap-3'>
             <SkeletonCard variant='hero' />
             <SkeletonCard variant='list' />
           </View>
         ) : !snap ? (
-          <SurfaceCard className='p-5'>
-            <Text className='text-[14px] text-court-muted'>未找到对应的历史球局</Text>
+          <SurfaceCard className='p-5 flex flex-col gap-3'>
+            <Text className='block text-[14px] text-court-muted'>
+              {loadError || '未找到对应的历史球局'}
+            </Text>
+            {loadError && (
+              <View>
+                <AppButton size='md' onClick={() => void loadDetail()}>
+                  重新加载
+                </AppButton>
+              </View>
+            )}
           </SurfaceCard>
         ) : (
           <>
             <SurfaceCard variant='hero-dark' className='p-6'>
               <View className='flex items-center justify-between gap-2'>
-                <Text className='text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200/70 whitespace-nowrap'>
-                  {snap.modeLabel}
-                </Text>
+                <View className='px-2.5 py-0.5 rounded-full bg-brand-50 border border-brand-200/70'>
+                  <Text className='text-[11px] font-bold text-brand-700 whitespace-nowrap'>
+                    {snap.modeLabel}
+                  </Text>
+                </View>
                 <Text className='text-[12px] text-court-muted tabular-nums whitespace-nowrap'>
                   {snap.updatedAtLabel}
                 </Text>
               </View>
-              <Text className='block mt-3 text-[22px] font-extrabold text-court-ink leading-snug tracking-tight'>
+              <Text
+                className='block mt-3 text-[22px] font-extrabold text-court-ink tracking-tight'
+                style={needsOpticalIndent ? { marginLeft: '-0.45em' } : undefined}
+              >
                 {snap.name}
               </Text>
               <View className='mt-2.5 flex flex-wrap items-center gap-2 text-[12px] text-court-muted tabular-nums'>
@@ -208,15 +319,15 @@ export default function HistoryDetailPage() {
             {standings.length >= 3 && (
               <SurfaceCard variant='hero' className='p-4 reveal reveal-1'>
                 <View className='flex items-center justify-between gap-2 mb-3'>
-                  <Text className='text-[15px] font-bold text-court-ink'>
-                    完赛领奖台
-                  </Text>
-                  <Text
+                  <Text className='text-[15px] font-bold text-court-ink'>完赛领奖台</Text>
+                  <View
                     onClick={handleGeneratePoster}
-                    className='px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-[12px] font-semibold active:scale-95 transition-transform flex-shrink-0 whitespace-nowrap'
+                    className='px-3 py-1 rounded-full bg-brand-50 active:scale-95 transition-transform flex-shrink-0'
                   >
-                    生成战报图
-                  </Text>
+                    <Text className='text-brand-700 text-[12px] font-semibold whitespace-nowrap'>
+                      {generatingPoster ? '生成中...' : '生成战报图'}
+                    </Text>
+                  </View>
                 </View>
                 <View className='grid grid-cols-3 gap-2 items-end pt-1'>
                   {[standings[1], standings[0], standings[2]].map((row, idx) => {
@@ -263,7 +374,7 @@ export default function HistoryDetailPage() {
             )}
 
             {/* 完整战绩榜 · iOS Inset Grouped List */}
-            <View className='space-y-2 reveal reveal-2'>
+            <View className='flex flex-col gap-2 reveal reveal-2'>
               <SectionHeader title='完整战绩榜' />
               <SurfaceCard className='overflow-hidden'>
                 {standings.map((row, idx) => {
@@ -289,9 +400,11 @@ export default function HistoryDetailPage() {
                             <Text>{idx + 1}</Text>
                           </View>
                         ) : (
-                          <Text className='w-5 text-center text-[12px] font-bold text-court-muted tabular-nums flex-shrink-0'>
-                            {idx + 1}
-                          </Text>
+                          <View className='w-5 flex items-center justify-center flex-shrink-0'>
+                            <Text className='text-[12px] font-bold text-court-muted tabular-nums'>
+                              {idx + 1}
+                            </Text>
+                          </View>
                         )}
                         <Text className='text-[14px] font-semibold text-court-ink truncate'>
                           {row.player.name}
@@ -302,13 +415,15 @@ export default function HistoryDetailPage() {
                         <Text className='text-[13px] font-bold text-court-ink'>
                           {row.wins}胜{row.losses}负
                         </Text>
-                        <Text
-                          className={`w-[38px] text-right text-[12px] font-bold ${
-                            row.pointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
-                          }`}
-                        >
-                          {diff}
-                        </Text>
+                        <View className='w-[38px] text-right'>
+                          <Text
+                            className={`text-[12px] font-bold ${
+                              row.pointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
+                            }`}
+                          >
+                            {diff}
+                          </Text>
+                        </View>
                       </View>
                     </View>
                   );
@@ -317,7 +432,7 @@ export default function HistoryDetailPage() {
             </View>
 
             {/* 赛程比分明细 · 双行竖排 + 居中大号比分 */}
-            <View className='space-y-2 reveal reveal-3'>
+            <View className='flex flex-col gap-2 reveal reveal-3'>
               <SectionHeader title='赛程比分明细' />
               <SurfaceCard className='overflow-hidden'>
                 {snap.matches.map((m, idx) => {
@@ -326,7 +441,7 @@ export default function HistoryDetailPage() {
                   return (
                     <View
                       key={m.id}
-                      className={`px-4 py-3.5 space-y-2 ${
+                      className={`px-4 py-3.5 flex flex-col gap-2 ${
                         idx > 0 ? 'border-t border-court-line/60' : ''
                       }`}
                     >
@@ -344,9 +459,9 @@ export default function HistoryDetailPage() {
                       </View>
 
                       <View className='grid grid-cols-[1fr_auto_1fr] items-center gap-2.5'>
-                        <View className='space-y-1 min-w-0'>
+                        <View className='flex flex-col gap-1 min-w-0'>
                           <Text
-                            className={`block text-[13px] leading-tight truncate ${
+                            className={`block text-[13px] truncate ${
                               aWin ? 'font-bold text-court-ink' : 'font-medium text-court-muted'
                             }`}
                           >
@@ -354,7 +469,7 @@ export default function HistoryDetailPage() {
                           </Text>
                           {m.teamA[1]?.name && (
                             <Text
-                              className={`block text-[13px] leading-tight truncate ${
+                              className={`block text-[13px] truncate ${
                                 aWin ? 'font-bold text-court-ink' : 'font-medium text-court-muted'
                               }`}
                             >
@@ -365,7 +480,7 @@ export default function HistoryDetailPage() {
 
                         <View className='flex items-center gap-1.5 px-1 flex-shrink-0 tabular-nums'>
                           <Text
-                            className={`text-[22px] font-black leading-none tracking-tight ${
+                            className={`text-[22px] font-black tracking-tight ${
                               aWin ? 'text-brand-600' : 'text-court-muted'
                             }`}
                           >
@@ -373,7 +488,7 @@ export default function HistoryDetailPage() {
                           </Text>
                           <Text className='text-[13px] font-bold text-court-muted/50'>:</Text>
                           <Text
-                            className={`text-[22px] font-black leading-none tracking-tight ${
+                            className={`text-[22px] font-black tracking-tight ${
                               bWin ? 'text-brand-600' : 'text-court-muted'
                             }`}
                           >
@@ -381,9 +496,9 @@ export default function HistoryDetailPage() {
                           </Text>
                         </View>
 
-                        <View className='space-y-1 min-w-0 text-right'>
+                        <View className='flex flex-col gap-1 min-w-0 text-right'>
                           <Text
-                            className={`block text-[13px] leading-tight truncate ${
+                            className={`block text-[13px] truncate ${
                               bWin ? 'font-bold text-court-ink' : 'font-medium text-court-muted'
                             }`}
                           >
@@ -391,7 +506,7 @@ export default function HistoryDetailPage() {
                           </Text>
                           {m.teamB[1]?.name && (
                             <Text
-                              className={`block text-[13px] leading-tight truncate ${
+                              className={`block text-[13px] truncate ${
                                 bWin ? 'font-bold text-court-ink' : 'font-medium text-court-muted'
                               }`}
                             >
@@ -416,10 +531,11 @@ export default function HistoryDetailPage() {
               variant='primary'
               size='md'
               primaryCta
+              disabled={rematching}
               className='flex-1'
-              onClick={handleRematch}
+              onClick={() => void handleRematch()}
             >
-              一键再来一局
+              {rematching ? '创建中...' : '一键再来一局'}
             </AppButton>
             <AppButton
               variant='ghost'
@@ -436,11 +552,11 @@ export default function HistoryDetailPage() {
       {posterUrl && (
         <View
           onClick={() => setPosterUrl('')}
-          className='fixed inset-0 z-50 bg-court-ink/75 flex flex-col items-center justify-center p-5'
+          className='fixed inset-0 z-50 bg-black/65 flex flex-col items-center justify-center p-5'
         >
           <View
             onClick={(e) => e.stopPropagation()}
-            className='sheet-up w-full max-w-[340px] bg-white rounded-hero p-4 space-y-3 shadow-elevated'
+            className='sheet-up w-full max-w-[340px] bg-white rounded-hero p-4 flex flex-col gap-3 shadow-elevated'
           >
             <Text className='block text-[15px] font-bold text-court-ink'>
               高清战报长图预览
@@ -451,7 +567,7 @@ export default function HistoryDetailPage() {
                 showScrollbar={false}
                 className='max-h-[58vh] rounded-control overflow-hidden no-scrollbar'
               >
-                <View className='pb-3'>
+                <View className='pb-8'>
                   <Image src={posterUrl} mode='widthFix' className='w-full block' />
                 </View>
               </ScrollView>
@@ -463,20 +579,17 @@ export default function HistoryDetailPage() {
                 }}
               />
             </View>
-            <Text className='block text-center text-[11px] text-court-muted'>
-              下滑或长按图片查看/保存完整战报
-            </Text>
             <View className='flex items-center gap-2.5'>
               <AppButton
-                size='sm'
+                size='md'
                 className='flex-1'
-                onClick={handleDownloadPoster}
+                onClick={() => void executeSavePoster()}
               >
                 {isH5Preview() ? '保存 PNG 战报图' : '保存到相册'}
               </AppButton>
               <AppButton
                 variant='ghost'
-                size='sm'
+                size='md'
                 className='w-[96px]'
                 onClick={() => setPosterUrl('')}
               >

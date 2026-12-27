@@ -1,5 +1,6 @@
 import type { DoublesMatch, RosterPlayer, ScheduleMode } from './rotation';
 
+export type TournamentMode = ScheduleMode;
 export type SubstitutionScope = 'single_match' | 'all_unfinished';
 
 export interface SubstitutionResult {
@@ -99,10 +100,13 @@ export function substitutePlayerInMatches(
 
 /**
  * 返回当前场次未上场的替补候选球友列表（过滤空占位）。
+ * 当 mode === 'squad_doubles' 且指定 outPlayerId 时，仅返回同阵营（同 squad）的板凳球友。
  */
 export function getBenchPlayersForMatch(
   allPlayers: RosterPlayer[],
-  match: DoublesMatch
+  match: DoublesMatch,
+  mode?: TournamentMode,
+  outPlayerId?: string
 ): RosterPlayer[] {
   const onCourt = new Set([
     match.teamA[0].id,
@@ -110,5 +114,21 @@ export function getBenchPlayersForMatch(
     match.teamB[0].id,
     match.teamB[1].id
   ]);
-  return allPlayers.filter((p) => !isPlaceholderPlayer(p) && !onCourt.has(p.id));
+  const bench = allPlayers.filter((p) => !isPlaceholderPlayer(p) && !onCourt.has(p.id));
+
+  if (mode === 'squad_doubles' && outPlayerId) {
+    let expectedSquad: 'A' | 'B' | undefined;
+    if (match.teamA[0].id === outPlayerId || match.teamA[1].id === outPlayerId) {
+      expectedSquad = 'A';
+    } else if (match.teamB[0].id === outPlayerId || match.teamB[1].id === outPlayerId) {
+      expectedSquad = 'B';
+    } else {
+      expectedSquad = allPlayers.find((p) => p.id === outPlayerId)?.squad;
+    }
+    if (expectedSquad) {
+      return bench.filter((p) => (p.squad ?? 'A') === expectedSquad);
+    }
+  }
+
+  return bench;
 }

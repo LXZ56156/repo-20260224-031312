@@ -1,6 +1,8 @@
 export default definePageConfig({
   navigationStyle: 'custom',
-  backgroundColor: '#F3F6F8',
+  backgroundColor: '#F3F4F6',
   enablePullDownRefresh: true,
-  backgroundTextStyle: 'dark'
+  backgroundTextStyle: 'dark',
+  enableShareAppMessage: true,
+  enableShareTimeline: true
 });

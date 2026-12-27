@@ -86,10 +86,21 @@ exports.main = async (event) => {
     clientRequestId
   };
 
+  const rawCourts = event && event.courts;
+  const parsedCourts = rawCourts !== undefined && rawCourts !== null && rawCourts !== '' ? Number(rawCourts) : NaN;
+  const customCourts = !preset && Number.isInteger(parsedCourts) && parsedCourts >= 1 && parsedCourts <= 10
+    ? parsedCourts
+    : null;
+  const rawPoints = event && event.pointsPerGame;
+  const parsedPoints = rawPoints !== undefined && rawPoints !== null && rawPoints !== '' ? Number(rawPoints) : NaN;
+  const customPoints = !preset && (parsedPoints === 11 || parsedPoints === 15 || parsedPoints === 21)
+    ? parsedPoints
+    : null;
+
   const defaultTotalMatches = preset ? preset.defaultTotalMatches : 1;
   const rules = {
     gamesPerMatch: 1,
-    pointsPerGame: normalizePoints(21),
+    pointsPerGame: customPoints !== null ? customPoints : normalizePoints(21),
     ...(mode === modeHelper.MODE_SINGLES_ROUND_ROBIN ? { cycles: 1 } : {}),
     endCondition: {
       type: normalizeEndConditionType('total_matches'),
@@ -133,7 +144,9 @@ exports.main = async (event) => {
         ...(preset ? { playerLimit: preset.playerLimit } : {}),
         settingsConfigured: !!preset,
         totalMatches: preset ? preset.defaultTotalMatches : 0,
-        courts: preset ? preset.defaultCourts : (mode === modeHelper.MODE_SINGLES_ROUND_ROBIN ? 1 : 0),
+        courts: preset
+          ? preset.defaultCourts
+          : (customCourts !== null ? customCourts : (mode === modeHelper.MODE_SINGLES_ROUND_ROBIN ? 1 : 0)),
         rules,
         players: [creatorPlayer],
         playerIds: [OPENID],

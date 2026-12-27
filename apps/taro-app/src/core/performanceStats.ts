@@ -65,10 +65,12 @@ export function computePersonalPerformance(
   snapshots: CompletedTournamentSnapshot[],
   playerName: string,
   window: PerformanceWindow = 'all',
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  openid?: string
 ): PerformanceStats {
   const cleanName = String(playerName || '').trim();
   const target = normName(cleanName);
+  const targetOpenId = String(openid || '').trim();
   const base: PerformanceStats = {
     window,
     playerName: cleanName,
@@ -88,7 +90,7 @@ export function computePersonalPerformance(
     recentMatches: []
   };
 
-  if (!target || !Array.isArray(snapshots) || snapshots.length === 0) {
+  if ((!target && !targetOpenId) || !Array.isArray(snapshots) || snapshots.length === 0) {
     return base;
   }
 
@@ -111,8 +113,20 @@ export function computePersonalPerformance(
       if (!m || m.status !== 'finished') return;
       if (m.scoreA === m.scoreB) return;
 
-      const inA = m.teamA.findIndex((p) => normName(p.name) === target);
-      const inB = inA === -1 ? m.teamB.findIndex((p) => normName(p.name) === target) : -1;
+      let inA = -1;
+      let inB = -1;
+      if (targetOpenId) {
+        inA = m.teamA.findIndex((p) => String(p.id || '').trim() === targetOpenId);
+        if (inA === -1) {
+          inB = m.teamB.findIndex((p) => String(p.id || '').trim() === targetOpenId);
+        }
+      }
+      if (inA === -1 && inB === -1 && target) {
+        inA = m.teamA.findIndex((p) => normName(p.name) === target);
+        if (inA === -1) {
+          inB = m.teamB.findIndex((p) => normName(p.name) === target);
+        }
+      }
       if (inA === -1 && inB === -1) return;
 
       participatedInSnap = true;

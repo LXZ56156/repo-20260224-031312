@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { View, Text } from '@tarojs/components';
+import { Image, Text, View } from '@tarojs/components';
 import { Trophy } from 'lucide-react-taro';
 
 export type ButtonVariant =
@@ -34,7 +34,7 @@ const BTN_VARIANT: Record<ButtonVariant, string> = {
   secondary: 'app-btn-secondary',
   muted: 'app-btn-muted',
   ghost: 'app-btn-ghost',
-  dark: 'app-btn-dark',
+  dark: 'app-btn-secondary',
   gold: 'app-btn-gold',
   danger: 'app-btn-danger'
 };
@@ -216,7 +216,7 @@ export function ToggleSwitch({ checked, onChange }: ToggleSwitchProps) {
   return (
     <View
       onClick={() => onChange(!checked)}
-      className={`toggle-track ${checked ? 'bg-accent-lime' : 'bg-black/[0.14]'}`}
+      className={`toggle-track ${checked ? 'bg-brand-500' : 'bg-black/[0.14]'}`}
     >
       <View className={`toggle-thumb ${checked ? 'toggle-thumb-on' : ''}`} />
     </View>
@@ -278,12 +278,12 @@ interface SkeletonCardProps {
 export function SkeletonCard({ variant = 'list' }: SkeletonCardProps) {
   if (variant === 'hero') {
     return (
-      <SurfaceCard variant='hero' className='p-5 space-y-4'>
+      <SurfaceCard variant='hero' className='p-5 flex flex-col gap-4'>
         <View className='flex items-center justify-between'>
           <View className='h-3.5 w-24 rounded-full skeleton-shimmer' />
           <View className='h-5 w-14 rounded-full skeleton-shimmer' />
         </View>
-        <View className='space-y-2'>
+        <View className='flex flex-col gap-2'>
           <View className='h-6 w-3/4 rounded-lg skeleton-shimmer' />
           <View className='h-3.5 w-1/2 rounded-full skeleton-shimmer' />
         </View>
@@ -296,7 +296,7 @@ export function SkeletonCard({ variant = 'list' }: SkeletonCardProps) {
     );
   }
   return (
-    <SurfaceCard className='p-4 space-y-3'>
+    <SurfaceCard className='p-4 flex flex-col gap-3'>
       <View className='h-4 w-2/3 rounded-md skeleton-shimmer' />
       <View className='h-3 w-1/2 rounded-full skeleton-shimmer' />
     </SurfaceCard>
@@ -307,10 +307,18 @@ interface PlayerAvatarProps {
   name: string;
   gender?: 'male' | 'female' | 'unknown';
   size?: 'xs' | 'sm' | 'md';
+  avatarUrl?: string;
 }
 
-export function PlayerAvatar({ name, gender = 'unknown', size = 'sm' }: PlayerAvatarProps) {
+export function PlayerAvatar({
+  name,
+  gender = 'unknown',
+  size = 'sm',
+  avatarUrl
+}: PlayerAvatarProps) {
   const initial = (name || '球').trim().slice(0, 1);
+  const cleanAvatarUrl = String(avatarUrl || '').trim();
+  const hasHttpAvatar = /^https?:\/\//i.test(cleanAvatarUrl);
   const ringCls =
     gender === 'female'
       ? 'bg-rose-50 text-accent-rose'
@@ -326,9 +334,17 @@ export function PlayerAvatar({ name, gender = 'unknown', size = 'sm' }: PlayerAv
 
   return (
     <View
-      className={`rounded-full flex items-center justify-center font-bold flex-shrink-0 ${ringCls} ${sizeCls}`}
+      className={`rounded-full overflow-hidden flex items-center justify-center font-bold flex-shrink-0 ${ringCls} ${sizeCls}`}
     >
-      <Text>{initial}</Text>
+      {hasHttpAvatar ? (
+        <Image
+          src={cleanAvatarUrl}
+          mode='aspectFill'
+          className='w-full h-full rounded-full'
+        />
+      ) : (
+        <Text>{initial}</Text>
+      )}
     </View>
   );
 }

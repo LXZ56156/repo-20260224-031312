@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
-import Taro, { useDidShow } from '@tarojs/taro';
+import Taro, { useDidShow, useShareAppMessage, useShareTimeline } from '@tarojs/taro';
 import {
   ArrowUpRight,
   Droplets,
@@ -13,6 +13,7 @@ import {
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { FloatingTabBar } from '@/components/FloatingTabBar';
 import { AppButton, SectionHeader, SegmentTabs, SurfaceCard, ToggleSwitch } from '@/components/ui';
+import { buildDefaultAppSharePayload } from '@/core/shareDefaults';
 import { cloudCreateTournament, fetchTournamentDetail, isH5Preview } from '@/platform/cloud';
 import { useUserProfile } from '@/store/profileStore';
 import { tabBarStore } from '@/store/tabBarStore';
@@ -40,10 +41,22 @@ const MATCH_MODES: Array<{
   }
 ];
 
+const ROTATE_PRESETS: Array<{
+  label: string;
+  name: string;
+  courts: number;
+  rounds: number;
+}> = [
+  { label: '6人转', name: '6人转双打局', courts: 1, rounds: 5 },
+  { label: '7人转', name: '7人转双打局', courts: 1, rounds: 6 },
+  { label: '8人转', name: '8人转双打局', courts: 2, rounds: 4 }
+];
+
 export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
   const userProfile = useUserProfile();
   const [title, setTitle] = useState('');
   const [courtCount, setCourtCount] = useState(2);
+  const [roundsCount, setRoundsCount] = useState(4);
   const [pointsPerGame, setPointsPerGame] = useState<11 | 15 | 21>(21);
   const [preferMixedDoubles, setPreferMixedDoubles] = useState(true);
   const [showMoreConfig, setShowMoreConfig] = useState(false);
@@ -58,7 +71,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
         name: resolvedName,
         mode,
         courtCount,
-        roundsCount: 4,
+        roundsCount,
         pointsPerGame,
         preferMixedDoubles
       });
@@ -99,6 +112,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
           tournamentStore.hydrateFromCloudDoc({
             ...detail,
             courtCount,
+            roundsCount,
             pointsPerGame,
             preferMixedDoubles
           });
@@ -107,7 +121,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
             name: resolvedName,
             mode,
             courtCount,
-            roundsCount: 4,
+            roundsCount,
             pointsPerGame,
             preferMixedDoubles,
             seedPlayers: creatorSeed,
@@ -120,7 +134,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
           name: resolvedName,
           mode,
           courtCount,
-          roundsCount: 4,
+          roundsCount,
           pointsPerGame,
           preferMixedDoubles,
           seedPlayers: creatorSeed
@@ -223,12 +237,57 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
             {showMoreConfig && (
               <>
                 <View className='px-4 py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
+                  <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>快捷</Text>
+                  <View className='flex items-center gap-1.5'>
+                    {ROTATE_PRESETS.map((preset) => {
+                      const active =
+                        title.trim() === preset.name &&
+                        courtCount === preset.courts &&
+                        roundsCount === preset.rounds;
+                      return (
+                        <View
+                          key={preset.label}
+                          onClick={() => {
+                            setTitle(preset.name);
+                            setCourtCount(preset.courts);
+                            setRoundsCount(preset.rounds);
+                          }}
+                          className={`px-3 py-1 rounded-full tap-pill ${
+                            active ? 'bg-brand-500' : 'bg-court-soft'
+                          }`}
+                        >
+                          <Text
+                            className={`text-[12px] font-semibold whitespace-nowrap ${
+                              active ? 'text-white' : 'text-court-body'
+                            }`}
+                          >
+                            {preset.label}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View className='px-4 py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
+                  <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>轮数</Text>
+                  <SegmentTabs
+                    size='sm'
+                    className='w-[216px]'
+                    value={String(roundsCount)}
+                    onChange={(v) => setRoundsCount(Number(v))}
+                    options={[3, 4, 5, 6].map((r) => ({ key: String(r), label: `${r}轮` }))}
+                  />
+                </View>
+
+                <View className='px-4 py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
                   <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>名称</Text>
                   <Input
                     value={title}
                     maxlength={24}
+                    cursorSpacing={96}
                     onInput={(e) => setTitle(e.detail.value)}
-                    placeholder='选填，默认按赛制命名'
+                    placeholder='赛事名称（选填）'
                     className='flex-1 min-w-0 h-[34px] text-right text-[14px] text-court-ink'
                   />
                 </View>
@@ -293,5 +352,22 @@ export default function LaunchPage() {
   useDidShow(() => {
     tabBarStore.setSelected(1);
   });
+
+  useShareAppMessage(() => {
+    const payload = buildDefaultAppSharePayload(1);
+    return {
+      title: payload.title,
+      path: payload.path
+    };
+  });
+
+  useShareTimeline(() => {
+    const payload = buildDefaultAppSharePayload(1);
+    return {
+      title: payload.title,
+      query: payload.timelineQuery
+    };
+  });
+
   return <LaunchTabView />;
 }

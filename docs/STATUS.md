@@ -2,7 +2,12 @@
 
 - **活跃分支**：`v7/taro4`（工作树 `D:\projects\badminton-miniapp\worktrees\v7-taro4`）
 - **线上基线**：`main` 严格锁定 `702625a`（`6.1.2-702625a`，2026-09-14 发布），禁止触碰
-- **当前阶段**：**Milestone 27 已封板（`f3c307b`：纯净浅色 Apple 瓷釉高定 × 常驻保活 3-Tab 零闪烁液态玻璃 Dock × iOS 真机全链路打通）**
+- **当前阶段**：**Milestone 28 已封板（上线前全维度总控审计与闭环修复：旧路由零 404 + 头像/入局/打水云协作闭环 + 全站转发/朋友圈 + 浅色高定战报 + 7 步防假绿硬门禁）**
+  - **M28（上线前 7 路并发审计 + 3 波次无冲突修复 + 独立验收 Go）**：
+    1. **老用户零 404 与无损过渡**：新增 `src/core/routeFallback.ts` + 注册 `pages/share-entry/index` 落地确认页 + `app.tsx` 接入 `usePageNotFound`（旧版 15 页及小程序码 `scene` 零 404 分流）与 `cloudLogin()` 缓存 `openid`；`cloudNormalizer.ts` 兼容历史比分/时间戳/单打/缺 `players` 兜底重建；`profileStore` / `tournamentStore` 彻底清零 WeApp 真机 `mock_sat_01` 假人泄漏并支持旧本地 key 迁移与 `pendingSync` 保护。
+    2. **云函数契约与功能零倒退闭环**：`stats` 补齐微信 `chooseAvatar` + `cloudUploadAvatar` + `cloudResolveAvatarUrls` 真实头像渲染与意见反馈/清缓存；`saveUserProfile` 保护传空不覆盖旧头像、`createTournament` 保留自定义 `courts`/`pointsPerGame`；`home` 补齐「口令入局」（`parseInviteCode`）、3-Tab 下拉刷新分流、网络错态区分与 `StatsTabView` 切 Tab 静默刷新；`water` 恢复对接 `waterSession` 云端协作账本 + 历史账本 + 8s 轮询（离线降级本地）；`lobby` 补齐草稿参数修改/取消球局/加人同步锁/禁止赛中删人；`match` 修复满场完赛 `FINISH_RUNNING_ONLY`、防重锁、失败重试与 `React.memo` 性能优化；`history-detail` 打通云端 `cloneTournament` 与相册 `openSetting`/隐私 104 拒签闭环；全站 9 页 100% 补齐 `enableShareAppMessage` + `enableShareTimeline` 与空 ID 安全兜底（`shareDefaults.ts`）。
+    3. **Apple 瓷釉浅色统一与微信工程铁律清零**：重构 `posterCanvas.ts` 为 Apple 瓷釉浅色 2-1-3 阶梯战报长图；`FloatingTabBar` 补全宽 `.sticky-bottom-fade` 消除底边漏字；全站清零 32 处 `space-y-*`、3 处 `getSystemInfoSync`（抽离 `windowMetrics.ts`）、残留黑底胶囊/荧光绿开关/Emoji/说明书废话；`app.css` 补齐 Android 低端机 `@supports not (backdrop-filter)` 实底降级并将 `@media (prefers-reduced-motion: reduce)` 迁至 `index.html`（根治 Tailwind variants 排在 `@media` 之后风险）；清理 6 张废弃 PNG。
+    4. **防假绿 7 步硬门禁升级**：`arch-check.mjs` 扩至 Rules A-K（新增 `es6:false`、`@media` 后零规则、禁 `space-y-*`、禁 `getSystemInfoSync`、全页分享配置 5 条铁律）；`verify.mjs` 串联 `build:h5` + `build:weapp` 与动态指标解析；`e2e-smoke.mjs` 扩至 10 步（含 3-Tab 保活切换与 `share-entry` 防 404）；根目录新增纯 Node `scripts/check-cloud-common.mjs`（234 文件秒级校验）并兼容无 `rg` 环境的 `check-deprecated-wx-api.sh`。
   - **M27（`a2df060` → `f3c307b`，消除按钮毛刺 + 常驻保活 3-Tab 零闪烁壳 + 根治 iOS 真机 TabBar 消失与无响应）**：
     1. **彻底消除 iOS 3x 按钮边角毛刺**：`AppButton`（`src/components/ui/index.tsx`）弃用微信原生 `<Button>`，重构为纯 `<View>` + `<Text>`，根治 iOS 3x 屏下按钮圆角外缘细线/白边瑕疵。
     2. **常驻保活 3-Tab 零闪烁架构与 iOS 26 Crystal Clear 液态玻璃 Dock**：移除 `app.config.ts` 原生 `tabBar`，将 Dock 迁出 Taro 保留目录 `custom-tab-bar/`，落地为独立组件 `src/components/FloatingTabBar.tsx`（样式内联至 `src/app.css` 且严格置于 `@media (prefers-reduced-motion: reduce)` 之前防止 WXSS 丢弃）；`pages/home/index.tsx` 统一为常驻保活 3-Tab 壳（`display: block/none` 切换首页 / `LaunchTabView` / `StatsTabView`，同时保留 `/pages/launch/index` 与 `/pages/stats/index` 独立路由兼容 E2E 与直达），切换零页面卸载、零闪烁、零震动。
@@ -60,14 +65,14 @@
   - **M15（`1baee86` → `286ad67`）**：双端闭环与云契约补全（`cloud.ts`、H5 + Weapp 离屏 2D Canvas 战报、`useShareAppMessage`、`preview-ci.mjs`）。
   - **M14（`cbd8edd`）**：`SafeNavBar` 真实胶囊坐标适配、UI 原语库、8 页重构与 `<CustomWrapper>` 局部渲染隔离。
   - **M13（`e56ef29`）**：文档瘦身（`1 + 4` 活文档）+ 三层自动化验收基建（`arch-check.mjs` / `visual-audit.mjs` / `verify.mjs` / 14 态 Review Board）。
-- **最新自动化门禁结果（M27 `f3c307b` 全绿）**：
-  - `arch:check`：59 个 TS/TSX 文件、8 个注册页面、15 条路由链接、Rule F `[WEAPP-TEXT]`，**0 违规**
+- **最新自动化门禁结果（M28 上线前全维度闭环全绿）**：
+  - `arch:check`：66 个 TS/TSX 文件、9 个注册页面、33 条路由链接、**Rules A-K 全部 11 条硬门禁 0 违规**
   - `typecheck`：`tsc --noEmit` **0 错误**
-  - `test`：16 个测试文件、**61/61 通过**（含 8 人 2 场 0 重复搭档与黄金搭档平滑排序单测）
-  - `e2e:smoke`：**8/8 端到端链路通过，0 运行时错误**（iPhone 16 `393×852`, DPR 3）
-  - `visual:audit`：**14/14 视口状态全部通过**（iPhone 16 `393×852` & Pro Max `430×932`，0px 横向溢出、0 胶囊重叠、0 小热区主按钮）
-  - 双端生产构建：`build:weapp` 与 `build:h5` 均 0 错误通过
-  - 微信开发者工具实时联调：清编译缓存后连续 4 次点击 TabBar（`首页→发起→我的→首页→发起`）切换流畅、0 报错，并已推送 iOS 真机自动预览。
+  - `test`：18 个测试文件、**75/75 通过**（含 `routeFallback`、`shareDefaults`、历史云文档归一化、24 人压力与 $K_8$ 排阵单测）
+  - 双端生产构建：`build:h5` 与 `build:weapp` 均 0 错误通过（微信主包 `593.39 KB / 0.58 MB`，占 2 MB 红线 29%）
+  - `e2e:smoke`：**10/10 端到端链路通过，0 运行时错误**（含 3-Tab 保活切换与 `share-entry` 防 404）
+  - `visual:audit`：**14/14 视口状态全部通过**（iPhone 16 `393×852` & Pro Max `430×932`，0px 横向溢出、0 胶囊重叠）
+  - 根目录 `npm run check`：**3/3 全通过**（`water-v2-cloud-bootstrap` + `deprecated-wx-api` + `check-cloud-common` 234 文件 0 差异）+ `createTournament` / `saveUserProfile` 单测 14/14 通过。
 
 ## 历史里程碑摘要
 - **M1–M5** (`214a838` → `bf4739c`)：Taro 4 + React 18 + TS + Vite 4 + Tailwind + `weapp-tailwindcss` 工程骨架、3 种赛制（多人轮转 / 固搭循环 / 红蓝小队）、11/15/21 分制、`SafeNavBar`、`tournamentStore`、乐观云同步、独立打水记账。

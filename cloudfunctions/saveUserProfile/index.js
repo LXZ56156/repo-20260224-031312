@@ -280,9 +280,11 @@ exports.main = async (event) => {
         return { deduped: false, profileId, avatarToSync: avatar };
       }
 
+      const existingAvatar = String((doc && doc.avatar) || '').trim();
+      const effectiveAvatar = avatar || existingAvatar;
       const updateData = {
         nickname,
-        avatar,
+        avatar: effectiveAvatar,
         gender,
         updatedAt: now
       };
@@ -301,7 +303,7 @@ exports.main = async (event) => {
           responseState: 'updated'
         });
       }
-      return { deduped: false, profileId, avatarToSync: avatar };
+      return { deduped: false, profileId, avatarToSync: effectiveAvatar };
     });
     return buildProfileSavedResult(txResult);
   } catch (err) {

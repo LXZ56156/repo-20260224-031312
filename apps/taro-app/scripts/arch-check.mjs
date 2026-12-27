@@ -93,6 +93,25 @@ for (const file of files) {
       idx = i + 1;
     }
   }
+
+  // Rule I: WeApp space-y-* / space-x-* guard (WXSS does not support > :not([hidden]) ~ :not([hidden]))
+  if (!isTest) {
+    for (const m of text.matchAll(/(?:^|[\s'"`:!])(space-[xy]-[^\s'"`]+)/g)) {
+      const line = text.slice(0, m.index).split('\n').length;
+      failures.push(
+        `[WEAPP-SPACE-Y] Forbidden Tailwind class "${m[1]}" at ${rel}:${line} — use flex + gap-* instead`
+      );
+    }
+  }
+
+  // Rule J: Forbidden deprecated getSystemInfoSync API
+  if (!isTest && /\bgetSystemInfoSync\b/.test(text)) {
+    const idx = text.search(/\bgetSystemInfoSync\b/);
+    const line = text.slice(0, idx).split('\n').length;
+    failures.push(
+      `[WEAPP-DEPRECATED-API] Forbidden getSystemInfoSync usage at ${rel}:${line} — use getWindowInfo / getDeviceInfo / windowMetrics helper instead`
+    );
+  }
 }
 
 // Rule E: CustomWrapper isolation in match page
@@ -101,11 +120,115 @@ if (!matchPage.includes('CustomWrapper')) {
   failures.push('[PERF] src/pages/match/index.tsx must use <CustomWrapper> for score isolation');
 }
 
+// Rule G: WeApp project.config.json setting.es6 === false && setting.enhance === false
+const projectConfigPath = path.join(APP_ROOT, 'project.config.json');
+if (!fs.existsSync(projectConfigPath)) {
+  failures.push('[WEAPP-CONFIG] Missing apps/taro-app/project.config.json');
+} else {
+  try {
+    const projectConfig = JSON.parse(fs.readFileSync(projectConfigPath, 'utf8'));
+    if (projectConfig?.setting?.es6 !== false || projectConfig?.setting?.enhance !== false) {
+      failures.push(
+        `[WEAPP-CONFIG] project.config.json must have setting.es6 === false and setting.enhance === false (got es6=${projectConfig?.setting?.es6}, enhance=${projectConfig?.setting?.enhance})`
+      );
+    }
+  } catch (err) {
+    failures.push(`[WEAPP-CONFIG] Failed to parse project.config.json: ${err.message}`);
+  }
+}
+
+// Rule H: No CSS rules after @media (prefers-reduced-motion: reduce) block in src/app.css (and dist/weapp/app-origin.wxss if present)
+function checkNoCssAfterReducedMotion(filePath, relLabel) {
+  const css = fs.readFileSync(filePath, 'utf8');
+  const mediaRegex = /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)/g;
+  let match;
+  while ((match = mediaRegex.exec(css)) !== null) {
+    let i = match.index + match[0].length;
+    while (i < css.length && css[i] !== '{') {
+      if (css[i] === '/' && css[i + 1] === '*') {
+        const closeComment = css.indexOf('*/', i + 2);
+        if (closeComment === -1) break;
+        i = closeComment + 2;
+        continue;
+      }
+      i++;
+    }
+    if (i >= css.length || css[i] !== '{') {
+      failures.push(`[WEAPP-CSS-MEDIA] Unterminated @media (prefers-reduced-motion: reduce) block in ${relLabel}`);
+      return;
+    }
+    let depth = 0;
+    let inStr = null;
+    while (i < css.length) {
+      const ch = css[i];
+      if (inStr) {
+        if (ch === '\\') i++;
+        else if (ch === inStr) inStr = null;
+      } else if (ch === '/' && css[i + 1] === '*') {
+        const closeComment = css.indexOf('*/', i + 2);
+        if (closeComment === -1) {
+          i = css.length;
+          break;
+        }
+        i = closeComment + 2;
+        continue;
+      } else if (ch === '"' || ch === "'") {
+        inStr = ch;
+      } else if (ch === '{') {
+        depth++;
+      } else if (ch === '}') {
+        depth--;
+        if (depth === 0) break;
+      }
+      i++;
+    }
+    if (depth !== 0) {
+      failures.push(`[WEAPP-CSS-MEDIA] Unclosed @media (prefers-reduced-motion: reduce) block in ${relLabel}`);
+      return;
+    }
+    const tail = css.slice(i + 1);
+    const remaining = tail.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+    if (remaining.length > 0) {
+      const snippet = remaining.replace(/\s+/g, ' ').slice(0, 80);
+      failures.push(
+        `[WEAPP-CSS-MEDIA] Forbidden CSS rule/directive after @media (prefers-reduced-motion: reduce) in ${relLabel}: "${snippet}"`
+      );
+    }
+  }
+}
+
+const appCssPath = path.join(SRC_DIR, 'app.css');
+if (fs.existsSync(appCssPath)) {
+  checkNoCssAfterReducedMotion(appCssPath, 'src/app.css');
+}
+const weappOriginWxssPath = path.join(APP_ROOT, 'dist', 'weapp', 'app-origin.wxss');
+if (fs.existsSync(weappOriginWxssPath)) {
+  checkNoCssAfterReducedMotion(weappOriginWxssPath, 'dist/weapp/app-origin.wxss');
+}
+
+// Rule K: Every registered page must enableShareAppMessage & enableShareTimeline in its index.config.ts
+for (const route of registeredPages) {
+  const cleanRoute = route.replace(/^\/+/, '');
+  const configRel = `src/${cleanRoute}.config.ts`;
+  const configPath = path.join(SRC_DIR, `${cleanRoute}.config.ts`);
+  if (!fs.existsSync(configPath)) {
+    failures.push(`[WEAPP-SHARE] Missing page config file for route "${route}": ${configRel}`);
+    continue;
+  }
+  const configText = fs.readFileSync(configPath, 'utf8');
+  if (!/\benableShareAppMessage\s*:\s*true\b/.test(configText)) {
+    failures.push(`[WEAPP-SHARE] Missing "enableShareAppMessage: true" in ${configRel}`);
+  }
+  if (!/\benableShareTimeline\s*:\s*true\b/.test(configText)) {
+    failures.push(`[WEAPP-SHARE] Missing "enableShareTimeline: true" in ${configRel}`);
+  }
+}
+
 if (failures.length > 0) {
   console.error('ARCH CHECK FAILED:\n' + failures.map((f) => `  - ${f}`).join('\n'));
   process.exit(1);
 }
 
 console.log(
-  `ARCH CHECK PASSED: ${files.length} TS/TSX files, ${registeredPages.size} registered pages, ${checkedRoutes} route links verified, 0 violations.`
+  `ARCH CHECK PASSED: ${files.length} TS/TSX files, ${registeredPages.size} registered pages, ${checkedRoutes} route links verified, Rules A-K 0 violations.`
 );

@@ -7,7 +7,8 @@ export default defineAppConfig({
     'pages/match/index',
     'pages/aa-calc/index',
     'pages/water/index',
-    'pages/history-detail/index'
+    'pages/history-detail/index',
+    'pages/share-entry/index'
   ],
   window: {
     navigationStyle: 'custom',

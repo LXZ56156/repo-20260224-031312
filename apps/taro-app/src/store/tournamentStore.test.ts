@@ -72,4 +72,65 @@ describe('v7 tournamentStore (cross-page state & share report)', () => {
     expect(cloned.players.length).toBe(finished.players.length);
     expect(cloned.matches.length).toBe(0);
   });
+
+  it('hydrateFromCloudDoc 保留 version/creatorId/coManagers 且同 cloudId 低版本不覆盖高版本', () => {
+    const base = tournamentStore.getState();
+    tournamentStore.hydrateFromCloudDoc({
+      ...base,
+      id: 'tour_cloud_v5',
+      cloudId: 'tour_cloud_v5',
+      name: '高版本云端赛事',
+      creatorId: 'openid_creator_1',
+      coManagers: ['openid_admin_2'],
+      version: 5,
+      syncStatus: 'synced'
+    });
+
+    expect(tournamentStore.getState()).toMatchObject({
+      cloudId: 'tour_cloud_v5',
+      name: '高版本云端赛事',
+      creatorId: 'openid_creator_1',
+      coManagers: ['openid_admin_2'],
+      version: 5
+    });
+
+    // 同 cloudId 下低 version (4 < 5) 必须被拒绝覆盖
+    tournamentStore.hydrateFromCloudDoc({
+      ...base,
+      id: 'tour_cloud_v5',
+      cloudId: 'tour_cloud_v5',
+      name: '过期旧版本赛事',
+      creatorId: 'openid_old',
+      coManagers: [],
+      version: 4,
+      syncStatus: 'synced'
+    });
+
+    expect(tournamentStore.getState()).toMatchObject({
+      cloudId: 'tour_cloud_v5',
+      name: '高版本云端赛事',
+      creatorId: 'openid_creator_1',
+      coManagers: ['openid_admin_2'],
+      version: 5
+    });
+
+    // 更高 version (6 > 5) 允许正常更新
+    tournamentStore.hydrateFromCloudDoc({
+      ...base,
+      id: 'tour_cloud_v5',
+      cloudId: 'tour_cloud_v5',
+      name: '最新云端赛事 v6',
+      creatorId: 'openid_creator_1',
+      coManagers: ['openid_admin_2', 'openid_admin_3'],
+      version: 6,
+      syncStatus: 'synced'
+    });
+
+    expect(tournamentStore.getState()).toMatchObject({
+      cloudId: 'tour_cloud_v5',
+      name: '最新云端赛事 v6',
+      coManagers: ['openid_admin_2', 'openid_admin_3'],
+      version: 6
+    });
+  });
 });

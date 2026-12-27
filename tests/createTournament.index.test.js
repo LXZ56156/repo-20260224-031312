@@ -85,9 +85,9 @@ test('createTournament writes normalized tournament document with default creato
   assert.equal(addedData.creatorId, 'u_creator');
   assert.equal(addedData.mode, 'squad_doubles');
   assert.equal(addedData.settingsConfigured, false);
-  assert.equal(addedData.courts, 0);
+  assert.equal(addedData.courts, 2);
   assert.equal(addedData.totalMatches, 0);
-  assert.equal(addedData.rules.pointsPerGame, 21);
+  assert.equal(addedData.rules.pointsPerGame, 15);
   assert.deepEqual(addedData.rules.endCondition, { type: 'total_matches', target: 1 });
   assert.equal(addedData.players.length, 1);
   assert.deepEqual(addedData.players[0], {
@@ -98,6 +98,35 @@ test('createTournament writes normalized tournament document with default creato
     gender: 'female',
     squad: ''
   });
+});
+
+test('createTournament defaults courts to 0 and pointsPerGame to 21 when omitted', async () => {
+  let addedData = null;
+  const db = {
+    async createCollection() {},
+    serverDate() {
+      return { $serverDate: true };
+    },
+    collection(name) {
+      assert.equal(name, 'tournaments');
+      return {
+        async add(payload) {
+          addedData = payload.data;
+          return { _id: 't_default_opts' };
+        }
+      };
+    }
+  };
+  const { main } = loadMain(db);
+
+  const result = await main({
+    name: '默认参数测试局',
+    mode: 'multi_rotate'
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(addedData.courts, 0);
+  assert.equal(addedData.rules.pointsPerGame, 21);
 });
 
 test('createTournament rejects wxfile avatar before creating a tournament', async () => {
