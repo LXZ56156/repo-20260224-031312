@@ -14,21 +14,27 @@ src/
 │   ├── userProfile.ts      # 球友名片规范化与校验
 │   ├── posterModel.ts      # 战报长图结构化数据模型
 │   ├── shareInvite.ts      # 邀请口令生成与智能解析
+│   ├── shareDefaults.ts    # 全站微信转发/朋友圈文案与空/本地 ID 安全兜底
+│   ├── routeFallback.ts    # 旧版 15 页分享路径与小程序码 scene 零 404 映射
 │   ├── tournamentList.ts   # 首页「我的赛事」状态计数、筛选与排序
-│   └── cloudNormalizer.ts  # CloudBase 原始摘要/完整文档容错归一化（防 NaN、兼容单打与历史比分格式）
+│   └── cloudNormalizer.ts  # CloudBase 原始摘要/完整文档容错归一化（防 NaN、兼容单打与历史比分/时间戳格式）
 ├── store/          # 零 @tarojs/taro 双端响应式状态仓（useSyncExternalStore + wx/localStorage 守卫）
-│   ├── tournamentStore.ts  # 当前/历史球局状态机、云端文档水合与持久化
-│   └── profileStore.ts     # 当前用户球友名片状态与持久化（Weapp 默认空名片并云端水合）
+│   ├── tournamentStore.ts  # 当前/历史球局状态机、云端文档水合与防抖持久化（WeApp 零 Mock 泄漏）
+│   ├── profileStore.ts     # 当前用户球友名片/openid/pendingSync 状态与旧 key 无损迁移
+│   └── tabBarStore.ts      # 常驻保活 3-Tab 选中态与切换过渡同步
 ├── platform/       # 端能力适配层（唯一允许集中封装 Taro/Cloud/Canvas API 的层级）
-│   ├── cloud.ts            # CloudBase 幂等桥接 + tournaments 集合批量/单文档水合（H5 自动降级本地 mock）
-│   └── posterCanvas.ts     # 双端离屏 750px 高清战报长图渲染（H5 PNG 下载 / Weapp 离屏 2D Canvas 保存相册）
+│   ├── cloud.ts            # CloudBase 幂等桥接、错误脱敏、超时重试、login/头像换链与 waterSession 协作
+│   ├── clipboard.ts        # 跨端复制 + 微信隐私 104 拒签引导
+│   ├── windowMetrics.ts    # 统一安全窗口/胶囊尺寸获取（仅用 getWindowInfo，零 getSystemInfoSync）
+│   └── posterCanvas.ts     # 双端离屏 750px Apple 瓷釉浅色战报长图渲染与相册 openSetting 闭环
 ├── components/     # 跨端共享组件
-│   ├── ui/                 # 9 大 Design System 原语库（含 ToggleSwitch 与滑动 SegmentTabs）
+│   ├── ui/                 # 9 大 Design System 原语库（含纯 View AppButton、支持真实头像的 PlayerAvatar）
+│   ├── FloatingTabBar.tsx  # 常驻保活 3-Tab iOS 26 液态玻璃悬浮药丸 Dock（含底边护裙）
 │   ├── SafeNavBar.tsx      # 双端胶囊安全区导航栏（Weapp 动态读取系统胶囊，H5 1:1 模拟）
-│   ├── GenderBadge.tsx     # 性别徽章（颜色 + 符号双编码）
-│   └── SyncStatusBadge.tsx # 乐观云同步状态胶囊（含呼吸灯）
-├── app.css         # 主分支玉绿表面类、跨端 .app-btn-* 按钮样式与 GPU 合成微动效系统
-└── pages/          # 8 个业务页面（3-Tab 首页/发起/我的 + lobby / match / aa-calc / water / history-detail）
+│   ├── GenderBadge.tsx     # 性别徽章（纯几何圆点 + 文字双编码）
+│   └── SyncStatusBadge.tsx # 乐观云同步状态胶囊（含失败点击重试）
+├── app.css         # 瓷釉浅色表面类、液态玻璃 Dock 与 Android 实底降级（零 @media 后置规则）
+└── pages/          # 9 个业务页面（3-Tab 首页/发起/我的 + lobby / match / aa-calc / water / history-detail / share-entry）
 ```
 
 ## 2. 与既有 `cloudfunctions/` 契约映射
@@ -39,17 +45,18 @@ v7 前端直接复用根目录既有 CloudBase 云函数（环境 `cloud1-1ghmqj
 | `fetchMyTournaments` | `getMyTournaments` + `tournaments` 集合批量补全 | 返回内置场景数据（常规 / 24人大局 / 空态） |
 | `fetchTournamentDetail` | `tournaments.doc(id).get()` + `cloudNormalizer` | 返回 `null`（H5 使用本地 store） |
 | `fetchCompletedHistory` / `fetchCompletedTournamentById` | `getMyTournaments` 已完赛 + `tournaments` 集合水合 | 合并本地缓存与内置历史战绩 |
-| `cloudCreateTournament` | `createTournament`（含 `nickname` / `creatorGender` / `avatar`） | 本地即时创建并持久化 `localStorage` |
+| `cloudLogin` | `login` | H5 返回本地预览 ID |
+| `cloudCreateTournament` / `cloudCloneTournament` | `createTournament`（保留自定义 `courts`/`pointsPerGame`） / `cloneTournament` | 本地即时创建/克隆并持久化 `localStorage` |
 | `cloudAddPlayers` | `addPlayers` | 本地写入并更新状态 |
-| `cloudStartTournament` | `updateSettings` + `startTournament` + 回拉真实云端赛程 | 本地纯逻辑引擎生成排阵 |
-| `cloudSubmitScore` | `submitScore`（仅完赛非平局时携带精确 `cloudRoundIndex` / `cloudMatchIndex`） | 乐观更新本地比分 + 状态同步 |
-| `cloudGetUserProfile` / `cloudSaveUserProfile` | `getUserProfile` / `saveUserProfile` | 本地 `profileStore` 持久化 |
-| `cloudGenerateShareCode` / `cloudJoinTournament` | `generateShareCode` / `joinTournament` | 本地生成 `【羽球局:#<id>】` 并支持口令/分享参数直达入局 |
+| `cloudStartTournament` | `updateSettings` + `startTournament`（10s 超时）+ 回拉真实云端赛程 | 本地纯逻辑引擎生成排阵 |
+| `cloudSubmitScore` / `cloudScoreLock` | `scoreLock`（失败自动 `release`）+ `submitScore` | 乐观更新本地比分 + 状态同步 |
+| `cloudGetUserProfile` / `cloudSaveUserProfile` | `getUserProfile` / `saveUserProfile`（传空不覆盖旧头像） | 本地 `profileStore` 持久化 |
+| `cloudUploadAvatar` / `cloudResolveAvatarUrls` | CloudBase Storage + `getTempFileURL`（30min 缓存） | H5 优雅降级首字圆标 |
+| `cloudGenerateShareCode` / `cloudJoinTournament` | `generateShareCode`（落 `pages/share-entry/index`） / `joinTournament`（透传错误码） | 本地生成 `【羽球局:#<id>】` 并支持受邀确认页直达入局 |
+| `cloudWaterSession` / `cloudFeedbackSubmit` | `waterSession`（V1/V2 多人云打水协作）/ `feedbackSubmit` | 离线或 H5 自动降级本地打水账本 |
 | `cloudFinishTournament` / `cloudDeleteTournament` | `finishTournament` / `deleteTournament` | 本地归档快照 / 删除并持久化 |
 | `cloudRemovePlayer` / `cloudSetPlayerSquad` / `cloudUpdateSettings` | `removePlayer` / `setPlayerSquad` / `updateSettings` | 本地实时更新名单、分队与赛制 |
 
-## 3. 架构红线（由 `pnpm arch:check` 自动强制）
-1. `src/core/*` 与 `src/store/*` **严禁**出现 `@tarojs/taro`。
-2. `src/` 下禁止 `: any` / `as any` 与生产代码 `console.log`。
-3. 所有页面内 `Taro.navigateTo / redirectTo / reLaunch` 路径必须 100% 命中 `src/app.config.ts` 注册路由。
-4. `pages/match` 录分卡片必须保留 `<CustomWrapper>` 局部渲染隔离。
+## 3. 架构红线（由 `pnpm arch:check` Rules A-K 自动强制）
+1. **Rule A–E**：`src/core/*` 与 `src/store/*` 严禁 `@tarojs/taro`；全仓禁 `: any` / `as any` 与生产 `console.log`；路由跳转 100% 命中 `src/app.config.ts`；`pages/match` 保留 `<CustomWrapper>`。
+2. **Rule F–K**：`<Text>` 禁直接设高/行高/flex；`project.config.json` 必须 `es6: false, enhance: false`；`src/app.css` 与 `dist/weapp/app-origin.wxss` 严禁在 `@media (prefers-reduced-motion: reduce)` 后存在规则；禁 `space-y-*` / `space-x-*`；禁 `getSystemInfoSync`；全量注册页面必须开启 `enableShareAppMessage: true` 与 `enableShareTimeline: true`。

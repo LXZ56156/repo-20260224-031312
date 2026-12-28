@@ -45,7 +45,9 @@
 8. `SafeNavBar` & `StickyActionBar`：`.ios-glass-bar` / `.ios-glass-bottom` 饱和液态毛玻璃悬浮顶底栏，底部附带 `.sticky-bottom-fade` 渐隐护裙防漏字。
 
 ## 5. 微信小程序 / Taro 4 渲染与样式铁律
-1. **`<Text>` 禁止直接设高/行高/flex**：微信小程序原生 `<text>` 为行内节点，写 `h-[..]` / `leading-[..]` / `flex` 会导致文字贴顶不居中；必须由外层 `<View className="... flex items-center justify-center">` 居中包裹 `<Text className="leading-none">`（已由 `arch-check` Rule F 静态拦截）。
-2. **`app.css` 中严禁在 `@media (prefers-reduced-motion: reduce)` 之后追加样式**：微信原生 WXSS 编译器 `wcsc` 会丢弃其后的样式规则。
-3. **可点击容器外层严禁使用 `pointer-events-none`**：iOS WKWebView + Taro 4 事件委托会吞掉子节点点击（即便子节点写了 `pointer-events-auto`）。
-4. **避免在 `app.config.ts` 未启用原生 `tabBar` 时使用保留目录 `src/custom-tab-bar/`**，统一放置于 `src/components/` 并通过 `app.css` 引入样式。
+1. **`<Text>` 禁止直接设高/行高/flex**：微信小程序原生 `<text>` 为行内节点，写 `h-[..]` / `leading-[..]` / `flex` 会导致文字贴顶不居中；必须由外层 `<View className="... flex items-center justify-center">` 居中包裹 `<Text className="leading-none">`（`arch-check` Rule F 拦截）。
+2. **`app.css` 严禁包含 `@media (prefers-reduced-motion: reduce)`**：Tailwind v3 会将 `active:*` / `last:*` 等伪类 variant 输出到文件末尾，若 `app.css` 存在该 `@media` 块，微信 WXSS 编译器 `wcsc` 可能丢弃其后规则；无障碍减动效已统一迁至 `src/index.html`（H5 生效），`arch-check` Rule H 同时校验源码与 `dist/weapp/app-origin.wxss`。
+3. **禁用 `space-y-*` / `space-x-*`**：含 `<Input>` / `<Textarea>` 子节点的容器在微信端相邻选择器失效，全站统一 `flex flex-col gap-*`（`arch-check` Rule I 拦截）。
+4. **Android 低端机毛玻璃实底降级**：`app.css` 必须保留 `@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px)))` 乳白实底兜底（`rgba(255,255,255,0.96)`），防止不支持毛玻璃的 WebView 发生 Dock/顶底栏透字。
+5. **可点击容器外层严禁使用 `pointer-events-none`**：iOS WKWebView + Taro 4 事件委托会吞掉子节点点击；`FloatingTabBar` 直接在外层容器叠加 `.sticky-bottom-fade` 护裙防底边漏字。
+6. **战报长图与浅色统一**：`posterCanvas.ts` 同样遵守 Apple 瓷釉浅色高定（`#F3F4F6` 画布 + `#FFFFFF` 丝缎白 Hero + 2-1-3 阶梯领奖台），全站严禁黑底卡片、黑底胶囊、荧光绿开关与残留 Emoji。
