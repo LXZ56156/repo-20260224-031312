@@ -557,7 +557,7 @@ export default function HistoryDetailPage() {
                   showScrollbar={false}
                   className='w-full whitespace-nowrap no-scrollbar scroll-fade-right'
                 >
-                  <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5'>
+                  <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5 flex-shrink-0 w-max'>
                     <PillTag
                       size='sm'
                       tone='default'
@@ -715,7 +715,7 @@ export default function HistoryDetailPage() {
             <ScrollView
               scrollY
               showScrollbar={false}
-              className='max-h-[56vh] rounded-control overflow-hidden no-scrollbar'
+              className='h-[52vh] rounded-control overflow-hidden no-scrollbar'
             >
               <View className='pb-8'>
                 <Image src={posterUrl} mode='widthFix' className='w-full block' />

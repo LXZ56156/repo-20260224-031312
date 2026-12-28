@@ -42,10 +42,65 @@ import {
   type PreviewScenario,
   type TournamentSummary
 } from '@/platform/cloud';
+import { profileStore } from '@/store/profileStore';
 import { tabBarStore, useTabBarState } from '@/store/tabBarStore';
 import { tournamentStore } from '@/store/tournamentStore';
 import { LaunchTabView } from '@/pages/launch/index';
 import { StatsTabView } from '@/pages/stats/index';
+
+const HOME_CLOUD_CACHE_KEY = 'badminton_v7_home_cloud_cache_v1';
+
+interface HomeCloudCachePayload {
+  openId: string;
+  list: TournamentSummary[];
+  updatedAt: number;
+}
+
+function resolveHomeCacheKey(openId: string): string {
+  const clean = openId.trim();
+  return clean ? `${HOME_CLOUD_CACHE_KEY}:${clean}` : HOME_CLOUD_CACHE_KEY;
+}
+
+function readHomeCloudCache(openId: string): TournamentSummary[] | null {
+  try {
+    const cleanOpenId = openId.trim();
+    const keysToTry = cleanOpenId
+      ? [resolveHomeCacheKey(cleanOpenId), HOME_CLOUD_CACHE_KEY]
+      : [HOME_CLOUD_CACHE_KEY];
+    for (const key of keysToTry) {
+      const raw = Taro.getStorageSync(key);
+      if (!raw) continue;
+      const parsed = (
+        typeof raw === 'string' ? JSON.parse(raw) : raw
+      ) as Partial<HomeCloudCachePayload>;
+      if (!parsed || !Array.isArray(parsed.list) || parsed.list.length === 0) continue;
+      const cachedOpenId = typeof parsed.openId === 'string' ? parsed.openId.trim() : '';
+      if (cleanOpenId && cachedOpenId && cachedOpenId !== cleanOpenId) continue;
+      return parsed.list;
+    }
+  } catch {
+    // ignore storage read/parse errors
+  }
+  return null;
+}
+
+function writeHomeCloudCache(openId: string, list: TournamentSummary[]): void {
+  try {
+    const cleanOpenId = openId.trim();
+    const payload: HomeCloudCachePayload = {
+      openId: cleanOpenId,
+      list,
+      updatedAt: Date.now()
+    };
+    const serialized = JSON.stringify(payload);
+    Taro.setStorageSync(HOME_CLOUD_CACHE_KEY, serialized);
+    if (cleanOpenId) {
+      Taro.setStorageSync(resolveHomeCacheKey(cleanOpenId), serialized);
+    }
+  } catch {
+    // ignore storage write errors
+  }
+}
 
 const STATUS_BADGE: Record<TournamentSummary['status'], { label: string; cls: string }> = {
   running: {
@@ -78,10 +133,16 @@ const SORT_OPTIONS: Array<{ key: TournamentSortMode; label: string }> = [
 export default function HomePage() {
   const router = useRouter();
   const { selected: activeTab } = useTabBarState();
+  const h5 = isH5Preview();
+  const initialCacheRef = useRef<TournamentSummary[] | null>(
+    h5 ? null : readHomeCloudCache(profileStore.getOpenId())
+  );
   const [scenario, setScenario] = useState<PreviewScenario>('active');
   const [scenarioOpen, setScenarioOpen] = useState(false);
-  const [items, setItems] = useState<TournamentSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<TournamentSummary[]>(() => initialCacheRef.current || []);
+  const [loading, setLoading] = useState<boolean>(
+    () => !(initialCacheRef.current && initialCacheRef.current.length > 0)
+  );
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<TournamentStatusFilter>('all');
   const [sortMode, setSortMode] = useState<TournamentSortMode>('updated');
@@ -92,24 +153,33 @@ export default function HomePage() {
   const [inviteError, setInviteError] = useState('');
   const mountedRef = useRef(false);
   const handledShareRef = useRef('');
-  const h5 = isH5Preview();
 
   const loadTournaments = useCallback(
     async (silent = false) => {
       if (!silent) setLoading(true);
       try {
         const list = await fetchMyTournaments(scenario);
-        setItems(list);
-        setFetchError(getLastCloudFetchError());
+        const err = getLastCloudFetchError();
+        setFetchError(err);
+        if (!err) {
+          setItems(list);
+          if (!h5) {
+            writeHomeCloudCache(profileStore.getOpenId(), list);
+          }
+        } else if (!silent) {
+          setItems(list);
+        }
       } finally {
         if (!silent) setLoading(false);
       }
     },
-    [scenario]
+    [scenario, h5]
   );
 
   useEffect(() => {
-    void loadTournaments(false);
+    const hasWarmCache = Boolean(initialCacheRef.current && initialCacheRef.current.length > 0);
+    initialCacheRef.current = null;
+    void loadTournaments(hasWarmCache);
     mountedRef.current = true;
   }, [loadTournaments]);
 
@@ -251,7 +321,13 @@ export default function HomePage() {
             }
           }
           tournamentStore.removeTournamentFromLocalCache(t.id);
-          setItems((prev) => prev.filter((item) => item.id !== t.id));
+          setItems((prev) => {
+            const next = prev.filter((item) => item.id !== t.id);
+            if (!h5) {
+              writeHomeCloudCache(profileStore.getOpenId(), next);
+            }
+            return next;
+          });
           if (!h5) {
             void loadTournaments(true);
           }
@@ -551,7 +627,7 @@ export default function HomePage() {
                     showScrollbar={false}
                     className='w-full whitespace-nowrap no-scrollbar scroll-fade-right'
                   >
-                    <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5'>
+                    <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5 flex-shrink-0 w-max'>
                       {FILTER_OPTIONS.map((opt) => {
                         const active = statusFilter === opt.key;
                         const count = statusCounts[opt.key];
@@ -701,6 +777,7 @@ export default function HomePage() {
               }}
               onConfirm={handleSubmitInviteCode}
               placeholder='粘贴口令，如 【羽球局:#xxx】'
+              placeholderStyle='color:#9CA3AF;font-weight:400;'
               className='w-full h-full text-[14px] text-court-ink'
             />
           </View>

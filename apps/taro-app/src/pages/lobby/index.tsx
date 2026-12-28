@@ -54,6 +54,38 @@ const COURT_OPTIONS = [1, 2, 3, 4] as const;
 const POINT_OPTIONS: Array<11 | 15 | 21> = [11, 15, 21];
 const ROUND_OPTIONS = [3, 4, 5, 6] as const;
 const BATCH_DELIMITER_RE = /[,，、\r\n]/;
+const SQUAD_SYNC_BATCH_SIZE = 4;
+
+function normalizePairSignature(playerIds: string[]): string {
+  return playerIds
+    .map((id) => String(id || '').trim())
+    .filter(Boolean)
+    .sort()
+    .join('|');
+}
+
+function mergePlayersPreservingLocalOrder(
+  localPlayers: RosterPlayer[],
+  cloudPlayers: RosterPlayer[]
+): RosterPlayer[] {
+  const cloudById = new Map(cloudPlayers.map((p) => [p.id, p]));
+  const ordered: RosterPlayer[] = [];
+  const seen = new Set<string>();
+  for (const localPlayer of localPlayers) {
+    const matched = cloudById.get(localPlayer.id);
+    if (matched && !seen.has(matched.id)) {
+      ordered.push(matched);
+      seen.add(matched.id);
+    }
+  }
+  for (const cloudPlayer of cloudPlayers) {
+    if (!seen.has(cloudPlayer.id)) {
+      ordered.push(cloudPlayer);
+      seen.add(cloudPlayer.id);
+    }
+  }
+  return ordered;
+}
 
 function calcCloudMaxMatches(playerCount: number, mode: string): number {
   const n = Math.max(0, Math.floor(playerCount));
@@ -118,10 +150,60 @@ export default function LobbyPage() {
   const [avatarUrlMap, setAvatarUrlMap] = useState<Record<string, string>>({});
 
   const syncingPlayersRef = useRef<Promise<void>>(Promise.resolve());
+  const pairOrderDirtyRef = useRef(false);
+  const syncedSquadMapRef = useRef<Record<string, 'A' | 'B'>>({});
   const routeTargetId = useMemo(
     () => extractShareTournamentId(router.params as Record<string, unknown>),
     [router.params]
   );
+
+  useEffect(() => {
+    pairOrderDirtyRef.current = false;
+    syncedSquadMapRef.current = {};
+  }, [tournament.id, tournament.cloudId]);
+
+  const syncSquadsInBatches = async (
+    cloudId: string,
+    targetPlayers: RosterPlayer[]
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const diffList = targetPlayers
+      .filter((p) => !p.id.startsWith('p_'))
+      .map((p) => ({
+        playerId: p.id,
+        squad: (p.squad === 'B' ? 'B' : 'A') as 'A' | 'B'
+      }))
+      .filter((item) => syncedSquadMapRef.current[item.playerId] !== item.squad);
+
+    if (diffList.length === 0) {
+      return { ok: true };
+    }
+
+    for (let i = 0; i < diffList.length; i += SQUAD_SYNC_BATCH_SIZE) {
+      const batch = diffList.slice(i, i + SQUAD_SYNC_BATCH_SIZE);
+      const results = await Promise.all(
+        batch.map((item) =>
+          cloudSetPlayerSquad({
+            tournamentId: cloudId,
+            playerId: item.playerId,
+            squad: item.squad
+          })
+        )
+      );
+      let firstError = '';
+      results.forEach((res, idx) => {
+        if (res.ok) {
+          syncedSquadMapRef.current[batch[idx].playerId] = batch[idx].squad;
+        } else if (!firstError) {
+          firstError = res.error || '分队同步失败，请重试';
+        }
+      });
+      if (firstError) {
+        return { ok: false, error: firstError };
+      }
+    }
+
+    return { ok: true };
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -146,7 +228,19 @@ export default function LobbyPage() {
         if (!latestCloudId) return;
         const detail = await fetchTournamentDetail(latestCloudId);
         if (detail) {
-          tournamentStore.hydrateFromCloudDoc(detail);
+          const currentSnap = tournamentStore.getState();
+          if (
+            pairOrderDirtyRef.current &&
+            detail.status === 'draft' &&
+            currentSnap.mode === 'fixed_pair_rr'
+          ) {
+            tournamentStore.hydrateFromCloudDoc({
+              ...detail,
+              players: mergePlayersPreservingLocalOrder(currentSnap.players, detail.players)
+            });
+          } else {
+            tournamentStore.hydrateFromCloudDoc(detail);
+          }
         }
       });
   });
@@ -380,8 +474,15 @@ export default function LobbyPage() {
           const refreshed = await fetchTournamentDetail(cloudId);
           if (refreshed) {
             const currentSnap = tournamentStore.getState();
+            const mergedPlayers =
+              pairOrderDirtyRef.current &&
+              refreshed.status === 'draft' &&
+              currentSnap.mode === 'fixed_pair_rr'
+                ? mergePlayersPreservingLocalOrder(currentSnap.players, refreshed.players)
+                : refreshed.players;
             tournamentStore.hydrateFromCloudDoc({
               ...refreshed,
+              players: mergedPlayers,
               courtCount: currentSnap.courtCount,
               pointsPerGame: currentSnap.pointsPerGame,
               roundsCount: currentSnap.roundsCount,
@@ -478,22 +579,13 @@ export default function LobbyPage() {
       .catch(() => undefined)
       .then(async () => {
         const latest = tournamentStore.getState();
-        const syncablePlayers = latest.players.filter((p) => !p.id.startsWith('p_'));
-        const results = await Promise.all(
-          syncablePlayers.map((p) =>
-            cloudSetPlayerSquad({
-              tournamentId: cloudId,
-              playerId: p.id,
-              squad: p.squad === 'B' ? 'B' : 'A'
-            })
-          )
-        );
-        if (results.every((r) => r.ok)) {
+        const res = await syncSquadsInBatches(cloudId, latest.players);
+        if (res.ok) {
           tournamentStore.setSyncState('synced', '分队已同步');
           Taro.showToast({ title: '红蓝队已均衡同步', icon: 'none' });
         } else {
           tournamentStore.setSyncState('error', '分队同步失败·已存本地');
-          Taro.showToast({ title: '部分分队同步失败，请稍后重试', icon: 'none' });
+          Taro.showToast({ title: res.error || '部分分队同步失败，请稍后重试', icon: 'none' });
         }
       });
     syncingPlayersRef.current = task;
@@ -559,8 +651,15 @@ export default function LobbyPage() {
           } else {
             const aligned = await fetchTournamentDetail(cloudId);
             if (aligned) {
+              const mergedPlayers =
+                pairOrderDirtyRef.current &&
+                aligned.status === 'draft' &&
+                snap.mode === 'fixed_pair_rr'
+                  ? mergePlayersPreservingLocalOrder(snap.players, aligned.players)
+                  : aligned.players;
               tournamentStore.hydrateFromCloudDoc({
                 ...aligned,
+                players: mergedPlayers,
                 courtCount: snap.courtCount,
                 pointsPerGame: snap.pointsPerGame,
                 roundsCount: snap.roundsCount,
@@ -576,31 +675,86 @@ export default function LobbyPage() {
           errorToast = '球友名单同步未完成，请稍后重试';
         }
 
-        // 1. 若为小队对抗，确保云端所有球友都有明确 A/B 分队
+        // 1. 若为小队对抗，按每批 4 条差量并发同步红蓝分队，避免撞并发上限
         if (!errorToast && snap.mode === 'squad_doubles') {
-          for (const p of snap.players) {
-            const squadRes = await cloudSetPlayerSquad({
-              tournamentId: cloudId,
-              playerId: p.id,
-              squad: p.squad === 'B' ? 'B' : 'A'
-            });
-            if (!squadRes.ok) {
-              tournamentStore.setSyncState('error', squadRes.error || '分队同步失败');
-              errorToast = squadRes.error || '红蓝分队同步失败，请重试';
-              break;
-            }
+          const squadBatchRes = await syncSquadsInBatches(cloudId, snap.players);
+          if (!squadBatchRes.ok) {
+            tournamentStore.setSyncState('error', squadBatchRes.error || '分队同步失败');
+            errorToast = squadBatchRes.error || '红蓝分队同步失败，请重试';
           }
         }
 
-        // 2. 若为固搭循环，优先使用 auto_generate 避免重复 create 触发 DUPLICATE_PLAYER
+        // 2. 若为固搭循环：用户手工换位/轮换过则按当前本地顺序精确重建云端固定搭档，否则 auto_generate
         if (!errorToast && snap.mode === 'fixed_pair_rr') {
-          const pairRes = await cloudManagePairTeams({
-            tournamentId: cloudId,
-            action: 'auto_generate'
-          });
-          if (!pairRes.ok) {
-            tournamentStore.setSyncState('error', pairRes.error || '搭档编组失败');
-            errorToast = pairRes.error || '固定搭档编组失败，请检查名单后重试';
+          if (pairOrderDirtyRef.current) {
+            const desiredPairs: Array<[string, string]> = [];
+            for (let i = 0; i + 1 < snap.players.length; i += 2) {
+              desiredPairs.push([snap.players[i].id, snap.players[i + 1].id]);
+            }
+            const desiredSigs = new Set(desiredPairs.map((pair) => normalizePairSignature(pair)));
+            const inspectRes = await cloudManagePairTeams({
+              tournamentId: cloudId,
+              action: 'reorder',
+              teamOrder: []
+            });
+            if (!inspectRes.ok) {
+              tournamentStore.setSyncState('error', inspectRes.error || '搭档编组失败');
+              errorToast = inspectRes.error || '固定搭档读取失败，请重试';
+            } else {
+              const existingTeams = Array.isArray(inspectRes.data?.pairTeams)
+                ? inspectRes.data.pairTeams
+                : [];
+              const keptSigs = new Set<string>();
+              for (const team of existingTeams) {
+                const sig = normalizePairSignature(team.playerIds || []);
+                if (desiredSigs.has(sig)) {
+                  keptSigs.add(sig);
+                } else if (team.id) {
+                  const delRes = await cloudManagePairTeams({
+                    tournamentId: cloudId,
+                    action: 'delete',
+                    teamId: team.id
+                  });
+                  if (!delRes.ok) {
+                    tournamentStore.setSyncState('error', delRes.error || '搭档清理失败');
+                    errorToast = delRes.error || '旧固定搭档清理失败，请重试';
+                    break;
+                  }
+                }
+              }
+
+              if (!errorToast) {
+                for (let idx = 0; idx < desiredPairs.length; idx += 1) {
+                  const pair = desiredPairs[idx];
+                  const sig = normalizePairSignature(pair);
+                  if (keptSigs.has(sig)) continue;
+                  const createRes = await cloudManagePairTeams({
+                    tournamentId: cloudId,
+                    action: 'create',
+                    playerIds: pair,
+                    name: `第${idx + 1}队`
+                  });
+                  if (!createRes.ok) {
+                    tournamentStore.setSyncState('error', createRes.error || '搭档编组失败');
+                    errorToast = createRes.error || '固定搭档编组失败，请检查名单后重试';
+                    break;
+                  }
+                }
+              }
+
+              if (!errorToast) {
+                pairOrderDirtyRef.current = false;
+              }
+            }
+          } else {
+            const pairRes = await cloudManagePairTeams({
+              tournamentId: cloudId,
+              action: 'auto_generate'
+            });
+            if (!pairRes.ok) {
+              tournamentStore.setSyncState('error', pairRes.error || '搭档编组失败');
+              errorToast = pairRes.error || '固定搭档编组失败，请检查名单后重试';
+            }
           }
         }
 
@@ -675,6 +829,7 @@ export default function LobbyPage() {
       return;
     }
     tournamentStore.swapPlayerPositions(swapIndex, idx);
+    pairOrderDirtyRef.current = true;
     setSwapIndex(null);
     Taro.showToast({ title: '已互换搭档位置', icon: 'none' });
   };
@@ -719,6 +874,7 @@ export default function LobbyPage() {
         if (res.offlineFallback) {
           tournamentStore.setSyncState('local', 'H5 本地预览');
         } else if (res.ok) {
+          syncedSquadMapRef.current[playerId] = nextSquad;
           tournamentStore.setSyncState('synced', '分队已同步');
         } else {
           tournamentStore.setSyncState('error', '分队同步失败·已存本地');
@@ -857,6 +1013,7 @@ export default function LobbyPage() {
                     value={editName}
                     maxlength={32}
                     cursorSpacing={96}
+                    placeholderStyle='color:#9CA3AF;font-weight:400;'
                     onInput={(e) => setEditName(e.detail.value)}
                     placeholder='输入球局名称'
                     className='w-full h-full text-[13px] font-semibold text-court-ink'
@@ -981,6 +1138,7 @@ export default function LobbyPage() {
               tone='amber'
               onClick={() => {
                 setSwapIndex(null);
+                pairOrderDirtyRef.current = true;
                 tournamentStore.rotatePairOrder();
               }}
             >
@@ -1010,6 +1168,7 @@ export default function LobbyPage() {
               <Textarea
                 value={rawText}
                 cursorSpacing={96}
+                placeholderStyle='color:#9CA3AF;font-weight:400;'
                 onInput={(e) => setRawText(e.detail.value)}
                 placeholder='粘贴微信群接龙名单'
                 maxlength={2000}
@@ -1091,6 +1250,7 @@ export default function LobbyPage() {
               maxlength={120}
               cursorSpacing={96}
               confirmType='done'
+              placeholderStyle='color:#9CA3AF;font-weight:400;'
               onInput={(e) => setQuickName(e.detail.value)}
               onConfirm={handleQuickAddPlayer}
               placeholder='补录球友（支持逗号批量）'

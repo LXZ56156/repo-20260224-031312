@@ -513,6 +513,19 @@ body::-webkit-scrollbar {
   animation: sheetUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes modalFadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.modal-fade-in {
+  animation: modalFadeIn 180ms ease-out both;
+}
+
 .tap-card {
   transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1), opacity 130ms ease;
 }
@@ -740,16 +753,4 @@ body::-webkit-scrollbar {
   font-weight: 700;
 }
 
-/* Android 低端机 / 不支持 backdrop-filter 的 WebView 乳白实底降级，根治透字问题 */
-@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .liquid-dock,
-  .liquid-lens-body,
-  .ios-glass-bar,
-  .ios-glass-subbar,
-  .ios-glass-bottom,
-  .ios-glass-pill {
-    background: rgba(255, 255, 255, 0.96);
-  }
-}
-
-/* 注：prefers-reduced-motion 无障碍规则已迁至 src/index.html（H5 生效），避免 Tailwind variants 排在 @media 之后被微信 wcsc 丢弃 */
+/* 注：prefers-reduced-motion 与 @supports 降级规则已迁至 src/index.html（H5 生效），避免 Tailwind variants 排在 @media / @supports 之后被微信 wcsc 丢弃 */

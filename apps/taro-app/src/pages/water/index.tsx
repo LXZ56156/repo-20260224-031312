@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Input, Text, View } from '@tarojs/components';
+import { Button, Input, ScrollView, Text, View } from '@tarojs/components';
 import Taro, {
   useDidHide,
   useDidShow,
@@ -1015,6 +1015,7 @@ export default function WaterPage() {
                     maxlength={16}
                     cursorSpacing={96}
                     placeholder='输入球友昵称'
+                    placeholderStyle='color:#9CA3AF;font-weight:400;'
                     onInput={(e) => setNewPlayerName(e.detail.value)}
                     onConfirm={handleAddWaterPlayer}
                     className='w-full h-full text-[13px] text-court-ink text-left'
@@ -1036,39 +1037,77 @@ export default function WaterPage() {
                     已选 {winners.length}/2
                   </Text>
                 </View>
-                <View className='grid grid-cols-3 gap-2 pt-0.5'>
-                  {players.map((p) => {
-                    const active = winners.includes(p.id);
-                    const disabledByOpposite = losers.includes(p.id);
-                    return (
-                      <View
-                        key={`w_${p.id}`}
-                        onClick={() => togglePick(p.id, 'winner')}
-                        className={`h-[38px] px-2.5 rounded-full flex items-center justify-center gap-1 transition-all duration-150 tap-pill ${
-                          active
-                            ? 'bg-brand-500 text-white shadow-card'
-                            : disabledByOpposite
-                            ? 'bg-court-soft/60 text-court-muted/60'
-                            : 'bg-court-soft border border-black/[0.03] text-court-ink'
-                        }`}
-                      >
-                        {active && (
-                          <Check size={12} color='#FFFFFF' strokeWidth={2.6} />
-                        )}
-                        <Text className='text-[12px] font-bold truncate leading-none'>
-                          {p.name}
-                        </Text>
-                        {disabledByOpposite && (
-                          <View className='w-4 h-4 rounded-full bg-rose-100 flex items-center justify-center flex-shrink-0'>
-                            <Text className='text-[9px] font-bold text-accent-rose leading-none'>
-                              负
+                {players.length > 9 ? (
+                  <ScrollView scrollY showScrollbar={false} className='h-[156px]'>
+                    <View className='grid grid-cols-3 gap-2 pt-0.5 pr-0.5'>
+                      {players.map((p) => {
+                        const active = winners.includes(p.id);
+                        const disabledByOpposite = losers.includes(p.id);
+                        return (
+                          <View
+                            key={`w_${p.id}`}
+                            onClick={() => togglePick(p.id, 'winner')}
+                            className={`h-[38px] px-2.5 rounded-full flex items-center justify-center gap-1 transition-all duration-150 tap-pill ${
+                              active
+                                ? 'bg-brand-500 text-white shadow-card'
+                                : disabledByOpposite
+                                ? 'bg-court-soft/60 text-court-muted/60'
+                                : 'bg-court-soft border border-black/[0.03] text-court-ink'
+                            }`}
+                          >
+                            {active && (
+                              <Check size={12} color='#FFFFFF' strokeWidth={2.6} />
+                            )}
+                            <Text className='text-[12px] font-bold truncate leading-none'>
+                              {p.name}
                             </Text>
+                            {disabledByOpposite && (
+                              <View className='w-4 h-4 rounded-full bg-rose-100 flex items-center justify-center flex-shrink-0'>
+                                <Text className='text-[9px] font-bold text-accent-rose leading-none'>
+                                  负
+                                </Text>
+                              </View>
+                            )}
                           </View>
-                        )}
-                      </View>
-                    );
-                  })}
-                </View>
+                        );
+                      })}
+                    </View>
+                  </ScrollView>
+                ) : (
+                  <View className='grid grid-cols-3 gap-2 pt-0.5'>
+                    {players.map((p) => {
+                      const active = winners.includes(p.id);
+                      const disabledByOpposite = losers.includes(p.id);
+                      return (
+                        <View
+                          key={`w_${p.id}`}
+                          onClick={() => togglePick(p.id, 'winner')}
+                          className={`h-[38px] px-2.5 rounded-full flex items-center justify-center gap-1 transition-all duration-150 tap-pill ${
+                            active
+                              ? 'bg-brand-500 text-white shadow-card'
+                              : disabledByOpposite
+                              ? 'bg-court-soft/60 text-court-muted/60'
+                              : 'bg-court-soft border border-black/[0.03] text-court-ink'
+                          }`}
+                        >
+                          {active && (
+                            <Check size={12} color='#FFFFFF' strokeWidth={2.6} />
+                          )}
+                          <Text className='text-[12px] font-bold truncate leading-none'>
+                            {p.name}
+                          </Text>
+                          {disabledByOpposite && (
+                            <View className='w-4 h-4 rounded-full bg-rose-100 flex items-center justify-center flex-shrink-0'>
+                              <Text className='text-[9px] font-bold text-accent-rose leading-none'>
+                                负
+                              </Text>
+                            </View>
+                          )}
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
               </View>
 
               <View className='flex flex-col gap-2'>
@@ -1080,37 +1119,73 @@ export default function WaterPage() {
                     已选 {losers.length}/2
                   </Text>
                 </View>
-                <View className='grid grid-cols-3 gap-2 pt-0.5'>
-                  {players.map((p) => {
-                    const active = losers.includes(p.id);
-                    const disabledByOpposite = winners.includes(p.id);
-                    return (
-                      <View
-                        key={`l_${p.id}`}
-                        onClick={() => togglePick(p.id, 'loser')}
-                        className={`h-[38px] px-2.5 rounded-full flex items-center justify-center gap-1 transition-all duration-150 tap-pill ${
-                          active
-                            ? 'bg-accent-rose text-white shadow-card'
-                            : disabledByOpposite
-                            ? 'bg-court-soft/60 text-court-muted/60'
-                            : 'bg-court-soft border border-black/[0.03] text-court-ink'
-                        }`}
-                      >
-                        {active && <X size={12} color='#FFFFFF' strokeWidth={2.6} />}
-                        <Text className='text-[12px] font-bold truncate leading-none'>
-                          {p.name}
-                        </Text>
-                        {disabledByOpposite && (
-                          <View className='w-4 h-4 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0'>
-                            <Text className='text-[9px] font-bold text-brand-700 leading-none'>
-                              胜
+                {players.length > 9 ? (
+                  <ScrollView scrollY showScrollbar={false} className='h-[156px]'>
+                    <View className='grid grid-cols-3 gap-2 pt-0.5 pr-0.5'>
+                      {players.map((p) => {
+                        const active = losers.includes(p.id);
+                        const disabledByOpposite = winners.includes(p.id);
+                        return (
+                          <View
+                            key={`l_${p.id}`}
+                            onClick={() => togglePick(p.id, 'loser')}
+                            className={`h-[38px] px-2.5 rounded-full flex items-center justify-center gap-1 transition-all duration-150 tap-pill ${
+                              active
+                                ? 'bg-accent-rose text-white shadow-card'
+                                : disabledByOpposite
+                                ? 'bg-court-soft/60 text-court-muted/60'
+                                : 'bg-court-soft border border-black/[0.03] text-court-ink'
+                            }`}
+                          >
+                            {active && <X size={12} color='#FFFFFF' strokeWidth={2.6} />}
+                            <Text className='text-[12px] font-bold truncate leading-none'>
+                              {p.name}
                             </Text>
+                            {disabledByOpposite && (
+                              <View className='w-4 h-4 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0'>
+                                <Text className='text-[9px] font-bold text-brand-700 leading-none'>
+                                  胜
+                                </Text>
+                              </View>
+                            )}
                           </View>
-                        )}
-                      </View>
-                    );
-                  })}
-                </View>
+                        );
+                      })}
+                    </View>
+                  </ScrollView>
+                ) : (
+                  <View className='grid grid-cols-3 gap-2 pt-0.5'>
+                    {players.map((p) => {
+                      const active = losers.includes(p.id);
+                      const disabledByOpposite = winners.includes(p.id);
+                      return (
+                        <View
+                          key={`l_${p.id}`}
+                          onClick={() => togglePick(p.id, 'loser')}
+                          className={`h-[38px] px-2.5 rounded-full flex items-center justify-center gap-1 transition-all duration-150 tap-pill ${
+                            active
+                              ? 'bg-accent-rose text-white shadow-card'
+                              : disabledByOpposite
+                              ? 'bg-court-soft/60 text-court-muted/60'
+                              : 'bg-court-soft border border-black/[0.03] text-court-ink'
+                          }`}
+                        >
+                          {active && <X size={12} color='#FFFFFF' strokeWidth={2.6} />}
+                          <Text className='text-[12px] font-bold truncate leading-none'>
+                            {p.name}
+                          </Text>
+                          {disabledByOpposite && (
+                            <View className='w-4 h-4 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0'>
+                              <Text className='text-[9px] font-bold text-brand-700 leading-none'>
+                                胜
+                              </Text>
+                            </View>
+                          )}
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
               </View>
 
               <View className='flex flex-col gap-2.5 pt-1'>
@@ -1221,11 +1296,13 @@ export default function WaterPage() {
                     className='px-3.5 py-2 rounded-control bg-brand-50/65 border border-brand-200/50 flex items-center justify-between gap-2'
                   >
                     <View className='flex items-center gap-1.5 min-w-0 flex-1'>
-                      <Text className='text-[13px] font-semibold text-court-ink truncate'>
+                      <Text className='text-[13px] font-semibold text-court-ink truncate min-w-0'>
                         {item.from}
                       </Text>
-                      <ArrowRight size={13} color='#059669' strokeWidth={2.2} />
-                      <Text className='text-[13px] font-semibold text-court-ink truncate'>
+                      <View className='flex-shrink-0 flex items-center justify-center'>
+                        <ArrowRight size={13} color='#059669' strokeWidth={2.2} />
+                      </View>
+                      <Text className='text-[13px] font-semibold text-court-ink truncate min-w-0'>
                         {item.to}
                       </Text>
                     </View>
@@ -1245,6 +1322,7 @@ export default function WaterPage() {
                 maxlength={16}
                 cursorSpacing={96}
                 placeholder='添加打水球友'
+                placeholderStyle='color:#9CA3AF;font-weight:400;'
                 onInput={(e) => setNewPlayerName(e.detail.value)}
                 onConfirm={handleAddWaterPlayer}
                 className='w-full h-full text-[13px] text-court-ink'

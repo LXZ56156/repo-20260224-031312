@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
 import Taro, { useRouter, useShareAppMessage, useShareTimeline } from '@tarojs/taro';
 import { Users, MapPin, Trophy, RefreshCw } from 'lucide-react-taro';
@@ -12,6 +12,7 @@ import {
   SurfaceCard
 } from '@/components/ui';
 import { extractShareTournamentId } from '@/core/routeFallback';
+import { validateUserProfile } from '@/core/userProfile';
 import {
   cloudJoinTournament,
   cloudSaveUserProfile,
@@ -66,8 +67,19 @@ export default function ShareEntryPage() {
 
   const currentOpenId = String(profile.openid || profileStore.getOpenId() || '').trim();
   const needsQuickProfile = !String(profile.nickName || '').trim();
+  const profileNickRef = useRef(String(profile.nickName || '').trim());
+  profileNickRef.current = String(profile.nickName || '').trim();
+  const joiningRef = useRef(false);
+  const canGoBack = (() => {
+    try {
+      return Taro.getCurrentPages().length > 1;
+    } catch {
+      return false;
+    }
+  })();
 
   const loadTournament = useCallback(async () => {
+    if (joiningRef.current) return;
     if (!tid) {
       Taro.reLaunch({ url: '/pages/home/index' });
       return;
@@ -78,6 +90,7 @@ export default function ShareEntryPage() {
 
     try {
       let fetched = await fetchTournamentDetail(tid);
+      if (joiningRef.current) return;
       if (!fetched && isH5Preview()) {
         const local = tournamentStore.getState();
         fetched = {
@@ -108,7 +121,7 @@ export default function ShareEntryPage() {
         return;
       }
 
-      if (isUserAlreadyInRoster(fetched, currentOpenId, profile.nickName || '')) {
+      if (isUserAlreadyInRoster(fetched, currentOpenId, profileNickRef.current)) {
         tournamentStore.hydrateFromCloudDoc(fetched);
         Taro.redirectTo({ url: `/pages/lobby/index?id=${encodedId}` });
         return;
@@ -117,11 +130,12 @@ export default function ShareEntryPage() {
       setDetail(fetched);
       setLoading(false);
     } catch {
+      if (joiningRef.current) return;
       setDetail(null);
       setErrorText('加载球局信息失败，请检查网络后重试');
       setLoading(false);
     }
-  }, [tid, currentOpenId, profile.nickName]);
+  }, [tid, currentOpenId]);
 
   useEffect(() => {
     loadTournament();
@@ -142,7 +156,7 @@ export default function ShareEntryPage() {
   };
 
   const handleConfirmJoin = async () => {
-    if (!detail || joining) return;
+    if (!detail || joining || joiningRef.current) return;
 
     let effectiveNick = String(profile.nickName || '').trim();
     let effectiveGender: 'male' | 'female' | 'unknown' = profile.gender || 'unknown';
@@ -153,13 +167,13 @@ export default function ShareEntryPage() {
         setQuickNickError('请先填写球场昵称');
         return;
       }
-      const saved = profileStore.updateProfile({
+      const check = validateUserProfile({
         nickName: cleanNick,
         gender: quickGender,
         avatar: profile.avatar || ''
       });
-      if (!saved.ok) {
-        setQuickNickError(saved.error || '昵称格式无效');
+      if (!check.ok) {
+        setQuickNickError(check.error || '昵称格式无效');
         return;
       }
       setQuickNickError('');
@@ -167,8 +181,11 @@ export default function ShareEntryPage() {
       effectiveGender = quickGender;
     }
 
+    joiningRef.current = true;
     setJoining(true);
+    let joined = false;
     try {
+      let cloudProfileSynced = false;
       if (needsQuickProfile && !isH5Preview()) {
         const cloudSaved = await cloudSaveUserProfile({
           nickName: effectiveNick,
@@ -176,7 +193,7 @@ export default function ShareEntryPage() {
           avatar: profile.avatar || ''
         });
         if (cloudSaved.ok) {
-          profileStore.markCloudSynced();
+          cloudProfileSynced = true;
         }
       }
 
@@ -189,6 +206,17 @@ export default function ShareEntryPage() {
       });
 
       if (res.ok) {
+        joined = true;
+        if (needsQuickProfile) {
+          profileStore.updateProfile({
+            nickName: effectiveNick,
+            gender: quickGender,
+            avatar: profile.avatar || ''
+          });
+          if (cloudProfileSynced) {
+            profileStore.markCloudSynced();
+          }
+        }
         Taro.showToast({ title: '已加入球局', icon: 'success' });
         Taro.redirectTo({
           url: `/pages/lobby/index?id=${encodeURIComponent(detail.id)}`
@@ -208,13 +236,16 @@ export default function ShareEntryPage() {
     } catch {
       Taro.showToast({ title: '网络异常，请重试', icon: 'none' });
     } finally {
-      setJoining(false);
+      if (!joined) {
+        joiningRef.current = false;
+        setJoining(false);
+      }
     }
   };
 
   return (
     <View className='min-h-screen bg-court-bg safe-bottom'>
-      <SafeNavBar title='受邀入局' showBack={false} />
+      <SafeNavBar title='受邀入局' showBack={canGoBack} />
 
       <View className='px-5 pt-4 pb-8 flex flex-col gap-4'>
         {loading ? (
@@ -398,6 +429,7 @@ export default function ShareEntryPage() {
                       if (quickNickError) setQuickNickError('');
                     }}
                     placeholder='输入你的球场昵称'
+                    placeholderStyle='color:#9CA3AF;font-weight:400;'
                     className='w-full h-full text-[14px] text-court-ink'
                   />
                 </View>

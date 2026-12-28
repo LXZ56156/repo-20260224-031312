@@ -210,12 +210,13 @@ export function ModalSheet({
 
   return (
     <View
+      catchMove
       onClick={onClose}
-      className='fixed inset-0 z-50 bg-black/40 backdrop-blur-[8px] flex items-center justify-center px-5'
+      className='fixed inset-0 z-[100] bg-black/40 backdrop-blur-[8px] flex items-center justify-center px-5'
     >
       <View
         onClick={(e) => e.stopPropagation()}
-        className={`w-full ${maxWidthClass} bg-white rounded-hero shadow-elevated p-5 sheet-up flex flex-col gap-4`}
+        className={`w-full ${maxWidthClass} bg-white rounded-hero shadow-elevated p-5 modal-fade-in flex flex-col gap-4`}
       >
         {(title || showClose) && (
           <View className='flex items-start justify-between gap-3'>

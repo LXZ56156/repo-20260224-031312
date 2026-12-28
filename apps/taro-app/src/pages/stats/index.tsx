@@ -59,11 +59,47 @@ import { tournamentStore, useActiveTournament } from '@/store/tournamentStore';
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const FEEDBACK_CATEGORIES = ['功能建议', '问题反馈', '其他'] as const;
+const STATS_HISTORY_CACHE_KEY = 'badminton_v7_stats_history_cache_v1';
 const NON_CRITICAL_CACHE_KEYS = [
   'badminton_v7_active_tournament_v1',
   'badminton_v7_completed_history_v1',
-  'local_completed_tournament_map_v2'
+  'local_completed_tournament_map_v2',
+  STATS_HISTORY_CACHE_KEY
 ] as const;
+
+interface StatsHistoryCachePayload {
+  openid: string;
+  savedAt: number;
+  history: CompletedTournamentSnapshot[];
+}
+
+function readStatsHistoryCache(openid: string): CompletedTournamentSnapshot[] | null {
+  try {
+    const raw = Taro.getStorageSync(STATS_HISTORY_CACHE_KEY);
+    if (!raw || typeof raw !== 'object') return null;
+    const parsed = raw as Partial<StatsHistoryCachePayload>;
+    if (parsed.openid !== openid || !Array.isArray(parsed.history)) return null;
+    return parsed.history;
+  } catch {
+    return null;
+  }
+}
+
+function writeStatsHistoryCache(
+  openid: string,
+  list: CompletedTournamentSnapshot[]
+): void {
+  try {
+    const payload: StatsHistoryCachePayload = {
+      openid,
+      savedAt: Date.now(),
+      history: list
+    };
+    Taro.setStorageSync(STATS_HISTORY_CACHE_KEY, payload);
+  } catch {
+    // ignore storage write error
+  }
+}
 
 type ChooseAvatarEvent = {
   detail?: {
@@ -102,12 +138,24 @@ export function StatsTabView({
   const userProfile = useUserProfile();
   const activeTournament = useActiveTournament();
   const h5 = isH5Preview();
+  const initialCachedHistory = useMemo(() => {
+    if (h5) return null;
+    const initialOpenId = profileStore.getOpenId() || 'anonymous';
+    return readStatsHistoryCache(initialOpenId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const [windowType, setWindowType] = useState<PerformanceWindow>('all');
-  const [history, setHistory] = useState<CompletedTournamentSnapshot[]>([]);
-  const [selectedPlayer, setSelectedPlayer] = useState<string>(
-    userProfile.nickName || (h5 ? '林子轩' : '')
+  const [history, setHistory] = useState<CompletedTournamentSnapshot[]>(
+    () => initialCachedHistory || []
   );
-  const [loading, setLoading] = useState(true);
+  const [selectedPlayer, setSelectedPlayer] = useState<string>(
+    () =>
+      userProfile.nickName ||
+      initialCachedHistory?.[0]?.players?.[0]?.name ||
+      (h5 ? '林子轩' : '')
+  );
+  const [loading, setLoading] = useState(() => initialCachedHistory === null);
   const [recentExpanded, setRecentExpanded] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [draftName, setDraftName] = useState(userProfile.nickName);
@@ -130,6 +178,7 @@ export function StatsTabView({
   const prevActiveRef = useRef(active);
   const prevNonceRef = useRef(refreshNonce);
   const autoOpenedEditRef = useRef(false);
+  const manualPickedRef = useRef(false);
 
   const loadData = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -139,9 +188,14 @@ export function StatsTabView({
         cloudGetUserProfile()
       ]);
       setHistory(list);
+      if (!h5) {
+        writeStatsHistoryCache(profileStore.getOpenId() || 'anonymous', list);
+      }
       if (remoteRes.ok && remoteRes.data?.profile?.nickName) {
         profileStore.hydrateFromCloud(remoteRes.data.profile);
-        setSelectedPlayer((prev) => prev || remoteRes.data?.profile?.nickName || '');
+        if (!manualPickedRef.current) {
+          setSelectedPlayer(remoteRes.data.profile.nickName);
+        }
       } else {
         const firstPlayer = list[0]?.players[0]?.name;
         if (firstPlayer) setSelectedPlayer((prev) => prev || firstPlayer);
@@ -149,11 +203,12 @@ export function StatsTabView({
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [h5]);
 
   useEffect(() => {
-    void loadData(false);
+    void loadData(initialCachedHistory !== null);
     mountedRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadData]);
 
   useEffect(() => {
@@ -255,6 +310,7 @@ export function StatsTabView({
       if (cloudRes.ok && !cloudRes.offlineFallback) {
         profileStore.markCloudSynced();
       }
+      manualPickedRef.current = false;
       setSelectedPlayer(localRes.profile.nickName);
       setEditingProfile(false);
       Taro.showToast({
@@ -370,6 +426,14 @@ export function StatsTabView({
 
   const myNickName = String(userProfile.nickName || '').trim();
 
+  // 新设备首次从云端水合出本人昵称且用户未手动切人时，自动切回本人
+  useEffect(() => {
+    if (manualPickedRef.current || !myNickName) return;
+    if (playerCandidates.includes(myNickName) && selectedPlayer !== myNickName) {
+      setSelectedPlayer(myNickName);
+    }
+  }, [myNickName, playerCandidates, selectedPlayer]);
+
   const isViewingSelf = useMemo(() => {
     const myNick = myNickName.toLowerCase();
     const cur = String(selectedPlayer || '').trim().toLowerCase();
@@ -437,7 +501,7 @@ export function StatsTabView({
             showScrollbar={false}
             className='w-full whitespace-nowrap no-scrollbar scroll-fade-right'
           >
-            <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5'>
+            <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5 flex-shrink-0 w-max'>
               {playerCandidates.map((name) => (
                 <PillTag
                   key={name}
@@ -445,6 +509,7 @@ export function StatsTabView({
                   tone='default'
                   active={selectedPlayer === name}
                   onClick={() => {
+                    manualPickedRef.current = true;
                     setSelectedPlayer(name);
                     setRecentExpanded(false);
                   }}
@@ -494,6 +559,7 @@ export function StatsTabView({
                   size='sm'
                   tone='brand'
                   onClick={() => {
+                    manualPickedRef.current = false;
                     setSelectedPlayer(myNickName);
                     setRecentExpanded(false);
                   }}
@@ -541,7 +607,7 @@ export function StatsTabView({
                   <Button
                     openType='chooseAvatar'
                     onChooseAvatar={handleChooseAvatar}
-                    className='m-0 p-0 bg-transparent border-0 after:border-none'
+                    className='!m-0 !p-0 !w-auto !bg-transparent !border-0 after:!border-none'
                     style={{ background: 'transparent', lineHeight: 'normal' }}
                   >
                     <View className='h-[36px] px-3.5 rounded-full bg-white border border-black/[0.06] inline-flex items-center justify-center'>
@@ -560,6 +626,7 @@ export function StatsTabView({
                   cursorSpacing={96}
                   onInput={(e) => setDraftName(e.detail.value)}
                   placeholder='输入球友昵称'
+                  placeholderStyle='color:#9CA3AF;font-weight:400;'
                   className='w-full h-full text-court-ink text-[14px]'
                 />
               </View>
@@ -1052,8 +1119,12 @@ export function StatsTabView({
               value={feedbackContent}
               maxlength={300}
               cursorSpacing={96}
+              fixed
+              disableDefaultPadding
+              showConfirmBar={false}
               onInput={(e) => setFeedbackContent(e.detail.value)}
               placeholder='描述你遇到的问题或希望新增的功能...'
+              placeholderStyle='color:#9CA3AF;font-weight:400;'
               className='w-full h-full text-[13px] text-court-ink box-border'
             />
           </View>
@@ -1064,6 +1135,7 @@ export function StatsTabView({
               cursorSpacing={96}
               onInput={(e) => setFeedbackContact(e.detail.value)}
               placeholder='微信号或邮箱（选填，便于回访）'
+              placeholderStyle='color:#9CA3AF;font-weight:400;'
               className='w-full h-full text-[13px] text-court-ink'
             />
           </View>

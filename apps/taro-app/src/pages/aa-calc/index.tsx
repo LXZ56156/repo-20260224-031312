@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
 import Taro, {
   usePageScroll,
@@ -74,19 +74,22 @@ export default function AACalcPage() {
       if (matched) {
         return {
           title: matched.name,
-          players: matched.players || []
+          players: matched.players || [],
+          matchedLocalHistory: true
         };
       }
       if (tournament.id === historyId || tournament.cloudId === historyId) {
         return {
           title: tournament.name,
-          players: tournament.players || []
+          players: tournament.players || [],
+          matchedLocalHistory: true
         };
       }
     }
     return {
       title: tournament.name || '羽球',
-      players: tournament.players || []
+      players: tournament.players || [],
+      matchedLocalHistory: false
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -99,7 +102,9 @@ export default function AACalcPage() {
   const [shuttleCount, setShuttleCount] = useState('6');
   const [shuttleUnitPrice, setShuttleUnitPrice] = useState('8');
 
-  const [mode, setMode] = useState<'count' | 'roster'>('roster');
+  const [mode, setMode] = useState<'count' | 'roster'>(() =>
+    !historyId && initialSource.players.length === 0 ? 'count' : 'roster'
+  );
   const [anonymousCount, setAnonymousCount] = useState(
     Math.max(4, initialSource.players.length)
   );
@@ -109,14 +114,23 @@ export default function AACalcPage() {
   const [payerId, setPayerId] = useState(String(initialSource.players[0]?.id || ''));
   const [newName, setNewName] = useState('');
   const [showCompactSummary, setShowCompactSummary] = useState(false);
+  const userEditedRef = useRef(false);
   const navTop = useMemo(() => getSafeWindowMetrics().totalTopHeight, []);
 
-  // 若携带 historyId 且本地同步未命中，则异步从历史档案补全真实球友名单与标题
+  // 若携带 historyId 且本地同步未命中，则异步从历史档案补全真实球友名单与标题（不覆盖用户已编辑状态）
   useEffect(() => {
-    if (!historyId) return;
+    if (!historyId || initialSource.matchedLocalHistory) return;
     let alive = true;
     void fetchCompletedTournamentById(historyId).then((snap) => {
-      if (!alive || !snap || !Array.isArray(snap.players) || snap.players.length === 0) return;
+      if (
+        !alive ||
+        userEditedRef.current ||
+        !snap ||
+        !Array.isArray(snap.players) ||
+        snap.players.length === 0
+      ) {
+        return;
+      }
       const next = toParticipants(snap.players);
       setBillTitle(snap.name || '羽球');
       setParticipants(next);
@@ -127,7 +141,7 @@ export default function AACalcPage() {
     return () => {
       alive = false;
     };
-  }, [historyId]);
+  }, [historyId, initialSource.matchedLocalHistory]);
 
   usePageScroll((res) => {
     setShowCompactSummary(res.scrollTop > 110);
@@ -144,6 +158,7 @@ export default function AACalcPage() {
   }));
 
   const syncFromTournament = () => {
+    userEditedRef.current = true;
     const safePlayers = tournament.players || [];
     const next = toParticipants(safePlayers);
     setBillTitle(tournament.name || '羽球');
@@ -163,6 +178,7 @@ export default function AACalcPage() {
       Taro.showToast({ title: '请输入有效的颗数与单价', icon: 'none' });
       return;
     }
+    userEditedRef.current = true;
     const formatted = Number.isInteger(computedShuttleYuan)
       ? String(computedShuttleYuan)
       : computedShuttleYuan.toFixed(2);
@@ -201,18 +217,21 @@ export default function AACalcPage() {
   );
 
   const handleFemaleMinus5 = () => {
+    userEditedRef.current = true;
     setParticipants((prev) =>
       applyGenderDiscount(resetParticipantsEven(prev), 'F', 'adjust', -5)
     );
   };
 
   const handleFemaleHalf = () => {
+    userEditedRef.current = true;
     setParticipants((prev) =>
       applyGenderDiscount(resetParticipantsEven(prev), 'F', 'weight', 0.5)
     );
   };
 
   const handleResetEven = () => {
+    userEditedRef.current = true;
     setParticipants((prev) => resetParticipantsEven(prev));
   };
 
@@ -280,6 +299,7 @@ export default function AACalcPage() {
   const cycleWeight = (id: string) => {
     const targetId = String(id || '');
     if (!targetId) return;
+    userEditedRef.current = true;
     const weights = [1, 0.5, 1.5, 2, 0];
     setParticipants((prev) =>
       prev.map((item) => {
@@ -295,6 +315,7 @@ export default function AACalcPage() {
   };
 
   const togglePayer = (id: string, isCurrentlyPayer: boolean, name?: string) => {
+    userEditedRef.current = true;
     const targetId = String(id || '');
     const nextId = isCurrentlyPayer ? '' : targetId;
     setPayerId(nextId);
@@ -308,6 +329,7 @@ export default function AACalcPage() {
   };
 
   const removeMember = (id: string) => {
+    userEditedRef.current = true;
     const targetId = String(id || '');
     setParticipants((prev) => prev.filter((item) => String(item?.id || '') !== targetId));
     if (payerId === targetId) setPayerId('');
@@ -325,6 +347,7 @@ export default function AACalcPage() {
       Taro.showToast({ title: '该球友已在分摊名单中', icon: 'none' });
       return;
     }
+    userEditedRef.current = true;
     setParticipants((prev) => [
       ...prev,
       { id: `m_${Date.now()}`, name, weight: 1, adjustCents: 0 }
@@ -481,7 +504,11 @@ export default function AACalcPage() {
                     type='digit'
                     value={f.val}
                     placeholder='0.00'
-                    onInput={(e) => f.set(e.detail.value)}
+                    placeholderStyle='color:#9CA3AF;font-weight:400;'
+                    onInput={(e) => {
+                      userEditedRef.current = true;
+                      f.set(e.detail.value);
+                    }}
                     className='flex-1 min-w-0 h-full text-[15px] font-extrabold text-court-ink tabular-nums'
                   />
                 </View>
@@ -496,6 +523,7 @@ export default function AACalcPage() {
                   type='digit'
                   value={shuttleCount}
                   placeholder='颗数'
+                  placeholderStyle='color:#9CA3AF;font-weight:400;'
                   onInput={(e) => setShuttleCount(e.detail.value)}
                   className='flex-1 min-w-0 h-full text-[13px] font-bold text-court-ink tabular-nums'
                 />
@@ -509,6 +537,7 @@ export default function AACalcPage() {
                   type='digit'
                   value={shuttleUnitPrice}
                   placeholder='单价'
+                  placeholderStyle='color:#9CA3AF;font-weight:400;'
                   onInput={(e) => setShuttleUnitPrice(e.detail.value)}
                   className='flex-1 min-w-0 h-full text-[13px] font-bold text-court-ink tabular-nums'
                 />
@@ -540,7 +569,10 @@ export default function AACalcPage() {
                     tone='brand'
                     active={courtFee === v}
                     className='w-full px-1 text-[11px]'
-                    onClick={() => setCourtFee(v)}
+                    onClick={() => {
+                      userEditedRef.current = true;
+                      setCourtFee(v);
+                    }}
                   >
                     ¥{v}
                   </PillTag>
@@ -560,7 +592,10 @@ export default function AACalcPage() {
                     tone='brand'
                     active={shuttleFee === preset.value}
                     className='w-full px-1 text-[11px]'
-                    onClick={() => setShuttleFee(preset.value)}
+                    onClick={() => {
+                      userEditedRef.current = true;
+                      setShuttleFee(preset.value);
+                    }}
                   >
                     {preset.label}
                   </PillTag>
@@ -579,7 +614,10 @@ export default function AACalcPage() {
             <SegmentTabs
               size='sm'
               value={mode}
-              onChange={setMode}
+              onChange={(nextMode) => {
+                userEditedRef.current = true;
+                setMode(nextMode);
+              }}
               className='w-[168px]'
               options={[
                 { key: 'count', label: '按人数' },
@@ -630,7 +668,10 @@ export default function AACalcPage() {
               <Text className='text-[14px] font-bold text-court-ink'>参与人数</Text>
               <View className='flex items-center gap-4'>
                 <View
-                  onClick={() => setAnonymousCount((c) => Math.max(1, c - 1))}
+                  onClick={() => {
+                    userEditedRef.current = true;
+                    setAnonymousCount((c) => Math.max(1, c - 1));
+                  }}
                   className='w-[44px] h-[44px] rounded-full bg-court-soft flex items-center justify-center tap-pill'
                 >
                   <Text className='text-[18px] font-bold text-court-ink leading-none'>−</Text>
@@ -639,7 +680,10 @@ export default function AACalcPage() {
                   {anonymousCount} 人
                 </Text>
                 <View
-                  onClick={() => setAnonymousCount((c) => Math.min(60, c + 1))}
+                  onClick={() => {
+                    userEditedRef.current = true;
+                    setAnonymousCount((c) => Math.min(60, c + 1));
+                  }}
                   className='w-[44px] h-[44px] rounded-full bg-court-soft flex items-center justify-center tap-pill'
                 >
                   <Text className='text-[18px] font-bold text-court-ink leading-none'>＋</Text>
@@ -655,6 +699,7 @@ export default function AACalcPage() {
                     maxlength={16}
                     cursorSpacing={96}
                     placeholder='输入球友昵称添加'
+                    placeholderStyle='color:#9CA3AF;font-weight:400;'
                     onInput={(e) => setNewName(e.detail.value)}
                     onConfirm={addMember}
                     className='w-full h-full text-[14px] text-court-ink'
@@ -688,53 +733,53 @@ export default function AACalcPage() {
                         : 0;
                     const computed = resultItemById.get(id);
                     const isPayer = computed ? computed.isPayer : payerId === id;
+                    const metaParts: string[] = [];
+                    if (isPayer) {
+                      metaParts.push(
+                        computed ? `垫付 · 本人份 ¥${computed.shareText}` : '垫付'
+                      );
+                    }
+                    if (weight === 0) {
+                      metaParts.push('免分摊');
+                    } else if (weight !== 1) {
+                      metaParts.push(`×${weight}`);
+                    }
+                    if (adjustCents !== 0) {
+                      metaParts.push(
+                        `${adjustCents > 0 ? '+' : '-'}¥${formatCents(Math.abs(adjustCents))}`
+                      );
+                    }
 
                     return (
                       <View
                         key={id}
-                        className={`py-3 flex flex-col gap-2 ${
+                        className={`py-3 flex items-center justify-between gap-2 ${
                           idx > 0 ? 'border-t border-court-line/60' : ''
                         }`}
                       >
-                        <View className='flex items-center justify-between gap-2'>
-                          <View className='flex items-center gap-1.5 min-w-0 flex-1'>
+                        <View className='min-w-0 flex-1'>
+                          <View className='flex items-center gap-1.5 min-w-0'>
+                            {p.gender && (
+                              <View
+                                className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                                  p.gender === 'F' ? 'bg-accent-rose' : 'bg-accent-blue'
+                                }`}
+                              />
+                            )}
                             <Text className='text-[14px] font-semibold text-court-ink truncate'>
                               {name}
                             </Text>
-                            {isPayer && (
-                              <View className='px-1.5 py-0.5 rounded bg-accent-blueSoft flex-shrink-0'>
-                                <Text className='text-[10px] font-bold text-accent-blue leading-none whitespace-nowrap'>
-                                  垫付
-                                </Text>
-                              </View>
-                            )}
-                            {weight !== 1 && (
-                              <View
-                                className={`px-1.5 py-0.5 rounded flex-shrink-0 ${
-                                  weight === 0 ? 'bg-court-soft' : 'bg-brand-50'
-                                }`}
-                              >
-                                <Text
-                                  className={`text-[10px] font-bold tabular-nums leading-none whitespace-nowrap ${
-                                    weight === 0 ? 'text-court-muted' : 'text-brand-700'
-                                  }`}
-                                >
-                                  {weight === 0 ? '免摊' : `×${weight}`}
-                                </Text>
-                              </View>
-                            )}
-                            {adjustCents !== 0 && (
-                              <View className='px-1.5 py-0.5 rounded bg-rose-50 flex-shrink-0'>
-                                <Text className='text-[10px] font-bold text-accent-rose tabular-nums leading-none whitespace-nowrap'>
-                                  {adjustCents > 0 ? '+' : '-'}¥
-                                  {formatCents(Math.abs(adjustCents))}
-                                </Text>
-                              </View>
-                            )}
                           </View>
+                          {metaParts.length > 0 && (
+                            <Text className='block mt-0.5 text-[11px] font-medium text-court-muted tabular-nums truncate'>
+                              {metaParts.join(' · ')}
+                            </Text>
+                          )}
+                        </View>
 
+                        <View className='flex items-center gap-1.5 flex-shrink-0'>
                           <Text
-                            className={`text-[15px] font-bold tabular-nums whitespace-nowrap flex-shrink-0 ${
+                            className={`text-[14px] font-bold tabular-nums whitespace-nowrap mr-0.5 ${
                               !computed
                                 ? 'text-court-muted'
                                 : isPayer
@@ -747,43 +792,31 @@ export default function AACalcPage() {
                             {!computed
                               ? '--'
                               : isPayer
-                              ? `应收 ¥${computed.netText}`
+                              ? `+¥${computed.netText}`
                               : weight === 0
-                              ? '免分摊'
+                              ? '¥0.00'
                               : `¥${computed.shareText}`}
                           </Text>
-                        </View>
-
-                        <View className='flex items-center justify-between gap-2'>
-                          <Text className='text-[11px] text-court-muted tabular-nums whitespace-nowrap'>
-                            {computed && isPayer
-                              ? `本人份 ¥${computed.shareText}`
-                              : weight === 0
-                              ? '不计入分摊'
-                              : ''}
-                          </Text>
-                          <View className='flex items-center gap-1.5 flex-shrink-0'>
-                            <PillTag
-                              size='sm'
-                              tone={weight !== 1 ? 'brand' : 'muted'}
-                              onClick={() => cycleWeight(id)}
-                            >
-                              {weight === 1 ? '权重' : weight === 0 ? '免摊' : `×${weight}`}
-                            </PillTag>
-                            <PillTag
-                              size='sm'
-                              tone={isPayer ? 'blue' : 'muted'}
-                              active={isPayer}
-                              onClick={() => togglePayer(id, isPayer, name)}
-                            >
-                              {isPayer ? '已垫付' : '垫付'}
-                            </PillTag>
-                            <View
-                              onClick={() => removeMember(id)}
-                              className='w-7 h-7 rounded-full bg-court-soft flex items-center justify-center tap-pill flex-shrink-0'
-                            >
-                              <X size={14} color='#9CA3AF' strokeWidth={2} />
-                            </View>
+                          <PillTag
+                            size='sm'
+                            tone={weight !== 1 ? 'brand' : 'muted'}
+                            onClick={() => cycleWeight(id)}
+                          >
+                            {weight === 1 ? '权重' : weight === 0 ? '免摊' : `×${weight}`}
+                          </PillTag>
+                          <PillTag
+                            size='sm'
+                            tone={isPayer ? 'blue' : 'muted'}
+                            active={isPayer}
+                            onClick={() => togglePayer(id, isPayer, name)}
+                          >
+                            垫付
+                          </PillTag>
+                          <View
+                            onClick={() => removeMember(id)}
+                            className='w-6 h-6 rounded-full bg-court-soft flex items-center justify-center tap-pill flex-shrink-0'
+                          >
+                            <X size={13} color='#9CA3AF' strokeWidth={2} />
                           </View>
                         </View>
                       </View>

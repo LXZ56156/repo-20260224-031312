@@ -171,6 +171,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
 }: MatchCardProps) {
   const [subOpen, setSubOpen] = useState(false);
   const [quickEditOpen, setQuickEditOpen] = useState(false);
+  const [quickFinishOpen, setQuickFinishOpen] = useState(false);
   const [draftA, setDraftA] = useState(String(match.scoreA));
   const [draftB, setDraftB] = useState(String(match.scoreB));
   const [selectedOutId, setSelectedOutId] = useState<string>('');
@@ -208,6 +209,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
     setDraftA(String(match.scoreA));
     setDraftB(String(match.scoreB));
     setSubOpen(false);
+    setQuickFinishOpen(false);
     setQuickEditOpen(true);
   };
 
@@ -380,6 +382,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
                   value={draftA}
                   maxlength={2}
                   cursorSpacing={96}
+                  placeholderStyle='color:#9CA3AF;font-weight:400;'
                   onInput={(e) => setDraftA(e.detail.value.replace(/[^\d]/g, ''))}
                   className='w-full h-full text-center text-[22px] font-black text-court-ink tabular-nums'
                 />
@@ -391,6 +394,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
                   value={draftB}
                   maxlength={2}
                   cursorSpacing={96}
+                  placeholderStyle='color:#9CA3AF;font-weight:400;'
                   onInput={(e) => setDraftB(e.detail.value.replace(/[^\d]/g, ''))}
                   className='w-full h-full text-center text-[22px] font-black text-court-ink tabular-nums'
                 />
@@ -464,7 +468,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
                     triggerLightHaptic();
                     onUpdateScore(match.id, 1, 0);
                   }}
-                  className='flex-[2] h-[48px] flex items-center justify-center rounded-[14px] bg-brand-50 border border-brand-200/80 text-brand-700 text-[16px] font-black active:scale-95 transition-transform'
+                  className='flex-[2] h-[48px] flex items-center justify-center rounded-[14px] bg-brand-50/90 border border-brand-200 text-brand-700 text-[16px] font-black active:scale-95 transition-transform'
                 >
                   <Text className='leading-none'>+1</Text>
                 </View>
@@ -476,7 +480,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
                     triggerLightHaptic();
                     onUpdateScore(match.id, 0, 1);
                   }}
-                  className='flex-[2] h-[48px] flex items-center justify-center rounded-[14px] bg-brand-50 border border-brand-200/80 text-brand-700 text-[16px] font-black active:scale-95 transition-transform'
+                  className='flex-[2] h-[48px] flex items-center justify-center rounded-[14px] bg-brand-50/90 border border-brand-200 text-brand-700 text-[16px] font-black active:scale-95 transition-transform'
                 >
                   <Text className='leading-none'>+1</Text>
                 </View>
@@ -492,31 +496,9 @@ const MatchScoreCard = memo(function MatchScoreCard({
               </View>
             </View>
 
-            {/* 第 2 行：居中结束本场 + 单行低频轻胶囊 */}
+            {/* 第 2 行：绝对单行零折行操作栏（左：换搭档 / 替补 / 速结，右：结束本场） */}
             <View className='flex items-center justify-between gap-2'>
-              <View className='flex items-center gap-1.5 flex-wrap min-w-0'>
-                <View
-                  onClick={() => {
-                    triggerLightHaptic();
-                    onQuickFinish(match.id, 'A');
-                  }}
-                  className='h-[28px] px-2.5 rounded-full bg-court-soft flex items-center justify-center tap-pill'
-                >
-                  <Text className='text-[11px] font-semibold text-court-muted tabular-nums whitespace-nowrap leading-none'>
-                    左 {pointsPerGame}:{losePts}
-                  </Text>
-                </View>
-                <View
-                  onClick={() => {
-                    triggerLightHaptic();
-                    onQuickFinish(match.id, 'B');
-                  }}
-                  className='h-[28px] px-2.5 rounded-full bg-court-soft flex items-center justify-center tap-pill'
-                >
-                  <Text className='text-[11px] font-semibold text-court-muted tabular-nums whitespace-nowrap leading-none'>
-                    右 {losePts}:{pointsPerGame}
-                  </Text>
-                </View>
+              <View className='flex items-center gap-1.5 flex-nowrap min-w-0'>
                 {canSwapPartners && (
                   <PillTag
                     size='sm'
@@ -533,12 +515,26 @@ const MatchScoreCard = memo(function MatchScoreCard({
                     active={subOpen}
                     onClick={() => {
                       setQuickEditOpen(false);
+                      setQuickFinishOpen(false);
                       setSubOpen((v) => !v);
                     }}
                   >
                     替补
                   </PillTag>
                 )}
+                <PillTag
+                  size='sm'
+                  tone={quickFinishOpen ? 'brand' : 'muted'}
+                  active={quickFinishOpen}
+                  onClick={() => {
+                    triggerLightHaptic();
+                    setSubOpen(false);
+                    setQuickEditOpen(false);
+                    setQuickFinishOpen((v) => !v);
+                  }}
+                >
+                  速结
+                </PillTag>
               </View>
 
               <View
@@ -552,6 +548,47 @@ const MatchScoreCard = memo(function MatchScoreCard({
                 <Text className='text-[12px] font-bold leading-none'>结束本场</Text>
               </View>
             </View>
+
+            {quickFinishOpen && (
+              <View className='sheet-up mt-1 px-2.5 py-2 rounded-control bg-court-soft flex items-center justify-between gap-2'>
+                <View className='flex items-center gap-1.5 flex-nowrap min-w-0'>
+                  <View
+                    onClick={() => {
+                      triggerLightHaptic();
+                      setQuickFinishOpen(false);
+                      onQuickFinish(match.id, 'A');
+                    }}
+                    className='h-[28px] px-2.5 rounded-full bg-white border border-black/[0.06] flex items-center justify-center tap-pill'
+                  >
+                    <Text className='text-[11px] font-bold text-court-ink tabular-nums whitespace-nowrap leading-none'>
+                      左 {pointsPerGame}:{losePts}
+                    </Text>
+                  </View>
+                  <View
+                    onClick={() => {
+                      triggerLightHaptic();
+                      setQuickFinishOpen(false);
+                      onQuickFinish(match.id, 'B');
+                    }}
+                    className='h-[28px] px-2.5 rounded-full bg-white border border-black/[0.06] flex items-center justify-center tap-pill'
+                  >
+                    <Text className='text-[11px] font-bold text-court-ink tabular-nums whitespace-nowrap leading-none'>
+                      右 {losePts}:{pointsPerGame}
+                    </Text>
+                  </View>
+                </View>
+                <PillTag
+                  size='sm'
+                  tone='brand'
+                  onClick={() => {
+                    triggerLightHaptic();
+                    openQuickEdit();
+                  }}
+                >
+                  极速录分
+                </PillTag>
+              </View>
+            )}
 
             {subOpen && (
               <View className='sheet-up mt-1 p-3 rounded-control bg-court-soft flex flex-col gap-2.5'>
@@ -750,11 +787,11 @@ export default function MatchPage() {
   }, [tab, hasStandingsRecord, standings]);
 
   const syncMatchScoreToCloud = useCallback(async (matchId: string) => {
-    if (submittingMatchIdsRef.current.has(matchId)) return;
+    if (submittingMatchIdsRef.current.has(matchId)) return null;
     const snap = tournamentStore.getState();
     const target = snap.matches.find((m) => m.id === matchId);
-    if (!snap.cloudId || !target) return;
-    if (target.status !== 'finished' || target.scoreA === target.scoreB) return;
+    if (!snap.cloudId || !target) return null;
+    if (target.status !== 'finished' || target.scoreA === target.scoreB) return null;
 
     const roundIndex =
       typeof target.cloudRoundIndex === 'number'
@@ -790,6 +827,7 @@ export default function MatchPage() {
         tournamentStore.setSyncState('error', '同步异常·点此重试');
         Taro.showToast({ title: errMsg, icon: 'none' });
       }
+      return res;
     } finally {
       submittingMatchIdsRef.current.delete(matchId);
     }
@@ -826,6 +864,11 @@ export default function MatchPage() {
       if (finish && submittingMatchIdsRef.current.has(id)) return;
       const current = tournamentStore.getState().matches.find((item) => item.id === id);
       if (!current) return;
+      const prevSnapshot = {
+        scoreA: current.scoreA,
+        scoreB: current.scoreB,
+        status: current.status
+      };
       const deltaA = targetA - current.scoreA;
       const deltaB = targetB - current.scoreB;
       if (deltaA !== 0 || deltaB !== 0) {
@@ -836,7 +879,31 @@ export default function MatchPage() {
         if (updated && updated.status !== 'finished') {
           tournamentStore.toggleMatchFinished(id);
         }
-        void syncMatchScoreToCloud(id);
+        void syncMatchScoreToCloud(id).then((res) => {
+          if (res && !res.ok && !res.offlineFallback) {
+            const latestSnap = tournamentStore.getState();
+            const restoredMatches = latestSnap.matches.map((m) =>
+              m.id === id
+                ? {
+                    ...m,
+                    scoreA: prevSnapshot.scoreA,
+                    scoreB: prevSnapshot.scoreB,
+                    status: prevSnapshot.status
+                  }
+                : m
+            );
+            const allDone =
+              restoredMatches.length > 0 &&
+              restoredMatches.every((m) => m.status === 'finished');
+            tournamentStore.hydrateFromCloudDoc({
+              ...latestSnap,
+              status: allDone ? 'finished' : 'running',
+              matches: restoredMatches,
+              updatedAt: Date.now()
+            });
+            failedSyncMatchIdsRef.current.delete(id);
+          }
+        });
       }
     },
     [syncMatchScoreToCloud]
@@ -1098,7 +1165,7 @@ export default function MatchPage() {
                   showScrollbar={false}
                   className='w-full whitespace-nowrap no-scrollbar scroll-fade-right'
                 >
-                  <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5'>
+                  <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5 flex-shrink-0 w-max'>
                     <PillTag
                       size='sm'
                       active={roundFilter === 'all'}
@@ -1133,7 +1200,7 @@ export default function MatchPage() {
                     showScrollbar={false}
                     className='w-full whitespace-nowrap no-scrollbar scroll-fade-right'
                   >
-                    <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5'>
+                    <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5 flex-shrink-0 w-max'>
                       <PillTag
                         size='sm'
                         tone='brand'

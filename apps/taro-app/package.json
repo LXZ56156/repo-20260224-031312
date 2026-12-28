@@ -3,6 +3,11 @@
   "version": "7.0.0-alpha.1",
   "private": true,
   "description": "羽球轮转助手 v7 — Taro 4 + React + TypeScript + Vite 双端一致性架构",
+  "browserslist": [
+    "iOS >= 12",
+    "Android >= 6",
+    "Chrome >= 60"
+  ],
   "scripts": {
     "dev:h5": "taro build --type h5 --watch",
     "build:h5": "taro build --type h5",
