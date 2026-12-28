@@ -3,7 +3,7 @@
 - **活跃分支**：`v7/taro4`（工作树 `D:\projects\badminton-miniapp\worktrees\v7-taro4`）
 - **线上基线**：`main` 严格锁定 `702625a`（`6.1.2-702625a`，2026-09-14 发布），禁止触碰
 - **当前阶段**：**Milestone 30 已封板（微信开发者工具 14 态原生真渲染全页审计 × WeApp 底层 WXSS/真机交互深度排雷 × SWR 本地秒开缓存）**
-  - **M30（微信开发者工具 `miniprogram-automator` 两轮 14 态真渲染实拍 + WeApp 底层 WXSS/运行时审计 + 3 路零冲突深度排雷）**：
+  - **M30（`5a5ff16`，微信开发者工具 `miniprogram-automator` 两轮 14 态真渲染实拍 + WeApp 底层 WXSS/运行时审计 + 3 路零冲突深度排雷）**：
     1. **WXSS 与真机毛玻璃/弹窗排雷**：迁移 `@supports` 出 `app.css` 至 `index.html` 防微信 `wcsc` 截断后置变体，补充 `browserslist` 确保 `dist/weapp/app-origin.wxss` 完整保留 `-webkit-backdrop-filter`（iOS < 18 液态玻璃零降级）；`<ModalSheet>` 提升至 `z-[100]` + `catchMove` 彻底解决被 `FloatingTabBar` 遮挡与底层滚动穿透，改用纯透明度 `.modal-fade-in` 避免内部原生表单定位漂移；全站 `<Input>`/`<Textarea>` 统一 `placeholderStyle`、横向 `<ScrollView scrollX enableFlex>` 内层补 `flex-shrink-0 w-max`。
     2. **首页与战绩 SWR 本地秒开缓存 + `share-entry` 竞态根治**：`home` 与 `stats` 上线按 `openid` 隔离的本地 SWR 秒开缓存，非 H5 冷启动 0ms 瞬出真实云端球局与战绩并后台静默刷新；`share-entry` 用 `profileNickRef` + `joiningRef` 彻底根治内联名片保存与 `loadTournament` 重拉竞态，并按页面栈深度补齐 `SafeNavBar` 返回入口。
     3. **现场战场与云端闭环加固（`match` / `lobby`）**：`match` 记分卡第 2 行重构为 `换搭档 / 替补 / 速结 | 结束本场` 绝对单行零折行（彻底消除 393px 下 `替补` 孤立折行），强化 `+1` 触控对比度，并为赛中改分补齐云端拒收自动回滚；`lobby` 固搭换位/轮换搭档补齐云端真实 `pairTeams` 同步闭环，24 人小队模式改为每批 4 条差量并发提交（提速 4~5 倍且不撞 10 并发上限）。
@@ -37,16 +37,18 @@
 
 ## 当前验收状态与新会话交接（Next Steps）
 1. **已完成项**：
-   - M28 上线前全维度审计与 3 波次修复全部合入 `origin/v7/taro4`（`ed63f95`），7 步硬门禁（Rules A-K / TS / Vitest 75/75 / 双端构建 / E2E 10/10 / 14 态视觉审计）与根目录 `npm run check`（234 个云函数共享库文件 0 差异）100% 全绿。
-   - **26/26 CloudBase 云函数**已全量部署至 `cloud1-1ghmqjyt6428702b` 且全为 `Active`；DevTools `close + cache --clean all` 后实测 `errCount: 0`，最新 M28 包已直推至 iOS 真机预览。
+   - **M28–M30 全链路升级与真机排雷**已全部合入 `origin/v7/taro4`（最新 `5a5ff16`）：覆盖 9 页全量 Apple HIG 界面重构、球馆高频交互升级、首页/战绩 SWR 本地秒开缓存、WXSS `-webkit-backdrop-filter` 保留与 `@supports` 外迁、`<ModalSheet>` 防遮挡与防穿透、固搭/小队云端同步闭环。
+   - **三层硬门禁 100% 全绿**：7 步 `npm run verify`（Rules A-K / TS / Vitest 88/88 / H5 & WeApp 双端构建 / E2E 10/10 / 14 态视觉审计）+ 微信开发者工具 14 态原生真渲染实拍（`exceptions=0, consoleErrors=0`）+ 根目录 `npm run check`（234 个云函数共享库文件 0 差异）。
+   - **26/26 CloudBase 云函数**均已在生产环境 `cloud1-1ghmqjyt6428702b` 部署且为 `Active`。
 2. **上线提审前最后 2 项人工确认**：
-   - ① 真机点检刚推送的 M28 预览版（首页真实球局加载、`我的 → 名片` 微信头像选择上传、旧分享链接/口令入局、`match` 录分与浅色战报长图保存相册）；
+   - ① 授权推送最新 M30 预览版至 iOS 真机点检（首页 0ms SWR 秒开、`launch` 10 秒快建、`match` 单行记分卡与安全改分、`aa-calc` 单行分摊与女生减免、`stats` 近 10 场展开与战报长图内滚/发好友）；
    - ② 登录微信公众平台 `mp.weixin.qq.com` 确认《用户隐私保护指引》包含「剪切板 / 相册（仅写入）/ 昵称头像性别」，即可上传体验版并提交微信审核。
 3. **关键微信工程红线（详阅 `DESIGN_SYSTEM.md` §5 与 `ACCEPTANCE_PLAYBOOK.md` §3）**：
    - `project.config.json` 必须保持 `"es6": false, "enhance": false`；
-   - `app.css` 严禁包含 `@media (prefers-reduced-motion: reduce)`（已迁至 `src/index.html`），避免 Tailwind variants 排在 `@media` 后被 `wcsc` 丢弃；
+   - `app.css` 严禁包含 `@media (prefers-reduced-motion: reduce)` 与 `@supports` 降级块（均已迁至 `src/index.html`），避免 Tailwind variants 排在其后被 `wcsc` 丢弃；`package.json` 保持 `browserslist` 覆盖 `iOS >= 12` 以保留 `-webkit-backdrop-filter`；
    - 严禁 `space-y-*` / `space-x-*`、`getSystemInfoSync`、`pointer-events-none` 包裹点击区、`<Text>` 直接设高/行高/flex（全部已由 `arch-check` Rules A-K 自动拦截）；
-   - 大改版 `build:weapp` 后推送前必须执行 **`cli.bat close` → `cli.bat cache --clean all` → `cli.bat auto-preview`**，彻底清除常驻窗口内存中的旧页面 JS 缓存，杜绝新旧 chunk 错配引发 React #130。
+   - `<ModalSheet>` 保持 `z-[100]` + `catchMove` + 纯透明度入场；长图/大列表 `<ScrollView scrollY>` 必须设显式高度，横向 `<ScrollView scrollX enableFlex>` 内层加 `flex-shrink-0 w-max`；
+   - 大改版 `build:weapp` 后推送或真渲染巡检前必须执行 **`cli.bat close` → `cli.bat cache --clean all`**，彻底清除常驻窗口内存中的旧页面 JS 缓存，杜绝新旧 chunk 错配引发 React #130。
 4. **真机预览推送（需当轮显式授权）**：
    - 直推 iOS 真机：`cli.bat close` + `cli.bat cache --clean all` + `cli.bat auto-preview --auto-preview-type mobile`；
    - 二维码预览：`node scripts/preview-ci.mjs --confirm-preview`（严禁触碰 `main`）。

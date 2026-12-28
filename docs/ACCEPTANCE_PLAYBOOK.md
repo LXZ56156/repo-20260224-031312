@@ -20,7 +20,7 @@ node scripts/e2e-smoke.mjs --url http://127.0.0.1:10086
 ## 2. 三层硬门禁标准
 1. **第 1 层 · 机器硬门禁（`npm run verify` 7 步全量校验必须 0 错误退出）**
    - `arch:check`（Rules A–K）：0 `@tarojs/taro` 泄漏、0 `any`、0 生产 `console.log`、0 死路由、0 Rule F `<Text>` 违规、`es6:false/enhance:false`、0 `@media` 后置规则、0 `space-y-*`、0 `getSystemInfoSync`、全量注册页 100% 分享配置。
-   - `typecheck` + `test`：TypeScript 0 报错 + Vitest 全量通过（18 文件 75/75 用例，含旧路由兜底、分享安全兜底、历史云文档归一化、24 人 4 场地压力与 1~24 人分币守恒）。
+   - `typecheck` + `test`：TypeScript 0 报错 + Vitest 全量通过（18 文件 **88/88** 用例，含旧路由兜底、分享安全兜底、历史云文档归一化、轮空/满场评估、女生减免/颗数折算、打水最小笔数结清、宿敌/险胜统计、固搭互换、24 人 4 场地压力与 1~24 人分币守恒）。
    - `build:h5` + `build:weapp`：双端生产构建串联执行，彻底杜绝拿过期产物跑出假绿（支持 `--skip-build` 跳过）。
    - `test:e2e`：Playwright **10 步**全链路交互（iPhone 16 `393×852`, DPR 3，含 3-Tab 保活切换与 `share-entry` 防 404），0 `pageerror` / `console.error`。
    - `visual:audit`（**iPhone 16 `393×852` DPR 3 基准 + iPhone 16 Pro Max `430×932` DPR 3 大屏**）：14 态 0px 横向溢出、0 胶囊遮挡、主 CTA `>= 44px` 并生成 `review-board.html`。
@@ -49,3 +49,12 @@ node scripts/preview-ci.mjs --confirm-preview
 ```
 - 凭据与依赖自动查找顺序：worktree 根目录 `.env.local` → `apps/taro-app/.env.local` → 主仓 `main/.env.local`（兼容 `WX_APPID` / `MP_APPID` 与 `WX_PRIVATE_KEY_PATH` / `MP_PRIVATE_KEY_PATH`，`miniprogram-ci` 亦自动兜底从主仓加载）。
 - 产物保存至 `.visual-qa/preview-qr.jpg`（约 25 分钟有效），绝不触碰线上生产版本与云函数。
+
+## 4. 微信开发者工具原生真渲染巡检（只读零写入）
+需要实测 WXML/WXSS 真机渲染与微信运行时零报错时，先清全量缓存再开启自动化端口连接 `miniprogram-automator`（严格只读遍历，不向生产 CloudBase 写入测试数据）：
+```powershell
+& "D:\Soft\微信web开发者工具\cli.bat" close --project "D:\projects\badminton-miniapp\worktrees\v7-taro4\apps\taro-app"
+& "D:\Soft\微信web开发者工具\cli.bat" cache --clean all --project "D:\projects\badminton-miniapp\worktrees\v7-taro4\apps\taro-app"
+& "D:\Soft\微信web开发者工具\cli.bat" auto --project "D:\projects\badminton-miniapp\worktrees\v7-taro4\apps\taro-app" --auto-port 9420
+```
+- 验收标准：全站 9 页 + 3-Tab 保活切换真实截屏多模态复审 0 瑕疵，且 `exceptions=0, consoleErrors=0`。
