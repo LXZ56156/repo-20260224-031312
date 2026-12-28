@@ -1,44 +1,84 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
 import Taro, { useDidShow, useShareAppMessage, useShareTimeline } from '@tarojs/taro';
 import {
   ArrowUpRight,
   Droplets,
   Receipt,
-  Shuffle,
-  SlidersHorizontal,
-  Swords,
-  Users
+  SlidersHorizontal
 } from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { FloatingTabBar } from '@/components/FloatingTabBar';
-import { AppButton, SectionHeader, SegmentTabs, SurfaceCard, ToggleSwitch } from '@/components/ui';
+import {
+  AppButton,
+  PillTag,
+  SegmentTabs,
+  SurfaceCard,
+  ToggleSwitch
+} from '@/components/ui';
 import { buildDefaultAppSharePayload } from '@/core/shareDefaults';
 import { cloudCreateTournament, fetchTournamentDetail, isH5Preview } from '@/platform/cloud';
 import { useUserProfile } from '@/store/profileStore';
 import { tabBarStore } from '@/store/tabBarStore';
 import { MODE_LABELS, tournamentStore, type MatchMode } from '@/store/tournamentStore';
 
-const MATCH_MODES: Array<{
-  key: MatchMode;
-  name: string;
-  tag: string;
-}> = [
-  {
-    key: 'multi_rotate',
-    name: '多人轮转',
-    tag: '自由搭档 · 均衡上场'
-  },
-  {
-    key: 'fixed_pair_rr',
-    name: '固定搭档循环',
-    tag: '两两固定 · 循环交手'
-  },
-  {
-    key: 'squad_doubles',
-    name: '小队双打对抗',
-    tag: '红蓝分组 · 积分对决'
+const LAUNCH_PREFS_KEY = 'badminton_v7_launch_prefs_v1';
+
+interface LaunchPrefs {
+  mode: MatchMode;
+  courtCount: number;
+  roundsCount: number;
+  pointsPerGame: 11 | 15 | 21;
+}
+
+const DEFAULT_PREFS: LaunchPrefs = {
+  mode: 'multi_rotate',
+  courtCount: 2,
+  roundsCount: 4,
+  pointsPerGame: 21
+};
+
+function readLaunchPrefs(): LaunchPrefs {
+  try {
+    const raw = Taro.getStorageSync(LAUNCH_PREFS_KEY);
+    if (!raw) return DEFAULT_PREFS;
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!parsed || typeof parsed !== 'object') return DEFAULT_PREFS;
+    const rec = parsed as Partial<LaunchPrefs>;
+    const mode: MatchMode =
+      rec.mode === 'multi_rotate' || rec.mode === 'fixed_pair_rr' || rec.mode === 'squad_doubles'
+        ? rec.mode
+        : DEFAULT_PREFS.mode;
+    const courtCount =
+      typeof rec.courtCount === 'number' && rec.courtCount >= 1 && rec.courtCount <= 4
+        ? rec.courtCount
+        : DEFAULT_PREFS.courtCount;
+    const roundsCount =
+      typeof rec.roundsCount === 'number' && rec.roundsCount >= 3 && rec.roundsCount <= 6
+        ? rec.roundsCount
+        : DEFAULT_PREFS.roundsCount;
+    const pointsPerGame: 11 | 15 | 21 =
+      rec.pointsPerGame === 11 || rec.pointsPerGame === 15 || rec.pointsPerGame === 21
+        ? rec.pointsPerGame
+        : DEFAULT_PREFS.pointsPerGame;
+    return { mode, courtCount, roundsCount, pointsPerGame };
+  } catch {
+    return DEFAULT_PREFS;
   }
+}
+
+function writeLaunchPrefs(prefs: LaunchPrefs): void {
+  try {
+    Taro.setStorageSync(LAUNCH_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const MODE_OPTIONS: Array<{ key: MatchMode; label: string }> = [
+  { key: 'multi_rotate', label: '多人轮转' },
+  { key: 'fixed_pair_rr', label: '固定搭档' },
+  { key: 'squad_doubles', label: '小队对抗' }
 ];
 
 const ROTATE_PRESETS: Array<{
@@ -46,30 +86,45 @@ const ROTATE_PRESETS: Array<{
   name: string;
   courts: number;
   rounds: number;
+  mode: MatchMode;
 }> = [
-  { label: '6人转', name: '6人转双打局', courts: 1, rounds: 5 },
-  { label: '7人转', name: '7人转双打局', courts: 1, rounds: 6 },
-  { label: '8人转', name: '8人转双打局', courts: 2, rounds: 4 }
+  { label: '6人转', name: '6人转双打局', courts: 1, rounds: 5, mode: 'multi_rotate' },
+  { label: '7人转', name: '7人转双打局', courts: 1, rounds: 6, mode: 'multi_rotate' },
+  { label: '8人转', name: '8人转双打局', courts: 2, rounds: 4, mode: 'multi_rotate' }
 ];
 
 export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
   const userProfile = useUserProfile();
+  const [initialPrefs] = useState<LaunchPrefs>(() => readLaunchPrefs());
+  const [mode, setMode] = useState<MatchMode>(initialPrefs.mode);
   const [title, setTitle] = useState('');
-  const [courtCount, setCourtCount] = useState(2);
-  const [roundsCount, setRoundsCount] = useState(4);
-  const [pointsPerGame, setPointsPerGame] = useState<11 | 15 | 21>(21);
+  const [courtCount, setCourtCount] = useState(initialPrefs.courtCount);
+  const [roundsCount, setRoundsCount] = useState(initialPrefs.roundsCount);
+  const [pointsPerGame, setPointsPerGame] = useState<11 | 15 | 21>(initialPrefs.pointsPerGame);
   const [preferMixedDoubles, setPreferMixedDoubles] = useState(true);
   const [showMoreConfig, setShowMoreConfig] = useState(false);
   const [creating, setCreating] = useState(false);
 
-  const handleCreate = async (mode: MatchMode) => {
+  useEffect(() => {
+    writeLaunchPrefs({ mode, courtCount, roundsCount, pointsPerGame });
+  }, [mode, courtCount, roundsCount, pointsPerGame]);
+
+  const handleApplyPreset = (preset: (typeof ROTATE_PRESETS)[number]) => {
+    setMode(preset.mode);
+    setCourtCount(preset.courts);
+    setRoundsCount(preset.rounds);
+    setTitle(preset.name);
+  };
+
+  const handleCreate = async (selectedMode: MatchMode) => {
     if (creating) return;
-    const resolvedName = title.trim() || `${MODE_LABELS[mode]} · ${courtCount}片场`;
+    writeLaunchPrefs({ mode: selectedMode, courtCount, roundsCount, pointsPerGame });
+    const resolvedName = title.trim() || `${MODE_LABELS[selectedMode]} · ${courtCount}片场`;
 
     if (isH5Preview()) {
       tournamentStore.createDraftTournament({
         name: resolvedName,
-        mode,
+        mode: selectedMode,
         courtCount,
         roundsCount,
         pointsPerGame,
@@ -97,7 +152,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
 
       const res = await cloudCreateTournament({
         name: resolvedName,
-        mode,
+        mode: selectedMode,
         courts: courtCount,
         pointsPerGame,
         nickname: creatorName,
@@ -119,7 +174,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
         } else {
           tournamentStore.createDraftTournament({
             name: resolvedName,
-            mode,
+            mode: selectedMode,
             courtCount,
             roundsCount,
             pointsPerGame,
@@ -132,7 +187,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
       } else {
         tournamentStore.createDraftTournament({
           name: resolvedName,
-          mode,
+          mode: selectedMode,
           courtCount,
           roundsCount,
           pointsPerGame,
@@ -153,66 +208,105 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
     Taro.navigateTo({ url: targetUrl });
   };
 
+  const suggestedPlayers = courtCount * 4;
+  const summaryText = `${courtCount}片场 · ${roundsCount}轮 · 建议${suggestedPlayers}人以上`;
+
   return (
     <View className='min-h-screen bg-court-bg pb-32'>
       <SafeNavBar title='发起' />
 
-      <View className='px-5 pt-3 flex flex-col gap-5 tab-page-fade'>
-        {/* Bento 2 列高定浅色快捷工具（玉光快速打水 × 清朗费用 AA） */}
+      <View className='px-5 pt-3 flex flex-col gap-4 tab-page-fade'>
+        {/* 紧凑双列辅助工具卡（default 瓷釉，不抢主流程焦点） */}
         <View className='grid grid-cols-2 gap-3'>
           <SurfaceCard
-            variant='hero-dark'
+            variant='default'
             onClick={() => Taro.navigateTo({ url: '/pages/water/index' })}
-            className='p-4 flex flex-col justify-between min-h-[126px]'
+            className='px-4 py-3.5 flex flex-col gap-2.5'
           >
             <View className='flex items-center justify-between'>
-              <View className='w-10 h-10 rounded-[13px] bg-brand-50 border border-brand-200/60 flex items-center justify-center'>
-                <Droplets size={20} color='#059669' strokeWidth={1.85} />
+              <View className='w-9 h-9 rounded-[11px] bg-brand-50 border border-brand-200/60 flex items-center justify-center'>
+                <Droplets size={18} color='#059669' strokeWidth={1.85} />
               </View>
-              <ArrowUpRight size={18} color='#9CA3AF' strokeWidth={1.85} />
+              <ArrowUpRight size={15} color='#9CA3AF' strokeWidth={1.85} />
             </View>
-            <View className='mt-4'>
-              <Text className='block text-[16px] font-bold text-court-ink tracking-tight'>快速打水</Text>
-              <Text className='block mt-0.5 text-[12px] font-semibold text-brand-600'>记一局</Text>
+            <View>
+              <Text className='block text-[15px] font-bold text-court-ink tracking-tight whitespace-nowrap'>
+                快速打水
+              </Text>
+              <Text className='block mt-0.5 text-[12px] font-medium text-court-muted whitespace-nowrap'>
+                记一局
+              </Text>
             </View>
           </SurfaceCard>
 
           <SurfaceCard
+            variant='default'
             onClick={() => Taro.navigateTo({ url: '/pages/aa-calc/index' })}
-            className='p-4 flex flex-col justify-between min-h-[126px]'
+            className='px-4 py-3.5 flex flex-col gap-2.5'
           >
             <View className='flex items-center justify-between'>
-              <View className='w-10 h-10 rounded-[13px] bg-accent-blueSoft flex items-center justify-center'>
-                <Receipt size={20} color='#2563EB' strokeWidth={1.85} />
+              <View className='w-9 h-9 rounded-[11px] bg-accent-blueSoft flex items-center justify-center'>
+                <Receipt size={18} color='#2563EB' strokeWidth={1.85} />
               </View>
-              <ArrowUpRight size={18} color='#9CA3AF' strokeWidth={1.85} />
+              <ArrowUpRight size={15} color='#9CA3AF' strokeWidth={1.85} />
             </View>
-            <View className='mt-4'>
-              <Text className='block text-[16px] font-bold text-court-ink tracking-tight'>费用 AA 计算</Text>
-              <Text className='block mt-0.5 text-[12px] font-medium text-court-muted'>场租 · 用球</Text>
+            <View>
+              <Text className='block text-[15px] font-bold text-court-ink tracking-tight whitespace-nowrap'>
+                费用 AA
+              </Text>
+              <Text className='block mt-0.5 text-[12px] font-medium text-court-muted whitespace-nowrap'>
+                场租 · 用球
+              </Text>
             </View>
           </SurfaceCard>
         </View>
 
-        {/* 完整比赛 · iOS Inset Grouped 配置面板 */}
-        <View className='flex flex-col gap-3'>
-          <SectionHeader
-            title='完整比赛'
-            right={
-              <View
-                onClick={() => setShowMoreConfig((v) => !v)}
-                className='flex items-center gap-1 active:opacity-70'
-              >
-                <SlidersHorizontal size={13} color='#111315' strokeWidth={2} />
-                <Text className='text-[13px] font-semibold text-court-ink whitespace-nowrap'>
-                  {showMoreConfig ? '收起' : '更多设置'}
-                </Text>
-              </View>
-            }
+        {/* 首屏主流程旗舰 hero-dark 焦点卡（10 秒快建） */}
+        <SurfaceCard variant='hero-dark' className='p-5 flex flex-col gap-4'>
+          {/* 高频快捷预设芯片 + 更多设置切换 */}
+          <View className='flex items-center justify-between gap-2'>
+            <View className='flex items-center gap-1.5 flex-wrap'>
+              {ROTATE_PRESETS.map((preset) => {
+                const active =
+                  mode === preset.mode &&
+                  courtCount === preset.courts &&
+                  roundsCount === preset.rounds &&
+                  title.trim() === preset.name;
+                return (
+                  <PillTag
+                    key={preset.label}
+                    size='sm'
+                    active={active}
+                    tone={active ? 'brand' : 'muted'}
+                    onClick={() => handleApplyPreset(preset)}
+                  >
+                    {preset.label}
+                  </PillTag>
+                );
+              })}
+            </View>
+            <View
+              onClick={() => setShowMoreConfig((v) => !v)}
+              className='flex items-center gap-1 flex-shrink-0 active:opacity-70'
+            >
+              <SlidersHorizontal size={13} color='#4B5563' strokeWidth={2} />
+              <Text className='text-[12px] font-semibold text-court-body whitespace-nowrap'>
+                {showMoreConfig ? '收起' : '更多设置'}
+              </Text>
+            </View>
+          </View>
+
+          {/* 赛制切换 */}
+          <SegmentTabs
+            size='md'
+            value={mode}
+            onChange={setMode}
+            options={MODE_OPTIONS}
           />
 
-          <SurfaceCard className='overflow-hidden'>
-            <View className='px-4 py-2.5 flex items-center justify-between gap-3'>
+          {/* 核心参数：场地 / 分制 / 轮数 */}
+          <View className='flex flex-col'>
+            <View className='py-2.5 flex items-center justify-between gap-3'>
               <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>场地</Text>
               <SegmentTabs
                 size='sm'
@@ -223,125 +317,77 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
               />
             </View>
 
-            <View className='px-4 py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
+            <View className='py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
               <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>分制</Text>
               <SegmentTabs
                 size='sm'
                 className='w-[216px]'
                 value={String(pointsPerGame)}
                 onChange={(v) => setPointsPerGame(Number(v) as 11 | 15 | 21)}
-                options={([11, 15, 21] as const).map((pts) => ({ key: String(pts), label: `${pts}分` }))}
+                options={([11, 15, 21] as const).map((pts) => ({
+                  key: String(pts),
+                  label: `${pts}分`
+                }))}
+              />
+            </View>
+
+            <View className='py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
+              <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>轮数</Text>
+              <SegmentTabs
+                size='sm'
+                className='w-[216px]'
+                value={String(roundsCount)}
+                onChange={(v) => setRoundsCount(Number(v))}
+                options={[3, 4, 5, 6].map((r) => ({ key: String(r), label: `${r}轮` }))}
               />
             </View>
 
             {showMoreConfig && (
               <>
-                <View className='px-4 py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
-                  <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>快捷</Text>
-                  <View className='flex items-center gap-1.5'>
-                    {ROTATE_PRESETS.map((preset) => {
-                      const active =
-                        title.trim() === preset.name &&
-                        courtCount === preset.courts &&
-                        roundsCount === preset.rounds;
-                      return (
-                        <View
-                          key={preset.label}
-                          onClick={() => {
-                            setTitle(preset.name);
-                            setCourtCount(preset.courts);
-                            setRoundsCount(preset.rounds);
-                          }}
-                          className={`px-3 py-1 rounded-full tap-pill ${
-                            active ? 'bg-brand-500' : 'bg-court-soft'
-                          }`}
-                        >
-                          <Text
-                            className={`text-[12px] font-semibold whitespace-nowrap ${
-                              active ? 'text-white' : 'text-court-body'
-                            }`}
-                          >
-                            {preset.label}
-                          </Text>
-                        </View>
-                      );
-                    })}
+                <View className='py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
+                  <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>名称</Text>
+                  <View className='input-shell flex-1 min-w-0 h-[36px] px-3 flex items-center'>
+                    <Input
+                      value={title}
+                      maxlength={24}
+                      cursorSpacing={96}
+                      onInput={(e) => setTitle(e.detail.value)}
+                      placeholder='赛事名称（选填）'
+                      className='w-full h-full text-right text-[13px] text-court-ink'
+                    />
                   </View>
                 </View>
 
-                <View className='px-4 py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
-                  <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>轮数</Text>
-                  <SegmentTabs
-                    size='sm'
-                    className='w-[216px]'
-                    value={String(roundsCount)}
-                    onChange={(v) => setRoundsCount(Number(v))}
-                    options={[3, 4, 5, 6].map((r) => ({ key: String(r), label: `${r}轮` }))}
-                  />
-                </View>
-
-                <View className='px-4 py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
-                  <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>名称</Text>
-                  <Input
-                    value={title}
-                    maxlength={24}
-                    cursorSpacing={96}
-                    onInput={(e) => setTitle(e.detail.value)}
-                    placeholder='赛事名称（选填）'
-                    className='flex-1 min-w-0 h-[34px] text-right text-[14px] text-court-ink'
-                  />
-                </View>
-
-                <View className='px-4 py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
+                <View className='py-2.5 border-t border-court-line/70 flex items-center justify-between gap-3'>
                   <Text className='text-[14px] font-medium text-court-ink'>混双均衡</Text>
                   <ToggleSwitch checked={preferMixedDoubles} onChange={setPreferMixedDoubles} />
                 </View>
               </>
             )}
-          </SurfaceCard>
+          </View>
 
-          <SurfaceCard className='overflow-hidden'>
-            {MATCH_MODES.map((m, idx) => {
-              const ModeIcon = idx === 0 ? Shuffle : idx === 1 ? Users : Swords;
-              return (
-                <View
-                  key={m.key}
-                  className={`px-4 py-3.5 flex items-center justify-between gap-3 ${
-                    idx > 0 ? 'border-t border-court-line/70' : ''
-                  }`}
-                >
-                  <View className='flex items-center gap-3 min-w-0 flex-1'>
-                    <View
-                      className={`w-10 h-10 rounded-[13px] flex items-center justify-center flex-shrink-0 ${
-                        idx === 0 ? 'bg-brand-50 border border-brand-200/60' : 'bg-court-soft'
-                      }`}
-                    >
-                      <ModeIcon
-                        size={18}
-                        color={idx === 0 ? '#059669' : '#4B5563'}
-                        strokeWidth={1.85}
-                      />
-                    </View>
-                    <View className='min-w-0 flex-1'>
-                      <Text className='block text-[15px] font-bold text-court-ink'>{m.name}</Text>
-                      <Text className='block mt-0.5 text-[12px] text-court-muted'>{m.tag}</Text>
-                    </View>
-                  </View>
-                  <AppButton
-                    variant={idx === 0 ? 'primary' : 'secondary'}
-                    size='md'
-                    disabled={creating}
-                    primaryCta={idx === 0}
-                    className='flex-shrink-0 !px-5 !text-[13px]'
-                    onClick={() => handleCreate(m.key)}
-                  >
-                    去发起
-                  </AppButton>
-                </View>
-              );
-            })}
-          </SurfaceCard>
-        </View>
+          {/* 实时规模摘要 */}
+          <View className='px-3.5 py-2.5 rounded-control bg-court-soft/80 flex items-center justify-between gap-2'>
+            <Text className='text-[12px] font-semibold text-court-body tabular-nums'>
+              {summaryText}
+            </Text>
+            <Text className='text-[11px] font-medium text-brand-600 whitespace-nowrap'>
+              {MODE_LABELS[mode]}
+            </Text>
+          </View>
+
+          {/* 唯一主 CTA */}
+          <AppButton
+            variant='primary'
+            size='lg'
+            block
+            primaryCta
+            loading={creating}
+            onClick={() => void handleCreate(mode)}
+          >
+            创建球局
+          </AppButton>
+        </SurfaceCard>
       </View>
       {!embedded && <FloatingTabBar />}
     </View>

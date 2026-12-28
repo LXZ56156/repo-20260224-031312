@@ -133,7 +133,7 @@ async function main() {
       assert(await page.getByText('15分').isVisible(), '15-point option should be visible');
       await page.getByText('15分', { exact: true }).click();
       await page.waitForTimeout(150);
-      await page.getByText('去发起', { exact: true }).first().click();
+      await page.getByText('创建球局', { exact: true }).first().click();
       await page.waitForTimeout(400);
       assert(await page.getByText('生成排阵开赛').isVisible(), 'Should navigate to Lobby');
     });
@@ -238,14 +238,19 @@ async function main() {
       await page.getByText('全部历史', { exact: true }).click();
       await page.waitForTimeout(200);
 
-      await page.getByText('详情 →').first().click();
+      await page.getByText('周日午后').first().click();
       await page.waitForTimeout(400);
       assert(await page.getByText('完赛领奖台').isVisible(), 'History detail podium visible');
 
       await page.getByText('生成战报图', { exact: true }).click();
       await page.waitForTimeout(300);
       assert(await page.getByText('高清战报长图预览', { exact: true }).isVisible(), 'Poster modal should open');
-      await page.getByText('完成', { exact: true }).click();
+      // Close modal via top-right close button or backdrop
+      await page.keyboard.press('Escape').catch(() => {});
+      const modalBackdrop = page.locator('.fixed.inset-0').first();
+      if (await modalBackdrop.isVisible()) {
+        await modalBackdrop.click({ position: { x: 10, y: 10 } });
+      }
       await page.waitForTimeout(150);
 
       await page.getByText('一键再来一局', { exact: true }).click();

@@ -20,6 +20,60 @@ export interface WaterBalanceRow {
   losses: number;
 }
 
+export interface WaterSettlementTransfer {
+  from: string;
+  to: string;
+  bottles: number;
+}
+
+/**
+ * 最小交易笔数贪心匹配：负净额最大者优先买给正净额最大者
+ */
+export function computeWaterSettlementPlan(
+  balances: WaterBalanceRow[]
+): WaterSettlementTransfer[] {
+  if (!Array.isArray(balances) || balances.length === 0) return [];
+
+  const debtors: Array<{ name: string; amount: number }> = [];
+  const creditors: Array<{ name: string; amount: number }> = [];
+
+  for (const row of balances) {
+    const net = Math.trunc(Number(row.netBottles) || 0);
+    if (net < 0) {
+      debtors.push({ name: row.name, amount: -net });
+    } else if (net > 0) {
+      creditors.push({ name: row.name, amount: net });
+    }
+  }
+
+  const transfers: WaterSettlementTransfer[] = [];
+
+  while (debtors.length > 0 && creditors.length > 0) {
+    debtors.sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'zh-CN'));
+    creditors.sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'zh-CN'));
+
+    const debtor = debtors[0];
+    const creditor = creditors[0];
+    const bottles = Math.min(debtor.amount, creditor.amount);
+
+    if (bottles > 0) {
+      transfers.push({
+        from: debtor.name,
+        to: creditor.name,
+        bottles
+      });
+    }
+
+    debtor.amount -= bottles;
+    creditor.amount -= bottles;
+
+    if (debtor.amount <= 0) debtors.shift();
+    if (creditor.amount <= 0) creditors.shift();
+  }
+
+  return transfers;
+}
+
 /**
  * 独立打水零和记账计算引擎：
  * - 每笔记录 winners 每人 +stake，losers 每人 -stake（支持 1v1 / 2v2）
@@ -80,5 +134,14 @@ export function buildWaterSettlementText(
     lines.push(`${r.name}：${sign} ${unitLabel}（${r.wins}胜${r.losses}负）`);
   }
   lines.push('（娱乐记账，请球友自行结算）');
+
+  const plan = computeWaterSettlementPlan(rows);
+  if (plan.length > 0) {
+    lines.push('结清建议：');
+    for (const item of plan) {
+      lines.push(`${item.from} → ${item.to}：${item.bottles}瓶`);
+    }
+  }
+
   return lines.join('\n');
 }

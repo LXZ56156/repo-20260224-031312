@@ -1,6 +1,7 @@
 export interface AAParticipantInput {
   id: string;
   name: string;
+  gender?: 'M' | 'F';
   weight?: number;
   adjustCents?: number;
 }
@@ -17,6 +18,7 @@ export interface AACalcInput {
 export interface AAParticipantResult {
   id: string;
   name: string;
+  gender?: 'M' | 'F';
   weight: number;
   adjustCents: number;
   shareCents: number;
@@ -91,12 +93,14 @@ export function calculateAA(input: AACalcInput = {}): AACalcResult {
       ? input.participants.map((p, idx) => ({
           id: String(p.id || `p_${idx + 1}`),
           name: String(p.name || '').trim() || `球友${idx + 1}`,
+          gender: p.gender,
           weight: typeof p.weight === 'number' && Number.isFinite(p.weight) && p.weight >= 0 ? p.weight : 1,
           adjustCents: typeof p.adjustCents === 'number' && Number.isFinite(p.adjustCents) ? Math.round(p.adjustCents) : 0
         }))
       : Array.from({ length: Math.max(0, Math.min(60, Math.floor(Number(input.anonymousCount) || 0))) }, (_, idx) => ({
           id: `p_${idx + 1}`,
           name: `球友${idx + 1}`,
+          gender: undefined as 'M' | 'F' | undefined,
           weight: 1,
           adjustCents: 0
         }));
@@ -137,6 +141,7 @@ export function calculateAA(input: AACalcInput = {}): AACalcResult {
     return {
       id: m.id,
       name: m.name,
+      ...(m.gender ? { gender: m.gender } : {}),
       weight: m.weight,
       adjustCents: m.adjustCents,
       shareCents,
@@ -180,6 +185,63 @@ export function calculateAA(input: AACalcInput = {}): AACalcResult {
   };
 }
 
+export function applyGenderDiscount(
+  participants: AAParticipantInput[],
+  gender: 'M' | 'F',
+  mode: 'adjust' | 'weight',
+  value: number
+): AAParticipantInput[] {
+  if (!Array.isArray(participants)) return [];
+  if (mode === 'adjust') {
+    const adjustCents = Number.isFinite(value) ? Math.round(value * 100) : 0;
+    return participants.map((p) => ({
+      ...p,
+      adjustCents: p.gender === gender ? adjustCents : 0
+    }));
+  }
+  const weight = Number.isFinite(value) && value >= 0 ? value : 1;
+  return participants.map((p) => ({
+    ...p,
+    weight: p.gender === gender ? weight : 1
+  }));
+}
+
+export function resetParticipantsEven(participants: AAParticipantInput[]): AAParticipantInput[] {
+  if (!Array.isArray(participants)) return [];
+  return participants.map((p) => ({
+    ...p,
+    weight: 1,
+    adjustCents: 0
+  }));
+}
+
+export function computeShuttleCostYuan(count: number, unitPriceYuan: number): number {
+  if (
+    !Number.isFinite(count) ||
+    !Number.isFinite(unitPriceYuan) ||
+    count <= 0 ||
+    unitPriceYuan <= 0
+  ) {
+    return 0;
+  }
+  return Math.round(count * unitPriceYuan * 100) / 100;
+}
+
+function formatParticipantLineSuffix(item: AAParticipantResult): string {
+  const tags: string[] = [];
+  if (item.isPayer) {
+    tags.push(`垫付人，应收 ¥${formatCents(Math.max(0, item.netCents))}`);
+  }
+  if (item.weight !== 1) {
+    tags.push(`权重 ${item.weight}`);
+  }
+  if (item.adjustCents !== 0) {
+    const sign = item.adjustCents > 0 ? '+' : '-';
+    tags.push(`调整 ${sign}¥${formatCents(Math.abs(item.adjustCents))}`);
+  }
+  return tags.length > 0 ? `（${tags.join('，')}）` : '';
+}
+
 export function buildBillText(result: AACalcResult, title = '羽球 AA 账单'): string {
   if (!result.ok) return '';
   const lines = [`【${title}】`, `总费用：¥${result.totalText}（${result.memberCount}人）`];
@@ -192,10 +254,51 @@ export function buildBillText(result: AACalcResult, title = '羽球 AA 账单'):
     lines.push(`垫付人：${result.payerName}（垫付 ¥${result.totalText}，净应收 ¥${result.payerReceivableText}）`);
   }
   lines.push('--- 分摊明细 ---');
-  result.items.forEach((item, idx) => {
-    const suffix = item.isPayer ? `（垫付人，应收 ¥${formatCents(Math.max(0, item.netCents))}）` : '';
-    lines.push(`${idx + 1}. ${item.name}：¥${item.shareText}${suffix}`);
-  });
+
+  const isPlainParticipant = (item: AAParticipantResult) =>
+    !item.isPayer && item.weight === 1 && item.adjustCents === 0;
+
+  const plainGroups = new Map<number, AAParticipantResult[]>();
+  for (const item of result.items) {
+    if (!isPlainParticipant(item)) continue;
+    const list = plainGroups.get(item.netCents) || [];
+    list.push(item);
+    plainGroups.set(item.netCents, list);
+  }
+
+  const collapsedNetKeys = new Set<number>();
+  for (const [netCents, group] of plainGroups.entries()) {
+    if (group.length >= 4) {
+      collapsedNetKeys.add(netCents);
+    }
+  }
+
+  if (collapsedNetKeys.size === 0) {
+    result.items.forEach((item, idx) => {
+      lines.push(`${idx + 1}. ${item.name}：¥${item.shareText}${formatParticipantLineSuffix(item)}`);
+    });
+  } else {
+    const payerItems = result.items.filter((item) => item.isPayer);
+    for (const item of payerItems) {
+      lines.push(`${item.name}：¥${item.shareText}${formatParticipantLineSuffix(item)}`);
+    }
+
+    const emittedGroups = new Set<number>();
+    for (const item of result.items) {
+      if (item.isPayer) continue;
+      if (isPlainParticipant(item) && collapsedNetKeys.has(item.netCents)) {
+        if (emittedGroups.has(item.netCents)) continue;
+        emittedGroups.add(item.netCents);
+        const group = plainGroups.get(item.netCents)!;
+        lines.push(
+          `标准分摊 ¥${group[0].shareText}（${group.length}人）：${group.map((g) => g.name).join('、')}`
+        );
+      } else {
+        lines.push(`${item.name}：¥${item.shareText}${formatParticipantLineSuffix(item)}`);
+      }
+    }
+  }
+
   lines.push('注：仅作 AA 计算提示，不含代收款。');
   return lines.join('\n');
 }

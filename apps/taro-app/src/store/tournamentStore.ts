@@ -436,6 +436,7 @@ export const tournamentStore = {
     courtCount?: number;
     pointsPerGame?: 11 | 15 | 21;
     roundsCount?: number;
+    preferMixedDoubles?: boolean;
   }): void {
     setState((prev) => ({
       ...prev,
@@ -449,6 +450,10 @@ export const tournamentStore = {
         patch.roundsCount !== undefined
           ? Math.max(1, Math.min(12, patch.roundsCount))
           : prev.roundsCount,
+      preferMixedDoubles:
+        patch.preferMixedDoubles !== undefined
+          ? Boolean(patch.preferMixedDoubles)
+          : prev.preferMixedDoubles,
       updatedAt: Date.now()
     }));
   },
@@ -688,6 +693,31 @@ export const tournamentStore = {
       const next = [...prev.players];
       const moved = next.splice(1, 1)[0];
       next.push(moved);
+      return {
+        ...prev,
+        players: next,
+        updatedAt: Date.now()
+      };
+    });
+  },
+
+  swapPlayerPositions(indexA: number, indexB: number): void {
+    setState((prev) => {
+      if (
+        !Number.isInteger(indexA) ||
+        !Number.isInteger(indexB) ||
+        indexA === indexB ||
+        indexA < 0 ||
+        indexB < 0 ||
+        indexA >= prev.players.length ||
+        indexB >= prev.players.length
+      ) {
+        return prev;
+      }
+      const next = [...prev.players];
+      const temp = next[indexA];
+      next[indexA] = next[indexB];
+      next[indexB] = temp;
       return {
         ...prev,
         players: next,

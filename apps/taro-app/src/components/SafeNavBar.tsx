@@ -58,7 +58,7 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
           >
             {showBack && (
               <View
-                className='w-9 h-9 -ml-1 rounded-full ios-glass-pill flex items-center justify-center active:scale-90 transition-transform flex-shrink-0'
+                className='w-10 h-10 -ml-1.5 rounded-full ios-glass-pill flex items-center justify-center tap-pill flex-shrink-0'
                 onClick={handleBack}
               >
                 <ChevronLeft size={20} color='#111315' strokeWidth={2} />

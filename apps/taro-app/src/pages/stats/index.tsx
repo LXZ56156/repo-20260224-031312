@@ -8,14 +8,18 @@ import Taro, {
 } from '@tarojs/taro';
 import {
   Award,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Flame,
   MessageSquare,
+  Shield,
   Swords,
   Trash2,
   TrendingUp,
   Trophy,
-  UserPen
+  UserPen,
+  Zap
 } from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -23,6 +27,8 @@ import { FloatingTabBar } from '@/components/FloatingTabBar';
 import { GenderBadge } from '@/components/GenderBadge';
 import {
   AppButton,
+  ModalSheet,
+  PillTag,
   PlayerAvatar,
   SectionHeader,
   SegmentTabs,
@@ -102,6 +108,7 @@ export function StatsTabView({
     userProfile.nickName || (h5 ? '林子轩' : '')
   );
   const [loading, setLoading] = useState(true);
+  const [recentExpanded, setRecentExpanded] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [draftName, setDraftName] = useState(userProfile.nickName);
   const [draftGender, setDraftGender] = useState<'male' | 'female'>(
@@ -149,7 +156,6 @@ export function StatsTabView({
     mountedRef.current = true;
   }, [loadData]);
 
-  // 3-Tab 保活自动刷新：切回「我的」Tab 或 refreshNonce 递增时静默刷新
   useEffect(() => {
     const becameActive = !prevActiveRef.current && active;
     const nonceChanged = mountedRef.current && prevNonceRef.current !== refreshNonce;
@@ -160,7 +166,6 @@ export function StatsTabView({
     }
   }, [active, refreshNonce, loadData]);
 
-  // 独立路由访问带 ?editProfile=1 时自动展开名片编辑区
   useEffect(() => {
     if (embedded || autoOpenedEditRef.current) return;
     if (router.params?.editProfile === '1') {
@@ -172,7 +177,6 @@ export function StatsTabView({
     }
   }, [embedded, router.params?.editProfile, userProfile.nickName, userProfile.gender, userProfile.avatar]);
 
-  // 解析 cloud:// 头像临时 HTTPS 链接
   useEffect(() => {
     const pending: string[] = [];
     for (const candidate of [userProfile.avatar, draftAvatar]) {
@@ -313,17 +317,26 @@ export function StatsTabView({
     return history.filter((snap) => snap.finishedAt >= cutoff);
   }, [history, windowType]);
 
+  // 始终将当前用户昵称置顶在第一位
   const playerCandidates = useMemo(() => {
-    const names = new Set<string>();
-    if (userProfile.nickName?.trim()) {
-      names.add(userProfile.nickName.trim());
+    const myNick = String(userProfile.nickName || '').trim();
+    const result: string[] = [];
+    const seen = new Set<string>();
+    if (myNick) {
+      result.push(myNick);
+      seen.add(myNick.toLowerCase());
     }
     for (const snap of history) {
       for (const p of snap.players) {
-        if (p.name?.trim()) names.add(p.name.trim());
+        const clean = String(p.name || '').trim();
+        const key = clean.toLowerCase();
+        if (clean && !seen.has(key)) {
+          seen.add(key);
+          result.push(clean);
+        }
       }
     }
-    return Array.from(names);
+    return result;
   }, [history, userProfile.nickName]);
 
   const genderByName = useMemo(() => {
@@ -355,13 +368,14 @@ export function StatsTabView({
     return key ? genderByName.get(key) : undefined;
   }, [selectedPlayer, genderByName]);
 
+  const myNickName = String(userProfile.nickName || '').trim();
+
   const isViewingSelf = useMemo(() => {
-    const myNick = String(userProfile.nickName || '').trim().toLowerCase();
+    const myNick = myNickName.toLowerCase();
     const cur = String(selectedPlayer || '').trim().toLowerCase();
-    if (!cur) return true;
-    if (!myNick) return true;
+    if (!cur || !myNick) return true;
     return cur === myNick;
-  }, [selectedPlayer, userProfile.nickName]);
+  }, [selectedPlayer, myNickName]);
 
   const openid = profileStore.getOpenId();
 
@@ -399,6 +413,9 @@ export function StatsTabView({
     Taro.navigateTo({ url: `/pages/history-detail/index?id=${encodeURIComponent(id)}` });
   };
 
+  const hasInsights = Boolean(stats.topRival || stats.clutchWins > 0);
+  const recentTop10 = useMemo(() => stats.recentMatches.slice(0, 10), [stats.recentMatches]);
+
   return (
     <View className='min-h-screen bg-court-bg pb-32'>
       <SafeNavBar title='我的' />
@@ -421,28 +438,20 @@ export function StatsTabView({
             className='w-full whitespace-nowrap no-scrollbar scroll-fade-right'
           >
             <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5'>
-              {playerCandidates.map((name) => {
-                const isSelected = selectedPlayer === name;
-                return (
-                  <View
-                    key={name}
-                    onClick={() => setSelectedPlayer(name)}
-                    className={`px-3.5 py-1.5 rounded-full flex-shrink-0 tap-pill ${
-                      isSelected
-                        ? 'bg-brand-500 text-white shadow-card'
-                        : 'ios-glass-pill text-court-body'
-                    }`}
-                  >
-                    <Text
-                      className={`text-[12px] font-semibold whitespace-nowrap ${
-                        isSelected ? 'text-white' : 'text-court-body'
-                      }`}
-                    >
-                      {name}
-                    </Text>
-                  </View>
-                );
-              })}
+              {playerCandidates.map((name) => (
+                <PillTag
+                  key={name}
+                  size='sm'
+                  tone='default'
+                  active={selectedPlayer === name}
+                  onClick={() => {
+                    setSelectedPlayer(name);
+                    setRecentExpanded(false);
+                  }}
+                >
+                  {name}
+                </PillTag>
+              ))}
             </View>
           </ScrollView>
         )}
@@ -478,14 +487,26 @@ export function StatsTabView({
                 </View>
               </View>
             </View>
-            <View
-              onClick={handleOpenProfileEditor}
-              className='px-3 py-1.5 rounded-full bg-court-soft border border-black/[0.04] inline-flex items-center gap-1 flex-shrink-0 active:scale-95 transition-transform'
-            >
-              <UserPen size={12} color='#111315' strokeWidth={1.85} />
-              <Text className='text-[12px] font-semibold text-court-ink whitespace-nowrap'>
-                {editingProfile ? '收起' : '名片'}
-              </Text>
+
+            <View className='flex items-center gap-1.5 flex-shrink-0'>
+              {!isViewingSelf && myNickName && (
+                <PillTag
+                  size='sm'
+                  tone='brand'
+                  onClick={() => {
+                    setSelectedPlayer(myNickName);
+                    setRecentExpanded(false);
+                  }}
+                >
+                  回到我
+                </PillTag>
+              )}
+              <PillTag size='sm' tone='muted' onClick={handleOpenProfileEditor}>
+                <UserPen size={12} color='#111315' strokeWidth={1.85} />
+                <Text className='leading-none text-court-ink whitespace-nowrap'>
+                  {editingProfile ? '收起' : '名片'}
+                </Text>
+              </PillTag>
             </View>
           </View>
 
@@ -510,7 +531,7 @@ export function StatsTabView({
                     onClick={() =>
                       Taro.showToast({ title: '请在微信端选择头像', icon: 'none' })
                     }
-                    className='h-[36px] px-3.5 rounded-full bg-white border border-black/[0.06] inline-flex items-center justify-center active:scale-95 transition-transform'
+                    className='h-[36px] px-3.5 rounded-full bg-white border border-black/[0.06] inline-flex items-center justify-center tap-pill'
                   >
                     <Text className='text-[12px] font-semibold text-court-ink whitespace-nowrap'>
                       选择头像
@@ -532,14 +553,16 @@ export function StatsTabView({
                 )}
               </View>
 
-              <Input
-                value={draftName}
-                maxlength={20}
-                cursorSpacing={96}
-                onInput={(e) => setDraftName(e.detail.value)}
-                placeholder='输入球友昵称'
-                className='h-[40px] px-3 rounded-control bg-white text-court-ink text-[14px]'
-              />
+              <View className='input-shell bg-white h-[40px] px-3 flex items-center'>
+                <Input
+                  value={draftName}
+                  maxlength={20}
+                  cursorSpacing={96}
+                  onInput={(e) => setDraftName(e.detail.value)}
+                  placeholder='输入球友昵称'
+                  className='w-full h-full text-court-ink text-[14px]'
+                />
+              </View>
 
               <View className='flex items-center justify-between gap-2 pt-0.5'>
                 <View className='flex items-center gap-2'>
@@ -549,7 +572,7 @@ export function StatsTabView({
                       <View
                         key={g}
                         onClick={() => setDraftGender(g)}
-                        className={`h-[44px] px-4 rounded-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors active:scale-95 ${
+                        className={`h-[44px] px-4 rounded-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors tap-pill ${
                           isSelected
                             ? g === 'male'
                               ? 'bg-accent-blue text-white'
@@ -567,7 +590,7 @@ export function StatsTabView({
                           }`}
                         />
                         <Text
-                          className={`text-[13px] font-semibold ${
+                          className={`text-[13px] font-semibold leading-none ${
                             isSelected ? 'text-white' : 'text-court-body'
                           }`}
                         >
@@ -579,7 +602,8 @@ export function StatsTabView({
                 </View>
                 <AppButton
                   size='md'
-                  disabled={savingProfile || uploadingAvatar}
+                  loading={savingProfile}
+                  disabled={uploadingAvatar}
                   onClick={handleSaveProfile}
                 >
                   {savingProfile ? '保存中...' : '保存'}
@@ -591,15 +615,15 @@ export function StatsTabView({
           <View className='mt-6 flex items-end justify-between gap-3'>
             <View>
               <Text className='block text-[12px] font-medium text-court-muted'>综合胜率</Text>
-              <View className='mt-1.5'>
+              <View className='mt-2'>
                 <Text
-                  className={`block text-[48px] font-black tabular-nums tracking-tight ${winRateColorClass}`}
+                  className={`block text-[48px] leading-none font-black tabular-nums tracking-tight ${winRateColorClass}`}
                 >
                   {winPct}%
                 </Text>
               </View>
             </View>
-            <View className='flex items-center gap-5 text-right pb-1'>
+            <View className='flex items-center gap-5 text-right pb-0.5'>
               <View>
                 <Text className='block text-[11px] text-court-muted'>胜 / 负</Text>
                 <Text className='block text-[17px] font-bold text-court-ink tabular-nums mt-0.5'>
@@ -619,43 +643,121 @@ export function StatsTabView({
             </View>
           </View>
 
+          {/* Apple Fitness 风格「近 10 场」可展开明细 */}
           <View className='mt-5 pt-4 border-t border-court-line/70'>
-            <View className='flex items-center justify-between text-[11px] text-court-muted mb-2.5'>
-              <Text className='text-[11px] text-court-muted'>近 10 场</Text>
-              <Text className='text-[11px] tabular-nums text-court-ink font-semibold'>
-                {stats.last10.wins}胜 {stats.last10.losses}负
-              </Text>
+            <View
+              onClick={() => {
+                if (recentTop10.length > 0) setRecentExpanded((prev) => !prev);
+              }}
+              className='flex items-center justify-between mb-2.5'
+            >
+              <Text className='text-[12px] font-medium text-court-muted'>近 10 场</Text>
+              <View className='flex items-center gap-1'>
+                <Text className='text-[12px] tabular-nums text-court-ink font-semibold'>
+                  {stats.last10.wins}胜 {stats.last10.losses}负
+                </Text>
+                {recentTop10.length > 0 &&
+                  (recentExpanded ? (
+                    <ChevronUp size={14} color='#6B7280' strokeWidth={2} />
+                  ) : (
+                    <ChevronDown size={14} color='#6B7280' strokeWidth={2} />
+                  ))}
+              </View>
             </View>
-            <View className='flex items-center gap-1.5'>
+
+            <View
+              onClick={() => {
+                if (recentTop10.length > 0) setRecentExpanded((prev) => !prev);
+              }}
+              className='flex items-center gap-1.5'
+            >
               {Array.from({ length: 10 }, (_, idx) => {
                 const res = stats.last10.results[idx];
+                const isLatest = idx === 0 && res !== undefined;
                 const cls =
                   res === true
-                    ? 'bg-brand-50 text-brand-600 border border-brand-200/70'
+                    ? isLatest
+                      ? 'bg-brand-500 text-white shadow-card'
+                      : 'bg-brand-500/85 text-white'
                     : res === false
-                    ? 'bg-rose-50 text-accent-rose border border-rose-200/70'
-                    : 'bg-court-soft text-court-muted/50';
+                    ? isLatest
+                      ? 'bg-rose-200 text-accent-rose shadow-card'
+                      : 'bg-rose-100 text-accent-rose'
+                    : 'bg-court-soft text-court-muted/45';
                 return (
                   <View
                     key={idx}
-                    className={`flex-1 h-[26px] rounded-control flex items-center justify-center ${cls}`}
+                    className={`flex-1 h-[24px] rounded-full flex items-center justify-center transition-transform ${cls} ${
+                      isLatest ? 'scale-[1.05]' : ''
+                    }`}
                   >
-                    <Text className='text-[11px] font-bold'>
+                    <Text className='text-[10px] font-bold leading-none'>
                       {res === true ? '胜' : res === false ? '负' : '·'}
                     </Text>
                   </View>
                 );
               })}
             </View>
+
+            {recentExpanded && recentTop10.length > 0 && (
+              <View className='sheet-up mt-3.5 pt-2 border-t border-court-line/60 flex flex-col'>
+                {recentTop10.map((m, idx) => {
+                  const isClutch = m.win && m.myScore - m.oppScore <= 2;
+                  const oppText = m.opponentNames.filter(Boolean).join(' / ');
+                  return (
+                    <View
+                      key={`${m.tournamentId}_${m.matchId}_${idx}`}
+                      className={`py-2 flex items-center justify-between gap-2 ${
+                        idx > 0 ? 'border-t border-court-line/50' : ''
+                      }`}
+                    >
+                      <View className='flex items-center gap-2 min-w-0 flex-1'>
+                        <View
+                          className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                            m.win ? 'bg-brand-500' : 'bg-accent-rose/70'
+                          }`}
+                        />
+                        <View className='min-w-0 flex-1'>
+                          <View className='flex items-center gap-1.5'>
+                            <Text className='text-[12px] font-semibold text-court-ink truncate'>
+                              {m.partnerName === '单打' ? '单打' : `搭档 ${m.partnerName}`}
+                            </Text>
+                            {isClutch && (
+                              <View className='px-1.5 py-0.5 rounded bg-amber-50 flex-shrink-0'>
+                                <Text className='text-[9px] font-bold text-accent-gold leading-none'>
+                                  险胜
+                                </Text>
+                              </View>
+                            )}
+                          </View>
+                          <Text className='block text-[11px] text-court-muted truncate mt-0.5'>
+                            vs {oppText}
+                          </Text>
+                        </View>
+                      </View>
+                      <Text
+                        className={`text-[13px] font-bold tabular-nums whitespace-nowrap flex-shrink-0 ${
+                          m.win ? 'text-brand-600' : 'text-court-muted'
+                        }`}
+                      >
+                        {m.myScore} : {m.oppScore}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
           </View>
         </SurfaceCard>
 
-        {/* 4 格 Bento 核心指标（带矢量微图标） */}
+        {/* 4 格 Bento 核心指标（统一微底托图标） */}
         <View className='grid grid-cols-2 gap-3'>
           <SurfaceCard className='px-4 py-3.5'>
             <View className='flex items-center justify-between'>
               <Text className='text-[12px] font-medium text-court-muted'>完赛球局</Text>
-              <Trophy size={15} color='#9CA3AF' strokeWidth={1.8} />
+              <View className='w-7 h-7 rounded-[9px] bg-court-soft flex items-center justify-center'>
+                <Trophy size={14} color='#6B7280' strokeWidth={1.85} />
+              </View>
             </View>
             <View className='mt-2 flex items-baseline gap-1'>
               <Text className='text-[26px] font-black text-court-ink tabular-nums tracking-tight'>
@@ -667,7 +769,9 @@ export function StatsTabView({
           <SurfaceCard className='px-4 py-3.5'>
             <View className='flex items-center justify-between'>
               <Text className='text-[12px] font-medium text-court-muted'>累计对局</Text>
-              <Swords size={15} color='#9CA3AF' strokeWidth={1.8} />
+              <View className='w-7 h-7 rounded-[9px] bg-court-soft flex items-center justify-center'>
+                <Swords size={14} color='#6B7280' strokeWidth={1.85} />
+              </View>
             </View>
             <View className='mt-2 flex items-baseline gap-1'>
               <Text className='text-[26px] font-black text-court-ink tabular-nums tracking-tight'>
@@ -679,11 +783,13 @@ export function StatsTabView({
           <SurfaceCard className='px-4 py-3.5'>
             <View className='flex items-center justify-between'>
               <Text className='text-[12px] font-medium text-court-muted'>场均净胜</Text>
-              <TrendingUp
-                size={15}
-                color={stats.avgPointDiff >= 0 ? '#059669' : '#E11D48'}
-                strokeWidth={1.8}
-              />
+              <View className='w-7 h-7 rounded-[9px] bg-court-soft flex items-center justify-center'>
+                <TrendingUp
+                  size={14}
+                  color={stats.avgPointDiff >= 0 ? '#059669' : '#E11D48'}
+                  strokeWidth={1.85}
+                />
+              </View>
             </View>
             <View className='mt-2 flex items-baseline gap-1'>
               <Text
@@ -705,7 +811,9 @@ export function StatsTabView({
           <SurfaceCard className='px-4 py-3.5'>
             <View className='flex items-center justify-between'>
               <Text className='text-[12px] font-medium text-court-muted'>最高连胜</Text>
-              <Flame size={15} color='#D97706' strokeWidth={1.8} />
+              <View className='w-7 h-7 rounded-[9px] bg-court-soft flex items-center justify-center'>
+                <Flame size={14} color='#D97706' strokeWidth={1.85} />
+              </View>
             </View>
             <View className='mt-2 flex items-baseline gap-1'>
               <Text className='text-[26px] font-black text-court-ink tabular-nums tracking-tight'>
@@ -779,6 +887,52 @@ export function StatsTabView({
           )}
         </SurfaceCard>
 
+        {/* 对局洞察：最难缠对手 & 险胜局（数据不足时优雅隐藏） */}
+        {hasInsights && (
+          <View
+            className={`grid gap-3 ${
+              stats.topRival && stats.clutchWins > 0 ? 'grid-cols-2' : 'grid-cols-1'
+            }`}
+          >
+            {stats.topRival && (
+              <SurfaceCard className='px-4 py-3.5 flex flex-col gap-2'>
+                <View className='flex items-center justify-between'>
+                  <Text className='text-[12px] font-medium text-court-muted'>最难缠对手</Text>
+                  <View className='w-7 h-7 rounded-[9px] bg-rose-50 flex items-center justify-center'>
+                    <Shield size={14} color='#E11D48' strokeWidth={1.85} />
+                  </View>
+                </View>
+                <Text className='block text-[17px] font-bold text-court-ink truncate'>
+                  {stats.topRival.name}
+                </Text>
+                <Text className='block text-[11px] font-semibold text-court-muted tabular-nums'>
+                  交手 {stats.topRival.games} 局 · 胜率{' '}
+                  {Math.round(stats.topRival.winRate * 100)}%
+                </Text>
+              </SurfaceCard>
+            )}
+            {stats.clutchWins > 0 && (
+              <SurfaceCard className='px-4 py-3.5 flex flex-col gap-2'>
+                <View className='flex items-center justify-between'>
+                  <Text className='text-[12px] font-medium text-court-muted'>险胜局</Text>
+                  <View className='w-7 h-7 rounded-[9px] bg-amber-50 flex items-center justify-center'>
+                    <Zap size={14} color='#D97706' strokeWidth={1.85} />
+                  </View>
+                </View>
+                <View className='flex items-baseline gap-1'>
+                  <Text className='text-[22px] font-black text-court-ink tabular-nums tracking-tight'>
+                    {stats.clutchWins}
+                  </Text>
+                  <Text className='text-[12px] font-semibold text-court-muted'>局</Text>
+                </View>
+                <Text className='block text-[11px] font-medium text-court-muted'>
+                  2 分以内险胜
+                </Text>
+              </SurfaceCard>
+            )}
+          </View>
+        )}
+
         {/* 历史完赛档案 · iOS Inset Grouped List */}
         <View className='flex flex-col gap-3'>
           <SectionHeader
@@ -797,7 +951,9 @@ export function StatsTabView({
                 {windowType === 'last_30_days' ? '近 30 天暂无完赛记录' : '还没有完赛球局记录'}
               </Text>
               {windowType === 'all' && (
-                <View
+                <PillTag
+                  size='sm'
+                  tone='brand'
                   onClick={() => {
                     if (embedded) {
                       tabBarStore.triggerSwitch(1);
@@ -807,12 +963,9 @@ export function StatsTabView({
                       Taro.reLaunch({ url: '/pages/home/index' });
                     }
                   }}
-                  className='px-3 py-1 rounded-full bg-brand-50 flex-shrink-0 tap-pill'
                 >
-                  <Text className='text-brand-700 text-[12px] font-semibold whitespace-nowrap'>
-                    去发起
-                  </Text>
-                </View>
+                  去发起
+                </PillTag>
               )}
             </SurfaceCard>
           ) : (
@@ -836,9 +989,7 @@ export function StatsTabView({
                       <Text className='whitespace-nowrap'>{snap.updatedAtLabel}</Text>
                     </View>
                   </View>
-                  <Text className='text-[12px] font-semibold text-brand-600 flex-shrink-0 whitespace-nowrap'>
-                    详情 →
-                  </Text>
+                  <ChevronRight size={15} color='#9CA3AF' strokeWidth={2} />
                 </View>
               ))}
             </SurfaceCard>
@@ -876,75 +1027,66 @@ export function StatsTabView({
         </SurfaceCard>
       </View>
 
-      {feedbackOpen && (
-        <View
-          onClick={() => setFeedbackOpen(false)}
-          className='fixed inset-0 z-50 bg-black/45 flex flex-col items-center justify-center p-5'
-        >
-          <View
-            onClick={(e) => e.stopPropagation()}
-            className='sheet-up w-full max-w-[340px] bg-white rounded-hero p-5 flex flex-col gap-3.5 shadow-elevated'
-          >
-            <Text className='block text-[16px] font-bold text-court-ink'>意见反馈</Text>
-            <View className='flex items-center gap-2'>
-              {FEEDBACK_CATEGORIES.map((cat) => {
-                const selected = feedbackCategory === cat;
-                return (
-                  <View
-                    key={cat}
-                    onClick={() => setFeedbackCategory(cat)}
-                    className={`px-3 py-1.5 rounded-full active:scale-95 transition-transform ${
-                      selected ? 'bg-brand-500 text-white' : 'bg-court-soft text-court-body'
-                    }`}
-                  >
-                    <Text
-                      className={`text-[12px] font-semibold whitespace-nowrap ${
-                        selected ? 'text-white' : 'text-court-body'
-                      }`}
-                    >
-                      {cat}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
+      <ModalSheet
+        open={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
+        title='意见反馈'
+        maxWidthClass='max-w-[340px]'
+      >
+        <View className='flex flex-col gap-3.5'>
+          <View className='flex items-center gap-2'>
+            {FEEDBACK_CATEGORIES.map((cat) => (
+              <PillTag
+                key={cat}
+                size='sm'
+                tone='brand'
+                active={feedbackCategory === cat}
+                onClick={() => setFeedbackCategory(cat)}
+              >
+                {cat}
+              </PillTag>
+            ))}
+          </View>
+          <View className='input-shell p-3 h-[104px]'>
             <Textarea
               value={feedbackContent}
               maxlength={300}
               cursorSpacing={96}
               onInput={(e) => setFeedbackContent(e.detail.value)}
               placeholder='描述你遇到的问题或希望新增的功能...'
-              className='w-full h-[104px] p-3 rounded-control bg-court-soft text-[13px] text-court-ink box-border'
+              className='w-full h-full text-[13px] text-court-ink box-border'
             />
+          </View>
+          <View className='input-shell h-[40px] px-3 flex items-center'>
             <Input
               value={feedbackContact}
               maxlength={60}
               cursorSpacing={96}
               onInput={(e) => setFeedbackContact(e.detail.value)}
               placeholder='微信号或邮箱（选填，便于回访）'
-              className='h-[40px] px-3 rounded-control bg-court-soft text-[13px] text-court-ink'
+              className='w-full h-full text-[13px] text-court-ink'
             />
-            <View className='flex items-center gap-2.5 pt-1'>
-              <AppButton
-                variant='ghost'
-                size='md'
-                className='flex-1'
-                onClick={() => setFeedbackOpen(false)}
-              >
-                取消
-              </AppButton>
-              <AppButton
-                size='md'
-                className='flex-1'
-                disabled={submittingFeedback}
-                onClick={handleSubmitFeedback}
-              >
-                {submittingFeedback ? '提交中...' : '提交反馈'}
-              </AppButton>
-            </View>
+          </View>
+          <View className='flex items-center gap-2.5 pt-1'>
+            <AppButton
+              variant='ghost'
+              size='md'
+              className='flex-1'
+              onClick={() => setFeedbackOpen(false)}
+            >
+              取消
+            </AppButton>
+            <AppButton
+              size='md'
+              className='flex-1'
+              loading={submittingFeedback}
+              onClick={handleSubmitFeedback}
+            >
+              {submittingFeedback ? '提交中...' : '提交反馈'}
+            </AppButton>
           </View>
         </View>
-      )}
+      </ModalSheet>
 
       {!embedded && <FloatingTabBar />}
     </View>

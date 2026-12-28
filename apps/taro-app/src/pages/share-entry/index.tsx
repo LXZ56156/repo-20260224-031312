@@ -1,11 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text } from '@tarojs/components';
+import { View, Text, Input } from '@tarojs/components';
 import Taro, { useRouter, useShareAppMessage, useShareTimeline } from '@tarojs/taro';
 import { Users, MapPin, Trophy, RefreshCw } from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
-import { AppButton, PlayerAvatar, SkeletonCard, SurfaceCard } from '@/components/ui';
+import {
+  AppButton,
+  PillTag,
+  PlayerAvatar,
+  SegmentTabs,
+  SkeletonCard,
+  SurfaceCard
+} from '@/components/ui';
 import { extractShareTournamentId } from '@/core/routeFallback';
-import { cloudJoinTournament, fetchTournamentDetail, isH5Preview } from '@/platform/cloud';
+import {
+  cloudJoinTournament,
+  cloudSaveUserProfile,
+  fetchTournamentDetail,
+  isH5Preview
+} from '@/platform/cloud';
 import { profileStore, useUserProfile } from '@/store/profileStore';
 import { tournamentStore, type ActiveTournamentState } from '@/store/tournamentStore';
 
@@ -46,8 +58,14 @@ export default function ShareEntryPage() {
   const [errorText, setErrorText] = useState('');
   const [detail, setDetail] = useState<ActiveTournamentState | null>(null);
   const [squadChoice, setSquadChoice] = useState<'A' | 'B'>('A');
+  const [quickNick, setQuickNick] = useState('');
+  const [quickGender, setQuickGender] = useState<'male' | 'female'>(
+    profile.gender === 'female' ? 'female' : 'male'
+  );
+  const [quickNickError, setQuickNickError] = useState('');
 
   const currentOpenId = String(profile.openid || profileStore.getOpenId() || '').trim();
+  const needsQuickProfile = !String(profile.nickName || '').trim();
 
   const loadTournament = useCallback(async () => {
     if (!tid) {
@@ -125,12 +143,47 @@ export default function ShareEntryPage() {
 
   const handleConfirmJoin = async () => {
     if (!detail || joining) return;
+
+    let effectiveNick = String(profile.nickName || '').trim();
+    let effectiveGender: 'male' | 'female' | 'unknown' = profile.gender || 'unknown';
+
+    if (needsQuickProfile) {
+      const cleanNick = quickNick.trim();
+      if (!cleanNick) {
+        setQuickNickError('请先填写球场昵称');
+        return;
+      }
+      const saved = profileStore.updateProfile({
+        nickName: cleanNick,
+        gender: quickGender,
+        avatar: profile.avatar || ''
+      });
+      if (!saved.ok) {
+        setQuickNickError(saved.error || '昵称格式无效');
+        return;
+      }
+      setQuickNickError('');
+      effectiveNick = cleanNick;
+      effectiveGender = quickGender;
+    }
+
     setJoining(true);
     try {
+      if (needsQuickProfile && !isH5Preview()) {
+        const cloudSaved = await cloudSaveUserProfile({
+          nickName: effectiveNick,
+          gender: quickGender,
+          avatar: profile.avatar || ''
+        });
+        if (cloudSaved.ok) {
+          profileStore.markCloudSynced();
+        }
+      }
+
       const res = await cloudJoinTournament({
         tournamentId: detail.id,
-        nickName: profile.nickName || '',
-        gender: profile.gender || 'unknown',
+        nickName: effectiveNick,
+        gender: effectiveGender,
         avatar: profile.avatar || '',
         ...(detail.mode === 'squad_doubles' ? { squadChoice } : {})
       });
@@ -144,17 +197,7 @@ export default function ShareEntryPage() {
       }
 
       if (res.code === 'PROFILE_MINIMUM_REQUIRED') {
-        const modal = await Taro.showModal({
-          title: '请先完善个人名片',
-          content: '加入球局前需在「我的」完善昵称与头像，方便球友识别与自动排阵。',
-          confirmText: '去完善',
-          cancelText: '稍后再说'
-        });
-        if (modal.confirm) {
-          Taro.navigateTo({ url: '/pages/stats/index?editProfile=1' }).catch(() => {
-            Taro.reLaunch({ url: '/pages/stats/index?editProfile=1' });
-          });
-        }
+        setQuickNickError('请先填写球场昵称');
         return;
       }
 
@@ -173,7 +216,7 @@ export default function ShareEntryPage() {
     <View className='min-h-screen bg-court-bg safe-bottom'>
       <SafeNavBar title='受邀入局' showBack={false} />
 
-      <View className='px-4 pt-4 pb-8 flex flex-col gap-4'>
+      <View className='px-5 pt-4 pb-8 flex flex-col gap-4'>
         {loading ? (
           <View className='flex flex-col gap-3'>
             <SkeletonCard variant='hero' />
@@ -204,17 +247,15 @@ export default function ShareEntryPage() {
         ) : (
           <SurfaceCard variant='hero-dark' className='p-5 flex flex-col gap-5 reveal'>
             <View className='flex items-center justify-between gap-2'>
-              <View className='inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-50 border border-brand-200/60'>
-                <Trophy size={13} color='#059669' strokeWidth={2} />
-                <Text className='text-[12px] font-semibold text-brand-700'>
+              <PillTag size='sm' tone='brand'>
+                <Trophy size={12} color='#059669' strokeWidth={2} />
+                <Text className='text-[12px] font-semibold text-brand-700 leading-none whitespace-nowrap'>
                   {detail.modeLabel}
                 </Text>
-              </View>
-              <View className='px-2.5 py-1 rounded-full bg-court-soft'>
-                <Text className='text-[11px] font-semibold text-court-muted'>
-                  报名中
-                </Text>
-              </View>
+              </PillTag>
+              <PillTag size='sm' tone='muted'>
+                报名中
+              </PillTag>
             </View>
 
             <View className='flex flex-col gap-2'>
@@ -239,28 +280,37 @@ export default function ShareEntryPage() {
 
             {detail.players.length > 0 && (
               <View className='rounded-control bg-court-soft/80 p-3.5 flex flex-col gap-2.5'>
-                <Text className='block text-[12px] font-semibold text-court-muted'>
-                  已报名球友
-                </Text>
-                <View className='flex flex-wrap gap-2'>
-                  {detail.players.slice(0, 12).map((player) => (
-                    <View
-                      key={player.id}
-                      className='inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-court-line/80'
-                    >
-                      <PlayerAvatar
-                        name={player.name}
-                        gender={player.gender}
-                        size='xs'
-                      />
-                      <Text className='text-[12px] font-medium text-court-ink'>
-                        {player.name}
-                      </Text>
-                    </View>
-                  ))}
+                <View className='flex items-center justify-between'>
+                  <Text className='block text-[12px] font-semibold text-court-muted'>
+                    已报名球友
+                  </Text>
+                  <Text className='block text-[11px] font-semibold text-court-muted tabular-nums'>
+                    {detail.players.length} 人
+                  </Text>
+                </View>
+                <View className='flex flex-wrap gap-1.5'>
+                  {detail.players.slice(0, 12).map((player) => {
+                    const avatarUrl = (player as { avatar?: string }).avatar;
+                    return (
+                      <View
+                        key={player.id}
+                        className='inline-flex items-center gap-1.5 pl-1 pr-2.5 h-[32px] rounded-full bg-white shadow-card'
+                      >
+                        <PlayerAvatar
+                          name={player.name}
+                          gender={player.gender}
+                          size='xs'
+                          avatarUrl={avatarUrl}
+                        />
+                        <Text className='text-[12px] font-semibold text-court-ink leading-none whitespace-nowrap'>
+                          {player.name}
+                        </Text>
+                      </View>
+                    );
+                  })}
                   {detail.players.length > 12 && (
-                    <View className='inline-flex items-center px-2.5 py-1 rounded-full bg-white border border-court-line/80'>
-                      <Text className='text-[12px] font-medium text-court-muted tabular-nums'>
+                    <View className='inline-flex items-center px-3 h-[32px] rounded-full bg-white shadow-card'>
+                      <Text className='text-[12px] font-semibold text-court-muted tabular-nums leading-none whitespace-nowrap'>
                         +{detail.players.length - 12} 人
                       </Text>
                     </View>
@@ -317,13 +367,55 @@ export default function ShareEntryPage() {
               </View>
             )}
 
+            {needsQuickProfile && (
+              <View className='rounded-control bg-brand-50/75 border border-brand-200/60 p-3.5 flex flex-col gap-3'>
+                <View className='flex items-center justify-between gap-2'>
+                  <Text className='text-[13px] font-bold text-court-ink'>
+                    球场名片
+                  </Text>
+                  <SegmentTabs
+                    size='sm'
+                    className='w-[116px]'
+                    value={quickGender}
+                    onChange={setQuickGender}
+                    options={[
+                      { key: 'male', label: '男' },
+                      { key: 'female', label: '女' }
+                    ]}
+                  />
+                </View>
+                <View
+                  className={`input-shell h-[42px] px-3.5 flex items-center ${
+                    quickNickError ? 'input-shell-error' : ''
+                  }`}
+                >
+                  <Input
+                    value={quickNick}
+                    maxlength={16}
+                    cursorSpacing={96}
+                    onInput={(e) => {
+                      setQuickNick(e.detail.value);
+                      if (quickNickError) setQuickNickError('');
+                    }}
+                    placeholder='输入你的球场昵称'
+                    className='w-full h-full text-[14px] text-court-ink'
+                  />
+                </View>
+                {quickNickError ? (
+                  <Text className='block text-[12px] font-medium text-accent-rose'>
+                    {quickNickError}
+                  </Text>
+                ) : null}
+              </View>
+            )}
+
             <View className='flex flex-col gap-2.5 pt-1'>
               <AppButton
                 variant='primary'
                 block
                 size='lg'
                 primaryCta
-                disabled={joining}
+                loading={joining}
                 onClick={handleConfirmJoin}
               >
                 {joining ? '正在加入...' : '确认加入'}

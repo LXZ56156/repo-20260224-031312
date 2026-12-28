@@ -6,15 +6,18 @@ import Taro, {
   useShareAppMessage,
   useShareTimeline
 } from '@tarojs/taro';
+import { ArrowLeftRight, X } from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { GenderBadge } from '@/components/GenderBadge';
 import { SyncStatusBadge } from '@/components/SyncStatusBadge';
 import {
   AppButton,
+  PillTag,
   PlayerAvatar,
   SectionHeader,
   StickyActionBar,
-  SurfaceCard
+  SurfaceCard,
+  ToggleSwitch
 } from '@/components/ui';
 import {
   cycleGender,
@@ -24,7 +27,7 @@ import {
   type ParsedRosterEntry,
   type PlayerGender
 } from '@/core/rosterImport';
-import type { RosterPlayer } from '@/core/rotation';
+import { evaluateLobbyReadiness, type RosterPlayer } from '@/core/rotation';
 import { extractShareTournamentId } from '@/core/routeFallback';
 import { buildTournamentSharePayload } from '@/core/shareDefaults';
 import { buildInviteMessage } from '@/core/shareInvite';
@@ -49,6 +52,8 @@ type PlayerWithAvatar = RosterPlayer & { avatar?: string; avatarUrl?: string };
 
 const COURT_OPTIONS = [1, 2, 3, 4] as const;
 const POINT_OPTIONS: Array<11 | 15 | 21> = [11, 15, 21];
+const ROUND_OPTIONS = [3, 4, 5, 6] as const;
+const BATCH_DELIMITER_RE = /[,，、\r\n]/;
 
 function calcCloudMaxMatches(playerCount: number, mode: string): number {
   const n = Math.max(0, Math.floor(playerCount));
@@ -98,6 +103,8 @@ export default function LobbyPage() {
   const [editName, setEditName] = useState(tournament.name);
   const [editCourts, setEditCourts] = useState<number>(Math.max(1, Math.min(4, tournament.courtCount)));
   const [editPoints, setEditPoints] = useState<11 | 15 | 21>(tournament.pointsPerGame);
+  const [editRounds, setEditRounds] = useState<number>(Math.max(3, Math.min(6, tournament.roundsCount || 4)));
+  const [editPreferMixed, setEditPreferMixed] = useState<boolean>(tournament.preferMixedDoubles);
   const [savingSettings, setSavingSettings] = useState(false);
   const [uploadingDraft, setUploadingDraft] = useState(false);
   const [deletingDraft, setDeletingDraft] = useState(false);
@@ -106,6 +113,7 @@ export default function LobbyPage() {
   const [genderOverrides, setGenderOverrides] = useState<Record<string, PlayerGender>>({});
   const [quickName, setQuickName] = useState('');
   const [quickGender, setQuickGender] = useState<'male' | 'female'>('male');
+  const [swapIndex, setSwapIndex] = useState<number | null>(null);
   const [starting, setStarting] = useState(false);
   const [avatarUrlMap, setAvatarUrlMap] = useState<Record<string, string>>({});
 
@@ -157,6 +165,12 @@ export default function LobbyPage() {
     };
   }, [players]);
 
+  useEffect(() => {
+    if (swapIndex !== null && (swapIndex >= players.length || tournament.mode !== 'fixed_pair_rr' || !isDraft)) {
+      setSwapIndex(null);
+    }
+  }, [swapIndex, players.length, tournament.mode, isDraft]);
+
   const parsedEntries: ParsedRosterEntry[] = useMemo(() => {
     const existing = players.map((p) => p.name);
     return parseRosterText(rawText, existing).map((entry) => ({
@@ -172,6 +186,17 @@ export default function LobbyPage() {
 
   const rosterSummary = useMemo(() => summarizeGender(players), [players]);
   const previewSummary = useMemo(() => summarizeGender(validEntries), [validEntries]);
+
+  const readiness = useMemo(
+    () =>
+      evaluateLobbyReadiness(
+        players.length,
+        tournament.courtCount,
+        tournament.roundsCount,
+        tournament.mode
+      ),
+    [players.length, tournament.courtCount, tournament.roundsCount, tournament.mode]
+  );
 
   const squadCounts = useMemo(() => {
     let a = 0;
@@ -189,6 +214,8 @@ export default function LobbyPage() {
       setEditName(tournament.name);
       setEditCourts(Math.max(1, Math.min(4, tournament.courtCount)));
       setEditPoints(tournament.pointsPerGame);
+      setEditRounds(Math.max(3, Math.min(6, tournament.roundsCount || 4)));
+      setEditPreferMixed(tournament.preferMixedDoubles);
     }
     setSettingsOpen((v) => !v);
   };
@@ -199,7 +226,9 @@ export default function LobbyPage() {
     tournamentStore.updateDraftSettings({
       name: cleanName,
       courtCount: editCourts,
-      pointsPerGame: editPoints
+      pointsPerGame: editPoints,
+      roundsCount: editRounds,
+      preferMixedDoubles: editPreferMixed
     });
 
     const cloudId = tournamentStore.getState().cloudId;
@@ -373,6 +402,26 @@ export default function LobbyPage() {
       Taro.showToast({ title: '请输入球友昵称', icon: 'none' });
       return;
     }
+    if (BATCH_DELIMITER_RE.test(clean)) {
+      const normalized = clean.replace(/[,，、]+/g, '\n');
+      const existingNames = players.map((p) => p.name);
+      const parsed = parseRosterText(normalized, existingNames).filter((e) => !e.duplicate);
+      if (parsed.length === 0) {
+        Taro.showToast({ title: '球友均已在名单中', icon: 'none' });
+        return;
+      }
+      const payload = parsed.map((e) => ({ name: e.name, gender: e.gender }));
+      const added = tournamentStore.appendPlayers(payload);
+      if (added === 0) {
+        Taro.showToast({ title: '球友均已在名单中', icon: 'none' });
+        return;
+      }
+      setQuickName('');
+      Taro.showToast({ title: `已批量添加 ${added} 人`, icon: 'success' });
+      syncAddedPlayersToCloud(payload);
+      return;
+    }
+
     const payload = [{ name: clean, gender: quickGender }];
     const added = tournamentStore.appendPlayers(payload);
     if (added === 0) {
@@ -615,8 +664,24 @@ export default function LobbyPage() {
   const isFixedPairMode = tournament.mode === 'fixed_pair_rr';
   const pairCount = Math.floor(players.length / 2);
 
+  const handleSelectSwap = (idx: number) => {
+    if (!isFixedPairMode || !isDraft) return;
+    if (swapIndex === null) {
+      setSwapIndex(idx);
+      return;
+    }
+    if (swapIndex === idx) {
+      setSwapIndex(null);
+      return;
+    }
+    tournamentStore.swapPlayerPositions(swapIndex, idx);
+    setSwapIndex(null);
+    Taro.showToast({ title: '已互换搭档位置', icon: 'none' });
+  };
+
   const handleRemovePlayer = (playerId: string) => {
     if (!isDraft) return;
+    setSwapIndex(null);
     tournamentStore.removePlayer(playerId);
     const cloudId = tournamentStore.getState().cloudId;
     if (cloudId && !playerId.startsWith('p_')) {
@@ -689,7 +754,7 @@ export default function LobbyPage() {
   });
 
   return (
-    <View className='min-h-screen bg-court-bg pb-40'>
+    <View className='min-h-screen bg-court-bg pb-40 overflow-x-hidden'>
       <SafeNavBar title='赛事大厅' showBack />
 
       <View className='px-5 pt-3 flex flex-col gap-4'>
@@ -697,15 +762,17 @@ export default function LobbyPage() {
           <SurfaceCard className='px-3.5 py-2.5 flex items-center justify-between gap-2 border border-amber-200/70 bg-amber-50/70'>
             <View className='flex-1 min-w-0'>
               <Text className='text-[12px] font-semibold text-amber-800'>
-                当前为本地草稿，上传云端后可分享给球友报名
+                本地草稿 · 未上传
               </Text>
             </View>
-            <Text
+            <PillTag
+              active
+              tone='brand'
+              size='sm'
               onClick={handleUploadLocalDraft}
-              className='px-3 py-1 rounded-full bg-brand-500 text-white text-[11px] font-bold whitespace-nowrap flex-shrink-0 active:opacity-75'
             >
               {uploadingDraft ? '上传中...' : '上传云端'}
-            </Text>
+            </PillTag>
           </SurfaceCard>
         )}
 
@@ -721,21 +788,22 @@ export default function LobbyPage() {
                 {tournament.name}
               </Text>
               <Text className='block text-[12px] text-court-muted tabular-nums'>
-                {tournament.modeLabel} · {tournament.pointsPerGame}分制 · {tournament.courtCount} 片场地
+                {tournament.modeLabel} · {tournament.pointsPerGame}分制 · {tournament.courtCount} 片场地 · {tournament.roundsCount} 轮
               </Text>
             </View>
             <View className='flex flex-col items-end gap-1.5 flex-shrink-0'>
-              <Text
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${
+              <PillTag
+                size='sm'
+                tone={
                   tournament.status === 'running'
-                    ? 'bg-brand-50 text-brand-600 border border-brand-200/70'
+                    ? 'brand'
                     : tournament.status === 'finished'
-                    ? 'bg-court-soft text-court-muted'
-                    : 'bg-amber-50 text-accent-gold border border-amber-200/70'
-                }`}
+                    ? 'muted'
+                    : 'amber'
+                }
               >
                 {tournament.status === 'running' ? '进行中' : tournament.status === 'finished' ? '已完赛' : '待开赛'}
-              </Text>
+              </PillTag>
               <SyncStatusBadge status={tournament.syncStatus} message={tournament.syncMessage} />
             </View>
           </View>
@@ -755,27 +823,28 @@ export default function LobbyPage() {
                 <Text className='text-accent-gold font-bold'>待定 {rosterSummary.unknown}</Text>
               )}
             </View>
-            <View className='flex items-center gap-2 flex-shrink-0'>
+            <View className='flex items-center gap-1.5 flex-shrink-0'>
               {isDraft && (
-                <Text
+                <PillTag
+                  size='sm'
+                  tone={settingsOpen ? 'brand' : 'muted'}
+                  active={settingsOpen}
                   onClick={handleToggleSettings}
-                  className='px-2.5 py-1 rounded-full bg-court-soft text-court-body text-[11px] font-bold whitespace-nowrap active:opacity-75'
                 >
                   {settingsOpen ? '收起设置' : '修改设置'}
-                </Text>
+                </PillTag>
               )}
-              <Text
-                onClick={handleCopyInvite}
-                className='px-3 py-1 rounded-full bg-brand-50 border border-brand-200/70 text-brand-700 text-[11px] font-bold whitespace-nowrap active:opacity-75'
-              >
+              <PillTag size='sm' tone='brand' onClick={handleCopyInvite}>
                 邀请口令
-              </Text>
-              <Text
+              </PillTag>
+              <PillTag
+                size='sm'
+                tone={importOpen ? 'brand' : 'default'}
+                active={importOpen}
                 onClick={() => setImportOpen((v) => !v)}
-                className='text-[12px] font-bold text-brand-600 whitespace-nowrap active:opacity-70'
               >
                 {importOpen ? '收起导入' : '+ 批量导入'}
-              </Text>
+              </PillTag>
             </View>
           </View>
 
@@ -783,14 +852,16 @@ export default function LobbyPage() {
             <View className='pt-3.5 border-t border-court-line/70 flex flex-col gap-3 sheet-up'>
               <View className='flex flex-col gap-1.5'>
                 <Text className='text-[11px] font-bold text-court-muted'>球局名称</Text>
-                <Input
-                  value={editName}
-                  maxlength={32}
-                  cursorSpacing={96}
-                  onInput={(e) => setEditName(e.detail.value)}
-                  placeholder='输入球局名称'
-                  className='w-full h-[38px] px-3 rounded-control bg-court-soft text-[13px] font-semibold text-court-ink box-border'
-                />
+                <View className='input-shell px-3 h-[40px] flex items-center'>
+                  <Input
+                    value={editName}
+                    maxlength={32}
+                    cursorSpacing={96}
+                    onInput={(e) => setEditName(e.detail.value)}
+                    placeholder='输入球局名称'
+                    className='w-full h-full text-[13px] font-semibold text-court-ink'
+                  />
+                </View>
               </View>
 
               <View className='grid grid-cols-2 gap-3'>
@@ -807,7 +878,7 @@ export default function LobbyPage() {
                             : 'bg-court-soft text-court-body'
                         }`}
                       >
-                        <Text>{num}</Text>
+                        <Text className='leading-none'>{num}</Text>
                       </View>
                     ))}
                   </View>
@@ -826,10 +897,36 @@ export default function LobbyPage() {
                             : 'bg-court-soft text-court-body'
                         }`}
                       >
-                        <Text>{pts}</Text>
+                        <Text className='leading-none'>{pts}</Text>
                       </View>
                     ))}
                   </View>
+                </View>
+              </View>
+
+              <View className='grid grid-cols-2 gap-3 items-end'>
+                <View className='flex flex-col gap-1.5'>
+                  <Text className='text-[11px] font-bold text-court-muted'>轮数</Text>
+                  <View className='grid grid-cols-4 gap-1.5'>
+                    {ROUND_OPTIONS.map((r) => (
+                      <View
+                        key={r}
+                        onClick={() => setEditRounds(r)}
+                        className={`h-[32px] rounded-full flex items-center justify-center text-[12px] font-bold tabular-nums active:scale-95 transition-transform ${
+                          editRounds === r
+                            ? 'bg-brand-500 text-white'
+                            : 'bg-court-soft text-court-body'
+                        }`}
+                      >
+                        <Text className='leading-none'>{r}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+
+                <View className='h-[32px] flex items-center justify-between gap-2 px-1'>
+                  <Text className='text-[12px] font-bold text-court-ink'>混双均衡</Text>
+                  <ToggleSwitch checked={editPreferMixed} onChange={setEditPreferMixed} />
                 </View>
               </View>
 
@@ -837,7 +934,7 @@ export default function LobbyPage() {
                 <AppButton
                   variant='danger'
                   size='sm'
-                  disabled={deletingDraft}
+                  loading={deletingDraft}
                   onClick={handleDeleteTournament}
                 >
                   取消球局
@@ -846,10 +943,10 @@ export default function LobbyPage() {
                   variant='primary'
                   size='sm'
                   className='flex-1'
-                  disabled={savingSettings}
+                  loading={savingSettings}
                   onClick={handleSaveSettings}
                 >
-                  {savingSettings ? '保存中...' : '保存设置'}
+                  保存设置
                 </AppButton>
               </View>
             </View>
@@ -858,21 +955,14 @@ export default function LobbyPage() {
 
         {isSquadMode && (
           <SurfaceCard className='p-3.5 flex items-center justify-between gap-2'>
-            <View className='flex items-center gap-2.5 min-w-0 tabular-nums'>
-              <Text className='px-2.5 py-1 rounded-full bg-rose-50 text-accent-rose text-[12px] font-bold whitespace-nowrap'>
-                红队 {squadCounts.a} 人
-              </Text>
+            <View className='flex items-center gap-2 min-w-0 tabular-nums'>
+              <PillTag size='sm' tone='rose'>红队 {squadCounts.a} 人</PillTag>
               <Text className='text-[12px] font-extrabold text-court-muted'>VS</Text>
-              <Text className='px-2.5 py-1 rounded-full bg-accent-blueSoft text-accent-blue text-[12px] font-bold whitespace-nowrap'>
-                蓝队 {squadCounts.b} 人
-              </Text>
+              <PillTag size='sm' tone='blue'>蓝队 {squadCounts.b} 人</PillTag>
             </View>
-            <Text
-              onClick={handleAutoBalanceSquads}
-              className='px-3 py-1 rounded-full bg-court-soft text-[11px] font-bold text-court-ink whitespace-nowrap active:opacity-70'
-            >
+            <PillTag size='sm' tone='muted' onClick={handleAutoBalanceSquads}>
               一键均衡
-            </Text>
+            </PillTag>
           </SurfaceCard>
         )}
 
@@ -883,17 +973,19 @@ export default function LobbyPage() {
                 已编成 {pairCount} 组固定搭档
               </Text>
               {players.length % 2 === 1 && (
-                <Text className='px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold whitespace-nowrap'>
-                  1人待配对
-                </Text>
+                <PillTag size='sm' tone='amber'>1人待配对</PillTag>
               )}
             </View>
-            <Text
-              onClick={() => tournamentStore.rotatePairOrder()}
-              className='px-3 py-1 rounded-full bg-amber-50 text-[11px] font-bold text-amber-700 whitespace-nowrap active:opacity-70 flex-shrink-0'
+            <PillTag
+              size='sm'
+              tone='amber'
+              onClick={() => {
+                setSwapIndex(null);
+                tournamentStore.rotatePairOrder();
+              }}
             >
               轮换搭档
-            </Text>
+            </PillTag>
           </SurfaceCard>
         )}
 
@@ -902,25 +994,28 @@ export default function LobbyPage() {
           <SurfaceCard className='p-4 flex flex-col gap-3 sheet-up'>
             <View className='flex items-center justify-between gap-2'>
               <Text className='text-[15px] font-bold text-court-ink'>粘贴接龙导入</Text>
-              <Text
+              <PillTag
+                size='sm'
+                tone='brand'
                 onClick={() => {
                   setRawText(SAMPLE_WECHAT_RELAY);
                   setGenderOverrides({});
                 }}
-                className='text-[12px] font-semibold px-3 py-1 rounded-full bg-court-soft text-brand-600 whitespace-nowrap flex-shrink-0 active:opacity-70'
               >
                 填示例
-              </Text>
+              </PillTag>
             </View>
 
-            <Textarea
-              value={rawText}
-              cursorSpacing={96}
-              onInput={(e) => setRawText(e.detail.value)}
-              placeholder='粘贴微信群接龙名单'
-              maxlength={2000}
-              className='w-full h-[92px] p-3 rounded-control bg-court-soft resize-none text-[13px] text-court-ink leading-relaxed box-border'
-            />
+            <View className='input-shell p-3'>
+              <Textarea
+                value={rawText}
+                cursorSpacing={96}
+                onInput={(e) => setRawText(e.detail.value)}
+                placeholder='粘贴微信群接龙名单'
+                maxlength={2000}
+                className='w-full h-[92px] resize-none text-[13px] text-court-ink leading-relaxed box-border'
+              />
+            </View>
 
             {parsedEntries.length > 0 && (
               <View className='flex flex-col gap-2.5 pt-1'>
@@ -964,21 +1059,13 @@ export default function LobbyPage() {
 
                 {previewSummary.unknown > 0 && (
                   <View className='flex items-center gap-2 pt-0.5'>
-                    <Text className='text-[11px] text-court-muted'>待定快捷设置：</Text>
-                    <View
-                      onClick={() => handleBatchUnknown('male')}
-                      className='inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-accent-blueSoft text-accent-blue whitespace-nowrap active:opacity-70'
-                    >
-                      <View className='w-1.5 h-1.5 rounded-full bg-accent-blue' />
-                      <Text>全设男</Text>
-                    </View>
-                    <View
-                      onClick={() => handleBatchUnknown('female')}
-                      className='inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-accent-rose whitespace-nowrap active:opacity-70'
-                    >
-                      <View className='w-1.5 h-1.5 rounded-full bg-accent-rose' />
-                      <Text>全设女</Text>
-                    </View>
+                    <Text className='text-[11px] text-court-muted'>待定批量：</Text>
+                    <PillTag size='sm' tone='blue' onClick={() => handleBatchUnknown('male')}>
+                      全设男
+                    </PillTag>
+                    <PillTag size='sm' tone='rose' onClick={() => handleBatchUnknown('female')}>
+                      全设女
+                    </PillTag>
                   </View>
                 )}
               </View>
@@ -996,18 +1083,20 @@ export default function LobbyPage() {
           </SurfaceCard>
         )}
 
-        {/* 单人快加入口 */}
+        {/* 单人/逗号批量快加入口 */}
         <SurfaceCard className='px-3 py-2 flex items-center gap-2'>
-          <Input
-            value={quickName}
-            maxlength={16}
-            cursorSpacing={96}
-            confirmType='done'
-            onInput={(e) => setQuickName(e.detail.value)}
-            onConfirm={handleQuickAddPlayer}
-            placeholder='补录 1 位球友昵称'
-            className='flex-1 min-w-0 h-[36px] px-2.5 rounded-control bg-court-soft text-[13px] text-court-ink'
-          />
+          <View className='input-shell flex-1 min-w-0 h-[38px] px-3 flex items-center'>
+            <Input
+              value={quickName}
+              maxlength={120}
+              cursorSpacing={96}
+              confirmType='done'
+              onInput={(e) => setQuickName(e.detail.value)}
+              onConfirm={handleQuickAddPlayer}
+              placeholder='补录球友（支持逗号批量）'
+              className='w-full h-full text-[13px] text-court-ink'
+            />
+          </View>
           <View
             onClick={() => setQuickGender((g) => (g === 'male' ? 'female' : 'male'))}
             className={`w-[36px] h-[36px] rounded-full flex items-center justify-center text-[12px] font-bold flex-shrink-0 active:scale-95 transition-transform ${
@@ -1016,98 +1105,147 @@ export default function LobbyPage() {
                 : 'bg-rose-50 text-accent-rose'
             }`}
           >
-            <Text>{quickGender === 'male' ? '男' : '女'}</Text>
+            <Text className='leading-none'>{quickGender === 'male' ? '男' : '女'}</Text>
           </View>
-          <View
-            onClick={handleQuickAddPlayer}
-            className='h-[36px] px-3.5 rounded-full bg-brand-50 text-brand-700 flex items-center justify-center text-[12px] font-bold flex-shrink-0 whitespace-nowrap active:scale-95 transition-transform'
-          >
-            <Text>+ 加人</Text>
-          </View>
+          <PillTag size='md' tone='brand' onClick={handleQuickAddPlayer}>
+            + 加人
+          </PillTag>
         </SurfaceCard>
 
-        {/* 参赛名单 */}
-        <View className='flex flex-col gap-3 reveal reveal-2'>
+        {/* 参赛名单（单列 iOS Inset Grouped） */}
+        <View className='flex flex-col gap-2.5 reveal reveal-2'>
           <SectionHeader
             title='参赛名单'
             right={
-              <Text className='text-[11px] text-court-muted'>
-                {isSquadMode
-                  ? '点红/蓝切换'
-                  : isFixedPairMode
-                  ? '相邻为搭档'
-                  : '点性别切换'}
+              <Text className='text-[12px] font-semibold text-court-muted tabular-nums'>
+                {players.length} 人
               </Text>
             }
           />
 
-          <View className='grid grid-cols-2 gap-2.5'>
-            {players.map((p, idx) => {
-              const pairIndex = Math.floor(idx / 2) + 1;
-              const isSquadA = (p.squad ?? 'A') === 'A';
-              const rawAvatar = getRawPlayerAvatar(p);
-              const resolvedAvatar = rawAvatar ? avatarUrlMap[rawAvatar] || rawAvatar : undefined;
-              return (
-                <SurfaceCard key={p.id} className='p-2.5 flex flex-col gap-2'>
-                  <View className='flex items-center justify-between gap-1'>
-                    <View className='flex items-center gap-1.5 min-w-0 flex-1'>
+          {isFixedPairMode && isDraft && swapIndex !== null && players[swapIndex] && (
+            <View className='px-3.5 py-2.5 rounded-control bg-brand-50 border border-brand-200/80 flex items-center justify-between gap-2 sheet-up'>
+              <View className='flex items-center gap-1.5 min-w-0 flex-1'>
+                <ArrowLeftRight size={14} color='#059669' strokeWidth={2.1} />
+                <Text className='text-[12px] font-bold text-brand-700 truncate'>
+                  已选「{players[swapIndex].name}」· 点另一位互换
+                </Text>
+              </View>
+              <PillTag size='sm' tone='muted' onClick={() => setSwapIndex(null)}>
+                取消
+              </PillTag>
+            </View>
+          )}
+
+          {players.length > 0 ? (
+            <SurfaceCard className='overflow-hidden'>
+              {players.map((p, idx) => {
+                const pairIndex = Math.floor(idx / 2) + 1;
+                const isUnpairedLast = isFixedPairMode && players.length % 2 === 1 && idx === players.length - 1;
+                const isSquadA = (p.squad ?? 'A') === 'A';
+                const isSwapSelected = swapIndex === idx;
+                const isSwapCandidate = isFixedPairMode && isDraft && swapIndex !== null && swapIndex !== idx;
+                const rawAvatar = getRawPlayerAvatar(p);
+                const resolvedAvatar = rawAvatar ? avatarUrlMap[rawAvatar] || rawAvatar : undefined;
+
+                return (
+                  <View
+                    key={p.id}
+                    onClick={isFixedPairMode && isDraft ? () => handleSelectSwap(idx) : undefined}
+                    style={idx < players.length - 1 ? { borderBottomWidth: '0.5px' } : undefined}
+                    className={`px-4 py-3 flex items-center justify-between gap-3 transition-colors ${
+                      idx < players.length - 1 ? 'border-b border-court-line/80' : ''
+                    } ${
+                      isSwapSelected
+                        ? 'bg-brand-50/90'
+                        : isSwapCandidate
+                        ? 'active:bg-brand-50/50'
+                        : ''
+                    }`}
+                  >
+                    <View className='flex items-center gap-3 min-w-0 flex-1'>
                       <PlayerAvatar
                         name={p.name}
                         gender={p.gender}
-                        size='xs'
+                        size='sm'
                         avatarUrl={resolvedAvatar}
                       />
-                      <View className='flex-1 min-w-0'>
-                        <Text className='block text-[13px] font-extrabold text-court-ink truncate'>
+                      <View className='min-w-0 flex-1 flex flex-col gap-0.5'>
+                        <Text className='block text-[15px] font-bold text-court-ink leading-snug'>
                           {p.name}
+                        </Text>
+                        <Text className='block text-[11px] font-medium text-court-muted tabular-nums'>
+                          {isFixedPairMode
+                            ? isUnpairedLast
+                              ? `#${idx + 1} · 待配对`
+                              : `搭档 ${pairIndex} 组 · #${idx + 1}`
+                            : `#${idx + 1}`}
                         </Text>
                       </View>
                     </View>
-                    {isDraft && (
-                      <View
-                        onClick={() => handleRemovePlayer(p.id)}
-                        className='w-5 h-5 rounded-full bg-court-soft flex items-center justify-center flex-shrink-0 active:bg-rose-50 active:text-accent-rose transition-colors'
-                      >
-                        <Text className='text-[12px] text-slate-400'>×</Text>
-                      </View>
-                    )}
-                  </View>
 
-                  <View className='flex items-center justify-between gap-1.5'>
-                    <Text className='text-[11px] font-semibold text-court-muted tabular-nums truncate'>
-                      {isFixedPairMode ? `搭档 ${pairIndex} 组` : `#${idx + 1}`}
-                    </Text>
-                    {isSquadMode ? (
-                      <Text
-                        onClick={() => handleTogglePlayerSquad(p.id, isSquadA ? 'B' : 'A')}
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap active:scale-95 transition-transform ${
-                          isSquadA
-                            ? 'bg-rose-50 text-accent-rose'
-                            : 'bg-accent-blueSoft text-accent-blue'
-                        }`}
-                      >
-                        {isSquadA ? '红队' : '蓝队'}
-                      </Text>
-                    ) : (
-                      <GenderBadge
-                        gender={p.gender}
-                        compact
-                        onClick={() => handleTogglePlayerGender(p.id, p.gender)}
-                      />
-                    )}
+                    <View
+                      onClick={(e) => e.stopPropagation()}
+                      className='flex items-center gap-2 flex-shrink-0'
+                    >
+                      {isFixedPairMode && isDraft && (
+                        <PillTag
+                          size='sm'
+                          tone={isSwapSelected ? 'brand' : 'muted'}
+                          active={isSwapSelected}
+                          onClick={() => handleSelectSwap(idx)}
+                        >
+                          {isSwapSelected ? '待互换' : '换位'}
+                        </PillTag>
+                      )}
+
+                      {isSquadMode ? (
+                        <PillTag
+                          size='sm'
+                          tone={isSquadA ? 'rose' : 'blue'}
+                          onClick={() => handleTogglePlayerSquad(p.id, isSquadA ? 'B' : 'A')}
+                        >
+                          {isSquadA ? '红队' : '蓝队'}
+                        </PillTag>
+                      ) : (
+                        <GenderBadge
+                          gender={p.gender}
+                          onClick={() => handleTogglePlayerGender(p.id, p.gender)}
+                        />
+                      )}
+
+                      {isDraft && (
+                        <View
+                          onClick={() => handleRemovePlayer(p.id)}
+                          className='w-7 h-7 rounded-full bg-court-soft flex items-center justify-center flex-shrink-0 active:bg-rose-50 transition-colors'
+                        >
+                          <X size={14} color='#9CA3AF' strokeWidth={2.1} />
+                        </View>
+                      )}
+                    </View>
                   </View>
-                </SurfaceCard>
-              );
-            })}
-          </View>
+                );
+              })}
+            </SurfaceCard>
+          ) : (
+            <SurfaceCard className='p-6 text-center'>
+              <Text className='block text-[13px] font-medium text-court-muted'>
+                暂无报名球友，可批量导入或下方补录
+              </Text>
+            </SurfaceCard>
+          )}
         </View>
       </View>
 
       <StickyActionBar>
         <View className='flex items-center gap-3'>
           <View className='flex-1 min-w-0'>
-            <Text className='block text-[14px] font-bold text-court-ink tabular-nums'>
-              {players.length >= 4 ? `已就绪 · ${players.length} 人` : `还差 ${4 - players.length} 人`}
+            <Text
+              className={`block text-[13px] font-bold tabular-nums leading-snug ${
+                readiness.warning ? 'text-accent-amber' : 'text-court-ink'
+              }`}
+            >
+              {readiness.warning || readiness.summary}
             </Text>
           </View>
           <AppButton
@@ -1115,13 +1253,13 @@ export default function LobbyPage() {
             variant={
               tournament.status === 'finished' ||
               tournament.status === 'running' ||
-              players.length >= 4
+              readiness.ready
                 ? 'primary'
                 : 'muted'
             }
             primaryCta
-            disabled={starting}
-            className='w-[156px]'
+            loading={starting}
+            className='w-[152px]'
             onClick={handleStartMatch}
           >
             {tournament.status === 'finished'

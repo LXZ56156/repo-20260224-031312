@@ -7,16 +7,27 @@ import Taro, {
   useShareAppMessage,
   useShareTimeline
 } from '@tarojs/taro';
-import { Cloud, Droplets, History, Share2 } from 'lucide-react-taro';
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  Check,
+  Cloud,
+  Droplets,
+  History,
+  Share2,
+  X
+} from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import {
   AppButton,
+  PillTag,
   SectionHeader,
   SurfaceCard
 } from '@/components/ui';
 import {
   buildWaterSettlementText,
   computeWaterBalances,
+  computeWaterSettlementPlan,
   type WaterEntry,
   type WaterPlayer
 } from '@/core/waterCalc';
@@ -386,14 +397,12 @@ export default function WaterPage() {
     [h5, applyCloudSnapshot]
   );
 
-  // 路由带 roomId / sessionId / id 进入时自动拉取云端房间
   useEffect(() => {
     if (!h5 && initialRouteRoomId) {
       fetchCloudRoom(initialRouteRoomId, false).catch(() => undefined);
     }
   }, [h5, initialRouteRoomId, fetchCloudRoom]);
 
-  // 云端协作 8 秒轻轮询静默同步（页面隐藏/卸载自动清理）
   useEffect(() => {
     if (h5 || !cloudRoomId || !isPageVisible) return undefined;
     const timer = setInterval(() => {
@@ -480,7 +489,6 @@ export default function WaterPage() {
         return;
       }
 
-      // 将本地已有球友同步补录至云端账本
       const existingLower = new Set(
         snapshot.players.map((p) => p.name.trim().toLowerCase())
       );
@@ -611,7 +619,6 @@ export default function WaterPage() {
         Taro.showToast({ title: `已添加 ${clean}`, icon: 'none' });
         return;
       }
-      // 云端不可用时优雅降级写入本地展示，确保零报错
       seqRef.current += 1;
       setCloudPlayers((prev) => [
         ...prev,
@@ -634,6 +641,12 @@ export default function WaterPage() {
     () => computeWaterBalances(players, entries),
     [players, entries]
   );
+
+  const settlementPlan = useMemo(
+    () => computeWaterSettlementPlan(balances),
+    [balances]
+  );
+
   const nameById = useMemo(
     () => new Map(players.map((p) => [p.id, p.name])),
     [players]
@@ -673,7 +686,31 @@ export default function WaterPage() {
     setWinners(nextWinners);
     setLosers(nextLosers);
     setStake(latest.stake);
+    setConflictHint('');
     Taro.showToast({ title: '已沿用上局阵容', icon: 'none' });
+  };
+
+  const handleSwapSides = () => {
+    if (winners.length > 0 || losers.length > 0) {
+      const prevWinners = [...winners];
+      const prevLosers = [...losers];
+      setWinners(prevLosers);
+      setLosers(prevWinners);
+      setConflictHint('');
+      return;
+    }
+    const latest = entries[0];
+    if (!latest) return;
+    const validIds = new Set(players.map((p) => p.id));
+    const nextWinners = latest.losers.filter((id) => validIds.has(id)).slice(0, 2);
+    const nextLosers = latest.winners
+      .filter((id) => validIds.has(id) && !nextWinners.includes(id))
+      .slice(0, 2);
+    setWinners(nextWinners);
+    setLosers(nextLosers);
+    setStake(latest.stake);
+    setConflictHint('');
+    Taro.showToast({ title: '已反转上局胜负', icon: 'none' });
   };
 
   const handleRecord = async () => {
@@ -710,7 +747,6 @@ export default function WaterPage() {
         Taro.showToast({ title: `已云端记 +${stake} 瓶`, icon: 'success' });
         return;
       }
-      // 云端失败优雅降级本地记账
       seqRef.current += 1;
       setEntries((prev) => [
         {
@@ -768,7 +804,6 @@ export default function WaterPage() {
         Taro.showToast({ title: '已撤销上一笔', icon: 'none' });
         return;
       }
-      // 降级本地撤销
       setEntries((prev) => prev.slice(1));
       Taro.showToast({ title: '云端撤销失败，已本地移除', icon: 'none' });
       return;
@@ -802,42 +837,41 @@ export default function WaterPage() {
 
   const canRecord =
     winners.length > 0 && losers.length > 0 && winners.length === losers.length;
+  const canSwap = winners.length > 0 || losers.length > 0 || entries.length > 0;
 
   return (
     <View className='min-h-screen bg-court-bg safe-bottom'>
       <SafeNavBar title='快速打水' showBack />
 
       <View className='px-5 pt-3 flex flex-col gap-4'>
-        {/* 顶部水账汇总与云端协作状态条 */}
-        <SurfaceCard variant='hero-dark' className='px-4 py-3.5 flex flex-col gap-3 reveal reveal-1'>
+        {/* 顶部水账汇总与协作控制卡 */}
+        <SurfaceCard variant='hero-dark' className='p-4 flex flex-col gap-3 reveal reveal-1'>
           <View className='flex items-center justify-between gap-2'>
             <View className='flex items-center gap-2.5 min-w-0 flex-1'>
-              <View className='w-8 h-8 rounded-[10px] bg-brand-50 border border-brand-200/70 flex items-center justify-center flex-shrink-0'>
-                <Droplets size={16} color='#059669' strokeWidth={1.9} />
+              <View className='w-9 h-9 rounded-[11px] bg-brand-50 border border-brand-200/70 flex items-center justify-center flex-shrink-0'>
+                <Droplets size={17} color='#059669' strokeWidth={1.9} />
               </View>
-              <Text className='text-[14px] font-bold text-court-ink tabular-nums truncate'>
-                {cloudRoomId ? cloudTitle || '云端水账' : '水账'} · {entries.length} 笔
-              </Text>
-            </View>
-            <View className='flex items-center gap-2 flex-shrink-0'>
-              {entries.length > 0 && !cloudRoomId && (
-                <Text
-                  onClick={handleReset}
-                  className='px-3 py-1 rounded-full bg-court-soft text-court-muted text-[12px] font-semibold whitespace-nowrap active:opacity-70'
-                >
-                  清空
+              <View className='min-w-0 flex-1'>
+                <Text className='block text-[15px] font-bold text-court-ink truncate'>
+                  {cloudRoomId ? cloudTitle || '云端水账' : '快速水账'}
                 </Text>
+                <Text className='block text-[11px] text-court-muted tabular-nums mt-0.5 whitespace-nowrap'>
+                  {entries.length} 笔 · {players.length} 人
+                </Text>
+              </View>
+            </View>
+            <View className='flex items-center gap-1.5 flex-shrink-0'>
+              {entries.length > 0 && !cloudRoomId && (
+                <PillTag size='sm' tone='muted' onClick={handleReset}>
+                  清空
+                </PillTag>
               )}
-              <Text
-                onClick={handleCopy}
-                className='px-3.5 py-1.5 rounded-full bg-brand-50 border border-brand-200/70 text-brand-700 text-[12px] font-bold whitespace-nowrap active:opacity-75'
-              >
+              <PillTag size='sm' tone='brand' onClick={handleCopy}>
                 复制结算
-              </Text>
+              </PillTag>
             </View>
           </View>
 
-          {/* 轻量协作状态条：单机记账 / 云端协作 + 历史账本 */}
           <View className='pt-2.5 border-t border-court-line/60 flex items-center justify-between gap-2'>
             <View className='flex items-center gap-1.5 min-w-0'>
               <Cloud
@@ -859,36 +893,33 @@ export default function WaterPage() {
                 <>
                   <Button
                     openType='share'
-                    className='!m-0 !px-2.5 !py-1 !rounded-full !bg-brand-500 !text-white !text-[11px] !font-bold !border-0 flex items-center gap-1 whitespace-nowrap after:!border-0'
+                    className='!m-0 !p-0 !bg-transparent !border-0 after:!border-0'
+                    style={{ background: 'transparent', lineHeight: 'normal' }}
                   >
-                    <Share2 size={11} color='#FFFFFF' strokeWidth={2.2} />
-                    <Text className='text-[11px] font-bold text-white'>邀球友</Text>
+                    <View className='inline-flex items-center justify-center gap-1 h-[28px] px-3 rounded-full bg-brand-500 text-white text-[12px] font-semibold'>
+                      <Share2 size={11} color='#FFFFFF' strokeWidth={2.2} />
+                      <Text className='leading-none whitespace-nowrap text-white'>邀球友</Text>
+                    </View>
                   </Button>
-                  <Text
-                    onClick={handleSwitchToLocal}
-                    className='px-2.5 py-1 rounded-full bg-court-soft text-court-muted text-[11px] font-semibold whitespace-nowrap active:opacity-75'
-                  >
+                  <PillTag size='sm' tone='muted' onClick={handleSwitchToLocal}>
                     切回单机
-                  </Text>
+                  </PillTag>
                 </>
               ) : (
-                <Text
+                <PillTag
+                  size='sm'
+                  tone='brand'
+                  active
                   onClick={handleEnableCloudCollab}
-                  className='px-2.5 py-1 rounded-full bg-brand-500 text-white text-[11px] font-bold whitespace-nowrap active:opacity-80'
                 >
                   {cloudBusy ? '开启中…' : '开启协作'}
-                </Text>
+                </PillTag>
               )}
 
-              <View
-                onClick={handleToggleLedgerDrawer}
-                className='px-2.5 py-1 rounded-full bg-court-soft flex items-center gap-1 active:opacity-75'
-              >
-                <History size={11} color='#475569' strokeWidth={2} />
-                <Text className='text-[11px] font-semibold text-court-muted whitespace-nowrap'>
-                  历史账本
-                </Text>
-              </View>
+              <PillTag size='sm' tone='muted' onClick={handleToggleLedgerDrawer}>
+                <History size={11} color='#6B7280' strokeWidth={2} />
+                <Text className='leading-none whitespace-nowrap'>历史账本</Text>
+              </PillTag>
             </View>
           </View>
         </SurfaceCard>
@@ -898,12 +929,13 @@ export default function WaterPage() {
           <SurfaceCard className='p-4 flex flex-col gap-2.5'>
             <View className='flex items-center justify-between'>
               <Text className='text-[14px] font-bold text-court-ink'>历史云账本</Text>
-              <Text
+              <PillTag
+                size='sm'
+                tone='muted'
                 onClick={() => setLedgerDrawerOpen(false)}
-                className='text-[12px] font-semibold text-court-muted active:opacity-70'
               >
                 收起
-              </Text>
+              </PillTag>
             </View>
 
             {ledgersLoading ? (
@@ -958,17 +990,15 @@ export default function WaterPage() {
             <Text className='text-[16px] font-bold text-court-ink'>快记一局</Text>
             <View className='flex items-center gap-1.5'>
               {[1, 2, 3].map((n) => (
-                <Text
+                <PillTag
                   key={n}
+                  size='sm'
+                  tone='brand'
+                  active={stake === n}
                   onClick={() => setStake(n)}
-                  className={`px-3 py-1 rounded-full text-[12px] font-bold tabular-nums whitespace-nowrap transition-all duration-150 active:scale-95 ${
-                    stake === n
-                      ? 'bg-brand-500 text-white shadow-card'
-                      : 'bg-court-soft text-court-muted'
-                  }`}
                 >
                   {n}瓶
-                </Text>
+                </PillTag>
               ))}
             </View>
           </View>
@@ -979,21 +1009,20 @@ export default function WaterPage() {
                 再添加 {2 - players.length} 位球友即可开始记水账
               </Text>
               <View className='w-full flex items-center gap-2'>
-                <Input
-                  value={newPlayerName}
-                  maxlength={16}
-                  cursorSpacing={96}
-                  placeholder='输入球友昵称'
-                  onInput={(e) => setNewPlayerName(e.detail.value)}
-                  onConfirm={handleAddWaterPlayer}
-                  className='flex-1 h-[38px] px-3.5 rounded-full bg-white text-[13px] text-court-ink text-left'
-                />
-                <View
-                  onClick={handleAddWaterPlayer}
-                  className='px-3.5 h-[38px] rounded-full bg-brand-500 text-white text-[12px] font-semibold flex items-center justify-center whitespace-nowrap active:opacity-80 flex-shrink-0'
-                >
-                  <Text>+ 加人</Text>
+                <View className='input-shell bg-white flex-1 h-[38px] px-3.5 rounded-full flex items-center'>
+                  <Input
+                    value={newPlayerName}
+                    maxlength={16}
+                    cursorSpacing={96}
+                    placeholder='输入球友昵称'
+                    onInput={(e) => setNewPlayerName(e.detail.value)}
+                    onConfirm={handleAddWaterPlayer}
+                    className='w-full h-full text-[13px] text-court-ink text-left'
+                  />
                 </View>
+                <AppButton size='sm' onClick={handleAddWaterPlayer}>
+                  + 加人
+                </AppButton>
               </View>
             </View>
           ) : (
@@ -1015,20 +1044,25 @@ export default function WaterPage() {
                       <View
                         key={`w_${p.id}`}
                         onClick={() => togglePick(p.id, 'winner')}
-                        className={`relative px-2 py-2.5 rounded-full overflow-hidden flex items-center justify-center transition-all duration-150 active:scale-95 ${
+                        className={`h-[38px] px-2.5 rounded-full flex items-center justify-center gap-1 transition-all duration-150 tap-pill ${
                           active
                             ? 'bg-brand-500 text-white shadow-card'
                             : disabledByOpposite
-                            ? 'bg-court-soft/60 text-court-muted/55'
+                            ? 'bg-court-soft/60 text-court-muted/60'
                             : 'bg-court-soft border border-black/[0.03] text-court-ink'
                         }`}
                       >
-                        <Text className='text-[12px] font-bold truncate max-w-full'>
-                          {active ? `✓ ${p.name}` : p.name}
+                        {active && (
+                          <Check size={12} color='#FFFFFF' strokeWidth={2.6} />
+                        )}
+                        <Text className='text-[12px] font-bold truncate leading-none'>
+                          {p.name}
                         </Text>
                         {disabledByOpposite && (
-                          <View className='absolute top-0 right-0 w-4 h-4 rounded-full bg-rose-50 text-accent-rose shadow-card flex items-center justify-center'>
-                            <Text className='text-[9px] font-bold'>负</Text>
+                          <View className='w-4 h-4 rounded-full bg-rose-100 flex items-center justify-center flex-shrink-0'>
+                            <Text className='text-[9px] font-bold text-accent-rose leading-none'>
+                              负
+                            </Text>
                           </View>
                         )}
                       </View>
@@ -1054,20 +1088,23 @@ export default function WaterPage() {
                       <View
                         key={`l_${p.id}`}
                         onClick={() => togglePick(p.id, 'loser')}
-                        className={`relative px-2 py-2.5 rounded-full overflow-hidden flex items-center justify-center transition-all duration-150 active:scale-95 ${
+                        className={`h-[38px] px-2.5 rounded-full flex items-center justify-center gap-1 transition-all duration-150 tap-pill ${
                           active
                             ? 'bg-accent-rose text-white shadow-card'
                             : disabledByOpposite
-                            ? 'bg-court-soft/60 text-court-muted/55'
+                            ? 'bg-court-soft/60 text-court-muted/60'
                             : 'bg-court-soft border border-black/[0.03] text-court-ink'
                         }`}
                       >
-                        <Text className='text-[12px] font-bold truncate max-w-full'>
-                          {active ? `✕ ${p.name}` : p.name}
+                        {active && <X size={12} color='#FFFFFF' strokeWidth={2.6} />}
+                        <Text className='text-[12px] font-bold truncate leading-none'>
+                          {p.name}
                         </Text>
                         {disabledByOpposite && (
-                          <View className='absolute top-0 right-0 w-4 h-4 rounded-full bg-brand-50 text-brand-700 shadow-card flex items-center justify-center'>
-                            <Text className='text-[9px] font-bold'>胜</Text>
+                          <View className='w-4 h-4 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0'>
+                            <Text className='text-[9px] font-bold text-brand-700 leading-none'>
+                              胜
+                            </Text>
                           </View>
                         )}
                       </View>
@@ -1076,7 +1113,7 @@ export default function WaterPage() {
                 </View>
               </View>
 
-              <View className='flex flex-col gap-2 pt-1'>
+              <View className='flex flex-col gap-2.5 pt-1'>
                 <View className='flex items-center gap-2'>
                   <AppButton
                     size='md'
@@ -1085,7 +1122,7 @@ export default function WaterPage() {
                     className='flex-1'
                     onClick={handleRecord}
                   >
-                    <Text className='tabular-nums'>记一笔（±{stake} 瓶）</Text>
+                    {`记一笔（±${stake} 瓶）`}
                   </AppButton>
                   {entries.length > 0 && (
                     <AppButton
@@ -1099,8 +1136,8 @@ export default function WaterPage() {
                   )}
                 </View>
 
-                {(conflictHint || entries.length > 0 || winners.length > 0 || losers.length > 0) && (
-                  <View className='flex items-center justify-between pt-0.5 gap-2'>
+                {(conflictHint || canSwap) && (
+                  <View className='flex items-center justify-between gap-2 pt-0.5'>
                     <View className='min-w-0 flex-1'>
                       {conflictHint ? (
                         <Text className='text-[11px] text-accent-rose font-semibold truncate block'>
@@ -1114,24 +1151,28 @@ export default function WaterPage() {
                     </View>
                     <View className='flex items-center gap-1.5 flex-shrink-0'>
                       {(winners.length > 0 || losers.length > 0) && (
-                        <Text
+                        <PillTag
+                          size='sm'
+                          tone='muted'
                           onClick={() => {
                             setWinners([]);
                             setLosers([]);
                             setConflictHint('');
                           }}
-                          className='px-2.5 py-1 rounded-full bg-court-soft text-court-muted text-[11px] font-semibold whitespace-nowrap tap-pill'
                         >
                           重选
-                        </Text>
+                        </PillTag>
+                      )}
+                      {canSwap && (
+                        <PillTag size='sm' tone='blue' onClick={handleSwapSides}>
+                          <ArrowLeftRight size={11} color='#2563EB' strokeWidth={2.2} />
+                          <Text className='leading-none whitespace-nowrap'>胜负互换</Text>
+                        </PillTag>
                       )}
                       {entries.length > 0 && (
-                        <Text
-                          onClick={handleReuseLast}
-                          className='px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-semibold whitespace-nowrap tap-pill'
-                        >
+                        <PillTag size='sm' tone='brand' onClick={handleReuseLast}>
                           沿用上局
-                        </Text>
+                        </PillTag>
                       )}
                     </View>
                   </View>
@@ -1141,8 +1182,8 @@ export default function WaterPage() {
           )}
         </SurfaceCard>
 
-        {/* 净额总账榜 + 临时加人 */}
-        <SurfaceCard className='p-4 flex flex-col gap-3 reveal reveal-3'>
+        {/* 净额总账榜 + 结清建议 + 临时加人 */}
+        <SurfaceCard className='p-4 flex flex-col gap-3.5 reveal reveal-3'>
           <Text className='block text-[15px] font-bold text-court-ink'>净额总账</Text>
           {balances.length > 0 && (
             <View className='grid grid-cols-2 gap-2'>
@@ -1151,7 +1192,9 @@ export default function WaterPage() {
                   key={row.id}
                   className='px-3.5 py-2.5 rounded-control bg-court-soft/80 flex items-center justify-between gap-2'
                 >
-                  <Text className='text-[13px] font-semibold text-court-ink truncate'>{row.name}</Text>
+                  <Text className='text-[13px] font-semibold text-court-ink truncate'>
+                    {row.name}
+                  </Text>
                   <Text
                     className={`text-[14px] font-bold tabular-nums flex-shrink-0 whitespace-nowrap ${
                       row.netBottles > 0
@@ -1168,22 +1211,48 @@ export default function WaterPage() {
             </View>
           )}
 
-          <View className='flex items-center gap-2 pt-1'>
-            <Input
-              value={newPlayerName}
-              maxlength={16}
-              cursorSpacing={96}
-              placeholder='添加打水球友'
-              onInput={(e) => setNewPlayerName(e.detail.value)}
-              onConfirm={handleAddWaterPlayer}
-              className='flex-1 h-[38px] px-3.5 rounded-full bg-court-soft text-[13px] text-court-ink'
-            />
-            <View
-              onClick={handleAddWaterPlayer}
-              className='px-3.5 h-[38px] rounded-full bg-brand-500 text-white text-[12px] font-semibold flex items-center justify-center whitespace-nowrap active:opacity-80 flex-shrink-0'
-            >
-              <Text>+ 加人</Text>
+          {settlementPlan.length > 0 && (
+            <View className='pt-3 border-t border-court-line/60 flex flex-col gap-2'>
+              <Text className='block text-[12px] font-bold text-court-muted'>结清建议</Text>
+              <View className='flex flex-col gap-1.5'>
+                {settlementPlan.map((item, idx) => (
+                  <View
+                    key={`${item.from}_${item.to}_${idx}`}
+                    className='px-3.5 py-2 rounded-control bg-brand-50/65 border border-brand-200/50 flex items-center justify-between gap-2'
+                  >
+                    <View className='flex items-center gap-1.5 min-w-0 flex-1'>
+                      <Text className='text-[13px] font-semibold text-court-ink truncate'>
+                        {item.from}
+                      </Text>
+                      <ArrowRight size={13} color='#059669' strokeWidth={2.2} />
+                      <Text className='text-[13px] font-semibold text-court-ink truncate'>
+                        {item.to}
+                      </Text>
+                    </View>
+                    <Text className='text-[13px] font-bold text-brand-700 tabular-nums whitespace-nowrap flex-shrink-0'>
+                      {item.bottles} 瓶
+                    </Text>
+                  </View>
+                ))}
+              </View>
             </View>
+          )}
+
+          <View className='flex items-center gap-2 pt-1'>
+            <View className='input-shell flex-1 h-[38px] px-3.5 rounded-full flex items-center'>
+              <Input
+                value={newPlayerName}
+                maxlength={16}
+                cursorSpacing={96}
+                placeholder='添加打水球友'
+                onInput={(e) => setNewPlayerName(e.detail.value)}
+                onConfirm={handleAddWaterPlayer}
+                className='w-full h-full text-[13px] text-court-ink'
+              />
+            </View>
+            <AppButton size='sm' onClick={handleAddWaterPlayer}>
+              + 加人
+            </AppButton>
           </View>
         </SurfaceCard>
 
@@ -1208,9 +1277,9 @@ export default function WaterPage() {
                       第 {entries.length - idx} 笔{e.note ? ` · ${e.note}` : ''}
                     </Text>
                   </View>
-                  <Text className='px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 text-[12px] font-bold flex-shrink-0 tabular-nums whitespace-nowrap'>
-                    ±{e.stake} 瓶
-                  </Text>
+                  <PillTag size='sm' tone='brand'>
+                    {`±${e.stake} 瓶`}
+                  </PillTag>
                 </View>
               ))}
             </SurfaceCard>

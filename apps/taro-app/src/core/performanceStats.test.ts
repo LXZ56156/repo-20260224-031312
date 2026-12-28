@@ -162,4 +162,76 @@ describe('performanceStats', () => {
     expect(stats.partnerSynergy[1].partnerName).toBe('阿杰');
     expect(stats.partnerSynergy[1].matches).toBe(1);
   });
+
+  it('computes clutchWins (diff <= 2) and topRival (>= 2 games, lowest winRate, tie-break by games)', () => {
+    const snap: CompletedTournamentSnapshot = {
+      id: 't_clutch_rival',
+      name: '宿敌与险胜局',
+      mode: 'multi_rotate',
+      modeLabel: '多人轮转',
+      courtCount: 1,
+      pointsPerGame: 21,
+      finishedAt: NOW - DAY,
+      updatedAtLabel: '12-13 已完赛',
+      players: P,
+      matches: [
+        // Clutch win (+2) vs 陈思琪 & 小周
+        { id: 'c1', round: 1, court: 1, teamA: [P[0], P[2]], teamB: [P[1], P[3]], scoreA: 21, scoreB: 19, status: 'finished' },
+        // Clutch win (+1) vs 陈思琪 & 小周
+        { id: 'c2', round: 2, court: 1, teamA: [P[0], P[2]], teamB: [P[1], P[3]], scoreA: 22, scoreB: 21, status: 'finished' },
+        // Loss vs 陈思琪 & 阿杰
+        { id: 'c3', round: 3, court: 1, teamA: [P[0], P[3]], teamB: [P[1], P[2]], scoreA: 17, scoreB: 21, status: 'finished' },
+        // Loss vs 陈思琪 & 阿杰
+        { id: 'c4', round: 4, court: 1, teamA: [P[0], P[3]], teamB: [P[1], P[2]], scoreA: 19, scoreB: 21, status: 'finished' },
+        // Loss vs 阿杰 & 小周 -> 阿杰: 3 games, 0 wins (0%); 陈思琪: 4 games, 2 wins (50%); 小周: 3 games, 2 wins (66.7%)
+        { id: 'c5', round: 5, court: 1, teamA: [P[0], P[1]], teamB: [P[2], P[3]], scoreA: 15, scoreB: 21, status: 'finished' }
+      ]
+    };
+
+    const stats = computePersonalPerformance([snap], '林子轩', 'all', NOW);
+    expect(stats.clutchWins).toBe(2);
+    expect(stats.topRival).toEqual({
+      name: '阿杰',
+      games: 3,
+      wins: 0,
+      winRate: 0
+    });
+
+    // Empty case returns clutchWins: 0 and topRival: null
+    const empty = computePersonalPerformance([], '林子轩', 'all', NOW);
+    expect(empty.clutchWins).toBe(0);
+    expect(empty.topRival).toBeNull();
+  });
+
+  it('breaks topRival winRate ties by more games played', () => {
+    const P5: RosterPlayer[] = [
+      ...P,
+      { id: 'p5', name: '老王', gender: 'male' }
+    ];
+    const snap: CompletedTournamentSnapshot = {
+      id: 't_rival_tie',
+      name: '平局场次测试',
+      mode: 'multi_rotate',
+      modeLabel: '多人轮转',
+      courtCount: 1,
+      pointsPerGame: 21,
+      finishedAt: NOW - DAY,
+      updatedAtLabel: '12-13 已完赛',
+      players: P5,
+      matches: [
+        // 3 losses vs 老王 (0/3 = 0%), 2 losses vs 小周 (0/2 = 0%), 1 loss vs 陈思琪 (ignored < 2)
+        { id: 'r1', round: 1, court: 1, teamA: [P5[0], P5[2]], teamB: [P5[4], P5[3]], scoreA: 15, scoreB: 21, status: 'finished' },
+        { id: 'r2', round: 2, court: 1, teamA: [P5[0], P5[2]], teamB: [P5[4], P5[3]], scoreA: 16, scoreB: 21, status: 'finished' },
+        { id: 'r3', round: 3, court: 1, teamA: [P5[0], P5[2]], teamB: [P5[4], P5[1]], scoreA: 14, scoreB: 21, status: 'finished' }
+      ]
+    };
+
+    const stats = computePersonalPerformance([snap], '林子轩', 'all', NOW);
+    expect(stats.topRival).toEqual({
+      name: '老王',
+      games: 3,
+      wins: 0,
+      winRate: 0
+    });
+  });
 });

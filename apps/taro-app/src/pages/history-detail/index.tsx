@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, Image, ScrollView } from '@tarojs/components';
 import Taro, { useRouter, useShareAppMessage, useShareTimeline } from '@tarojs/taro';
+import { Image as ImageIcon, Wallet } from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { GenderBadge } from '@/components/GenderBadge';
 import {
   AppButton,
+  ModalSheet,
+  PillTag,
   SectionHeader,
   SkeletonCard,
   StickyActionBar,
@@ -27,6 +30,7 @@ import { buildShareReportText, tournamentStore } from '@/store/tournamentStore';
 
 export default function HistoryDetailPage() {
   const router = useRouter();
+  const h5 = isH5Preview();
   const rawId = router.params?.id ? decodeURIComponent(router.params.id) : '';
   const [snap, setSnap] = useState<CompletedTournamentSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -34,6 +38,7 @@ export default function HistoryDetailPage() {
   const [posterUrl, setPosterUrl] = useState<string>('');
   const [generatingPoster, setGeneratingPoster] = useState(false);
   const [rematching, setRematching] = useState(false);
+  const [selectedPlayerFilter, setSelectedPlayerFilter] = useState<string>('');
 
   const loadDetail = useCallback(async () => {
     setLoading(true);
@@ -41,6 +46,7 @@ export default function HistoryDetailPage() {
     try {
       const item = await fetchCompletedTournamentById(rawId);
       setSnap(item);
+      setSelectedPlayerFilter('');
       if (!item) {
         setLoadError(getLastCloudFetchError());
       }
@@ -63,11 +69,39 @@ export default function HistoryDetailPage() {
     [snap]
   );
 
+  const filterPlayers = useMemo(() => {
+    if (!snap) return [];
+    if (standings.length > 0) return standings.map((s) => s.player.name);
+    return snap.players.map((p) => p.name).filter(Boolean);
+  }, [snap, standings]);
+
+  const visibleMatches = useMemo(() => {
+    if (!snap) return [];
+    if (!selectedPlayerFilter) return snap.matches;
+    const target = selectedPlayerFilter.trim().toLowerCase();
+    return snap.matches.filter((m) => {
+      const names = [
+        m.teamA[0]?.name,
+        m.teamA[1]?.name,
+        m.teamB[0]?.name,
+        m.teamB[1]?.name
+      ];
+      return names.some((n) => String(n || '').trim().toLowerCase() === target);
+    });
+  }, [snap, selectedPlayerFilter]);
+
+  const handleOpenAA = () => {
+    if (!snap) return;
+    Taro.navigateTo({
+      url: `/pages/aa-calc/index?historyId=${encodeURIComponent(snap.id)}`
+    });
+  };
+
   const handleRematch = async () => {
     if (!snap || rematching) return;
     setRematching(true);
 
-    if (!isH5Preview() && isShareableCloudId(snap.id)) {
+    if (!h5 && isShareableCloudId(snap.id)) {
       Taro.showLoading({ title: '创建新球局中...' });
       try {
         const cloneRes = await cloudCloneTournament(snap.id);
@@ -152,18 +186,55 @@ export default function HistoryDetailPage() {
     }
   };
 
+  const handleSharePosterToFriend = () => {
+    if (!posterUrl || h5) return;
+    const showShareImageMenu = (
+      Taro as unknown as {
+        showShareImageMenu?: (opts: {
+          path: string;
+          fail?: () => void;
+        }) => void;
+      }
+    ).showShareImageMenu;
+
+    if (typeof showShareImageMenu !== 'function') {
+      Taro.showToast({
+        title: '当前微信版本不支持直发，请先保存到相册再发送',
+        icon: 'none'
+      });
+      return;
+    }
+
+    try {
+      showShareImageMenu({
+        path: posterUrl,
+        fail: () => {
+          Taro.showToast({
+            title: '请先保存到相册，再发给好友或微信群',
+            icon: 'none'
+          });
+        }
+      });
+    } catch {
+      Taro.showToast({
+        title: '请先保存到相册，再发给好友或微信群',
+        icon: 'none'
+      });
+    }
+  };
+
   const executeSavePoster = useCallback(async () => {
     if (!posterUrl || !snap) return;
     const res = await savePosterImage(posterUrl, `${snap.name}-战报.png`);
     if (res.ok) {
       Taro.showToast({
-        title: isH5Preview() ? '战报长图已开始下载' : '已保存战报图到相册',
+        title: h5 ? '战报长图已开始下载' : '已保存战报图到相册',
         icon: 'success'
       });
       return;
     }
 
-    if (res.code === 'PRIVACY_DENIED' && !isH5Preview()) {
+    if (res.code === 'PRIVACY_DENIED' && !h5) {
       Taro.showModal({
         title: '需要同意隐私指引',
         content: '请先阅读并同意小程序隐私保护指引，再保存战报图到相册',
@@ -182,7 +253,7 @@ export default function HistoryDetailPage() {
       return;
     }
 
-    if (res.code === 'AUTH_DENIED' && !isH5Preview()) {
+    if (res.code === 'AUTH_DENIED' && !h5) {
       Taro.showModal({
         title: '需要相册权限',
         content: '开启相册写入权限后即可一键保存高清战报长图',
@@ -208,7 +279,7 @@ export default function HistoryDetailPage() {
     }
 
     Taro.showToast({ title: res.reason || '保存失败', icon: 'none' });
-  }, [posterUrl, snap]);
+  }, [posterUrl, snap, h5]);
 
   useShareAppMessage(() => {
     const payload = buildTournamentSharePayload({
@@ -239,7 +310,7 @@ export default function HistoryDetailPage() {
   const needsOpticalIndent = Boolean(snap && /^[【（]/.test(snap.name.trim()));
 
   return (
-    <View className='min-h-screen bg-court-bg pb-32'>
+    <View className='min-h-screen bg-court-bg pb-[124px]'>
       <SafeNavBar title='战绩详情' showBack />
 
       <View className='px-5 pt-3 flex flex-col gap-4'>
@@ -265,11 +336,9 @@ export default function HistoryDetailPage() {
           <>
             <SurfaceCard variant='hero-dark' className='p-6'>
               <View className='flex items-center justify-between gap-2'>
-                <View className='px-2.5 py-0.5 rounded-full bg-brand-50 border border-brand-200/70'>
-                  <Text className='text-[11px] font-bold text-brand-700 whitespace-nowrap'>
-                    {snap.modeLabel}
-                  </Text>
-                </View>
+                <PillTag size='sm' tone='brand'>
+                  {snap.modeLabel}
+                </PillTag>
                 <Text className='text-[12px] text-court-muted tabular-nums whitespace-nowrap'>
                   {snap.updatedAtLabel}
                 </Text>
@@ -288,6 +357,28 @@ export default function HistoryDetailPage() {
                 <Text>{snap.pointsPerGame} 分制</Text>
                 <Text>·</Text>
                 <Text>共 {snap.matches.length} 局</Text>
+              </View>
+
+              {/* 常驻复盘快捷入口：战报长图 + 本局算 AA */}
+              <View className='mt-4 flex items-center gap-2'>
+                <PillTag
+                  size='md'
+                  tone='brand'
+                  onClick={handleGeneratePoster}
+                >
+                  <ImageIcon size={13} color='#047857' strokeWidth={2} />
+                  <Text className='leading-none whitespace-nowrap'>
+                    {generatingPoster ? '生成中...' : '生成战报图'}
+                  </Text>
+                </PillTag>
+                <PillTag
+                  size='md'
+                  tone='blue'
+                  onClick={handleOpenAA}
+                >
+                  <Wallet size={13} color='#2563EB' strokeWidth={2} />
+                  <Text className='leading-none whitespace-nowrap'>本局算 AA</Text>
+                </PillTag>
               </View>
 
               {squadTotals && (
@@ -315,35 +406,29 @@ export default function HistoryDetailPage() {
               )}
             </SurfaceCard>
 
-            {/* 完赛领奖台 */}
+            {/* 2-1-3 阶梯式完赛领奖台（纯白高光瓷釉统一质感） */}
             {standings.length >= 3 && (
               <SurfaceCard variant='hero' className='p-4 reveal reveal-1'>
                 <View className='flex items-center justify-between gap-2 mb-3'>
                   <Text className='text-[15px] font-bold text-court-ink'>完赛领奖台</Text>
-                  <View
-                    onClick={handleGeneratePoster}
-                    className='px-3 py-1 rounded-full bg-brand-50 active:scale-95 transition-transform flex-shrink-0'
-                  >
-                    <Text className='text-brand-700 text-[12px] font-semibold whitespace-nowrap'>
-                      {generatingPoster ? '生成中...' : '生成战报图'}
-                    </Text>
-                  </View>
                 </View>
                 <View className='grid grid-cols-3 gap-2 items-end pt-1'>
                   {[standings[1], standings[0], standings[2]].map((row, idx) => {
                     const rank = idx === 1 ? 1 : idx === 0 ? 2 : 3;
                     const diff = row.pointDiff > 0 ? `+${row.pointDiff}` : `${row.pointDiff}`;
+                    const riseCls =
+                      rank === 1
+                        ? 'px-2.5 py-4 podium-rise-1'
+                        : rank === 2
+                        ? 'px-2 py-3 podium-rise-2'
+                        : 'px-2 py-2.5 podium-rise-3';
                     return (
                       <View
                         key={row.player.id}
-                        className={`rounded-control text-center ${
-                          rank === 1
-                            ? 'bg-brand-50/60 shadow-card px-2.5 py-3.5'
-                            : 'bg-court-soft/80 px-2 py-2.5'
-                        }`}
+                        className={`rounded-control text-center bg-white/95 border border-white shadow-card ${riseCls}`}
                       >
                         <View
-                          className={`w-6 h-6 mx-auto rounded-full flex items-center justify-center text-[11px] font-extrabold ${
+                          className={`w-6 h-6 mx-auto rounded-full flex items-center justify-center text-[11px] font-extrabold tabular-nums ${
                             rank === 1
                               ? 'rank-badge-1'
                               : rank === 2
@@ -351,9 +436,9 @@ export default function HistoryDetailPage() {
                               : 'rank-badge-3'
                           }`}
                         >
-                          <Text>{rank}</Text>
+                          <Text className='tabular-nums leading-none'>{rank}</Text>
                         </View>
-                        <Text className='block mt-1.5 text-[13px] font-bold text-court-ink truncate'>
+                        <Text className='block mt-1.5 text-[13px] font-extrabold text-court-ink truncate'>
                           {row.player.name}
                         </Text>
                         <Text className='block mt-0.5 text-[11px] font-semibold text-court-body tabular-nums whitespace-nowrap'>
@@ -373,18 +458,37 @@ export default function HistoryDetailPage() {
               </SurfaceCard>
             )}
 
-            {/* 完整战绩榜 · iOS Inset Grouped List */}
+            {/* 完整战绩榜 · 点击球友联动筛选赛程 */}
             <View className='flex flex-col gap-2 reveal reveal-2'>
-              <SectionHeader title='完整战绩榜' />
+              <SectionHeader
+                title='完整战绩榜'
+                right={
+                  selectedPlayerFilter ? (
+                    <PillTag
+                      size='sm'
+                      tone='brand'
+                      onClick={() => setSelectedPlayerFilter('')}
+                    >
+                      {`筛选：${selectedPlayerFilter} · 清除`}
+                    </PillTag>
+                  ) : null
+                }
+              />
               <SurfaceCard className='overflow-hidden'>
                 {standings.map((row, idx) => {
                   const diff = row.pointDiff > 0 ? `+${row.pointDiff}` : `${row.pointDiff}`;
+                  const isFiltered = selectedPlayerFilter === row.player.name;
                   return (
                     <View
                       key={row.player.id}
-                      className={`px-4 py-3 flex items-center justify-between gap-2 ${
+                      onClick={() =>
+                        setSelectedPlayerFilter((prev) =>
+                          prev === row.player.name ? '' : row.player.name
+                        )
+                      }
+                      className={`px-4 py-3 flex items-center justify-between gap-2 transition-colors ${
                         idx > 0 ? 'border-t border-court-line/60' : ''
-                      }`}
+                      } ${isFiltered ? 'bg-brand-50/70' : 'active:bg-court-soft/70'}`}
                     >
                       <View className='flex items-center gap-2 min-w-0 flex-1'>
                         {idx < 3 ? (
@@ -397,7 +501,7 @@ export default function HistoryDetailPage() {
                                 : 'rank-badge-3'
                             }`}
                           >
-                            <Text>{idx + 1}</Text>
+                            <Text className='leading-none'>{idx + 1}</Text>
                           </View>
                         ) : (
                           <View className='w-5 flex items-center justify-center flex-shrink-0'>
@@ -406,7 +510,11 @@ export default function HistoryDetailPage() {
                             </Text>
                           </View>
                         )}
-                        <Text className='text-[14px] font-semibold text-court-ink truncate'>
+                        <Text
+                          className={`text-[14px] font-semibold truncate ${
+                            isFiltered ? 'text-brand-700' : 'text-court-ink'
+                          }`}
+                        >
                           {row.player.name}
                         </Text>
                         <GenderBadge gender={row.player.gender} compact />
@@ -431,93 +539,140 @@ export default function HistoryDetailPage() {
               </SurfaceCard>
             </View>
 
-            {/* 赛程比分明细 · 双行竖排 + 居中大号比分 */}
-            <View className='flex flex-col gap-2 reveal reveal-3'>
-              <SectionHeader title='赛程比分明细' />
-              <SurfaceCard className='overflow-hidden'>
-                {snap.matches.map((m, idx) => {
-                  const aWin = m.scoreA > m.scoreB;
-                  const bWin = m.scoreB > m.scoreA;
-                  return (
-                    <View
-                      key={m.id}
-                      className={`px-4 py-3.5 flex flex-col gap-2 ${
-                        idx > 0 ? 'border-t border-court-line/60' : ''
-                      }`}
-                    >
-                      <View className='flex items-center justify-between text-[11px] text-court-muted tabular-nums'>
-                        <Text>
-                          第 {m.round} 轮 · {m.court} 号场
-                        </Text>
-                        <Text>
-                          {m.status === 'finished'
-                            ? '已完赛'
-                            : m.status === 'canceled'
-                            ? '已取消'
-                            : '未完赛'}
-                        </Text>
-                      </View>
+            {/* 赛程比分明细 · 支持按球友筛选 */}
+            <View className='flex flex-col gap-2.5 reveal reveal-3'>
+              <SectionHeader
+                title='赛程比分明细'
+                right={
+                  <Text className='text-[12px] font-medium text-court-muted tabular-nums'>
+                    {visibleMatches.length} 局
+                  </Text>
+                }
+              />
 
-                      <View className='grid grid-cols-[1fr_auto_1fr] items-center gap-2.5'>
-                        <View className='flex flex-col gap-1 min-w-0'>
-                          <Text
-                            className={`block text-[13px] truncate ${
-                              aWin ? 'font-bold text-court-ink' : 'font-medium text-court-muted'
-                            }`}
-                          >
-                            {m.teamA[0].name}
+              {filterPlayers.length > 0 && (
+                <ScrollView
+                  scrollX
+                  enableFlex
+                  showScrollbar={false}
+                  className='w-full whitespace-nowrap no-scrollbar scroll-fade-right'
+                >
+                  <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5'>
+                    <PillTag
+                      size='sm'
+                      tone='default'
+                      active={!selectedPlayerFilter}
+                      onClick={() => setSelectedPlayerFilter('')}
+                    >
+                      全部
+                    </PillTag>
+                    {filterPlayers.map((name) => (
+                      <PillTag
+                        key={name}
+                        size='sm'
+                        tone='default'
+                        active={selectedPlayerFilter === name}
+                        onClick={() =>
+                          setSelectedPlayerFilter((prev) => (prev === name ? '' : name))
+                        }
+                      >
+                        {name}
+                      </PillTag>
+                    ))}
+                  </View>
+                </ScrollView>
+              )}
+
+              <SurfaceCard className='overflow-hidden'>
+                {visibleMatches.length === 0 ? (
+                  <View className='py-6 text-center'>
+                    <Text className='text-[13px] text-court-muted'>该球友暂无对局记录</Text>
+                  </View>
+                ) : (
+                  visibleMatches.map((m, idx) => {
+                    const aWin = m.scoreA > m.scoreB;
+                    const bWin = m.scoreB > m.scoreA;
+                    return (
+                      <View
+                        key={m.id}
+                        className={`px-4 py-3.5 flex flex-col gap-2 ${
+                          idx > 0 ? 'border-t border-court-line/60' : ''
+                        }`}
+                      >
+                        <View className='flex items-center justify-between text-[11px] text-court-muted tabular-nums'>
+                          <Text>
+                            第 {m.round} 轮 · {m.court} 号场
                           </Text>
-                          {m.teamA[1]?.name && (
+                          <Text>
+                            {m.status === 'finished'
+                              ? '已完赛'
+                              : m.status === 'canceled'
+                              ? '已取消'
+                              : '未完赛'}
+                          </Text>
+                        </View>
+
+                        <View className='grid grid-cols-[1fr_auto_1fr] items-center gap-2.5'>
+                          <View className='flex flex-col gap-1 min-w-0'>
                             <Text
                               className={`block text-[13px] truncate ${
                                 aWin ? 'font-bold text-court-ink' : 'font-medium text-court-muted'
                               }`}
                             >
-                              {m.teamA[1].name}
+                              {m.teamA[0].name}
                             </Text>
-                          )}
-                        </View>
+                            {m.teamA[1]?.name && (
+                              <Text
+                                className={`block text-[13px] truncate ${
+                                  aWin ? 'font-bold text-court-ink' : 'font-medium text-court-muted'
+                                }`}
+                              >
+                                {m.teamA[1].name}
+                              </Text>
+                            )}
+                          </View>
 
-                        <View className='flex items-center gap-1.5 px-1 flex-shrink-0 tabular-nums'>
-                          <Text
-                            className={`text-[22px] font-black tracking-tight ${
-                              aWin ? 'text-brand-600' : 'text-court-muted'
-                            }`}
-                          >
-                            {m.scoreA}
-                          </Text>
-                          <Text className='text-[13px] font-bold text-court-muted/50'>:</Text>
-                          <Text
-                            className={`text-[22px] font-black tracking-tight ${
-                              bWin ? 'text-brand-600' : 'text-court-muted'
-                            }`}
-                          >
-                            {m.scoreB}
-                          </Text>
-                        </View>
+                          <View className='flex items-center gap-1.5 px-1 flex-shrink-0 tabular-nums'>
+                            <Text
+                              className={`text-[22px] font-black tracking-tight ${
+                                aWin ? 'text-brand-600' : 'text-court-muted'
+                              }`}
+                            >
+                              {m.scoreA}
+                            </Text>
+                            <Text className='text-[13px] font-bold text-court-muted/50'>:</Text>
+                            <Text
+                              className={`text-[22px] font-black tracking-tight ${
+                                bWin ? 'text-brand-600' : 'text-court-muted'
+                              }`}
+                            >
+                              {m.scoreB}
+                            </Text>
+                          </View>
 
-                        <View className='flex flex-col gap-1 min-w-0 text-right'>
-                          <Text
-                            className={`block text-[13px] truncate ${
-                              bWin ? 'font-bold text-court-ink' : 'font-medium text-court-muted'
-                            }`}
-                          >
-                            {m.teamB[0].name}
-                          </Text>
-                          {m.teamB[1]?.name && (
+                          <View className='flex flex-col gap-1 min-w-0 text-right'>
                             <Text
                               className={`block text-[13px] truncate ${
                                 bWin ? 'font-bold text-court-ink' : 'font-medium text-court-muted'
                               }`}
                             >
-                              {m.teamB[1].name}
+                              {m.teamB[0].name}
                             </Text>
-                          )}
+                            {m.teamB[1]?.name && (
+                              <Text
+                                className={`block text-[13px] truncate ${
+                                  bWin ? 'font-bold text-court-ink' : 'font-medium text-court-muted'
+                                }`}
+                              >
+                                {m.teamB[1].name}
+                              </Text>
+                            )}
+                          </View>
                         </View>
                       </View>
-                    </View>
-                  );
-                })}
+                    );
+                  })
+                )}
               </SurfaceCard>
             </View>
           </>
@@ -531,7 +686,7 @@ export default function HistoryDetailPage() {
               variant='primary'
               size='md'
               primaryCta
-              disabled={rematching}
+              loading={rematching}
               className='flex-1'
               onClick={() => void handleRematch()}
             >
@@ -549,56 +704,53 @@ export default function HistoryDetailPage() {
         </StickyActionBar>
       )}
 
-      {posterUrl && (
-        <View
-          onClick={() => setPosterUrl('')}
-          className='fixed inset-0 z-50 bg-black/65 flex flex-col items-center justify-center p-5'
-        >
-          <View
-            onClick={(e) => e.stopPropagation()}
-            className='sheet-up w-full max-w-[340px] bg-white rounded-hero p-4 flex flex-col gap-3 shadow-elevated'
-          >
-            <Text className='block text-[15px] font-bold text-court-ink'>
-              高清战报长图预览
-            </Text>
-            <View className='relative rounded-control overflow-hidden'>
-              <ScrollView
-                scrollY
-                showScrollbar={false}
-                className='max-h-[58vh] rounded-control overflow-hidden no-scrollbar'
-              >
-                <View className='pb-8'>
-                  <Image src={posterUrl} mode='widthFix' className='w-full block' />
-                </View>
-              </ScrollView>
-              <View
-                className='pointer-events-none absolute left-0 right-0 bottom-0 h-10'
-                style={{
-                  background:
-                    'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.92) 100%)'
-                }}
-              />
-            </View>
-            <View className='flex items-center gap-2.5'>
+      <ModalSheet
+        open={Boolean(posterUrl)}
+        onClose={() => setPosterUrl('')}
+        title='高清战报长图预览'
+        maxWidthClass='max-w-[340px]'
+      >
+        <View className='flex flex-col gap-3'>
+          <View className='relative rounded-control overflow-hidden'>
+            <ScrollView
+              scrollY
+              showScrollbar={false}
+              className='max-h-[56vh] rounded-control overflow-hidden no-scrollbar'
+            >
+              <View className='pb-8'>
+                <Image src={posterUrl} mode='widthFix' className='w-full block' />
+              </View>
+            </ScrollView>
+            <View
+              className='pointer-events-none absolute left-0 right-0 bottom-0 h-10'
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.92) 100%)'
+              }}
+            />
+          </View>
+          <View className='flex items-center gap-2'>
+            {!h5 && (
               <AppButton
+                variant='primary'
                 size='md'
                 className='flex-1'
-                onClick={() => void executeSavePoster()}
+                onClick={handleSharePosterToFriend}
               >
-                {isH5Preview() ? '保存 PNG 战报图' : '保存到相册'}
+                发给好友
               </AppButton>
-              <AppButton
-                variant='ghost'
-                size='md'
-                className='w-[96px]'
-                onClick={() => setPosterUrl('')}
-              >
-                完成
-              </AppButton>
-            </View>
+            )}
+            <AppButton
+              variant={h5 ? 'primary' : 'secondary'}
+              size='md'
+              className='flex-1'
+              onClick={() => void executeSavePoster()}
+            >
+              {h5 ? '保存 PNG 战报图' : '保存到相册'}
+            </AppButton>
           </View>
         </View>
-      )}
+      </ModalSheet>
     </View>
   );
 }

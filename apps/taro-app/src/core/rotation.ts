@@ -617,3 +617,74 @@ export function computeStandings(
     return a.player.name.localeCompare(b.player.name, 'zh-CN');
   });
 }
+
+export interface LobbyReadinessResult {
+  ready: boolean;
+  activeCourts: number;
+  benchPerRound: number;
+  summary: string;
+  warning?: string;
+}
+
+/**
+ * 返回指定轮次没有任何出场记录的轮空球友列表（保持 players 原始顺序）
+ */
+export function getRoundBenchPlayers(
+  players: RosterPlayer[],
+  matches: DoublesMatch[],
+  round: number
+): RosterPlayer[] {
+  if (!Array.isArray(players) || players.length === 0) return [];
+  const activeIds = new Set<string>();
+  if (Array.isArray(matches)) {
+    for (const m of matches) {
+      if (!m || m.round !== round || m.status === 'canceled') continue;
+      for (const p of [...m.teamA, ...m.teamB]) {
+        if (p?.id) activeIds.add(p.id);
+      }
+    }
+  }
+  return players.filter((p) => !activeIds.has(p.id));
+}
+
+/**
+ * 评估开赛大厅就绪状态（双打每片场需 4 人）
+ */
+export function evaluateLobbyReadiness(
+  playerCount: number,
+  courtCount: number,
+  roundsCount: number,
+  mode: ScheduleMode
+): LobbyReadinessResult {
+  void roundsCount;
+  void mode;
+  const safePlayers = Math.max(0, Math.floor(Number.isFinite(playerCount) ? playerCount : 0));
+  const safeCourts = Math.max(1, Math.floor(Number.isFinite(courtCount) ? courtCount : 1));
+  const activeCourts = Math.min(safeCourts, Math.floor(safePlayers / 4));
+  const benchPerRound = Math.max(0, safePlayers - activeCourts * 4);
+
+  if (safePlayers < 4) {
+    return {
+      ready: false,
+      activeCourts: 0,
+      benchPerRound: safePlayers,
+      summary: `当前 ${safePlayers} 人 · 至少需 4 人开赛`,
+      warning: '至少需 4 人开赛'
+    };
+  }
+
+  const benchSuffix = benchPerRound > 0 ? ` · 每轮轮空${benchPerRound}人` : '';
+  const summary = `已就绪 · ${safePlayers}人 · ${activeCourts}片场${benchSuffix}`;
+  const warning =
+    activeCourts < safeCourts
+      ? `${safePlayers}人开${activeCourts}片场 · 满${safeCourts}片需${safeCourts * 4}人`
+      : undefined;
+
+  return {
+    ready: true,
+    activeCourts,
+    benchPerRound,
+    summary,
+    ...(warning ? { warning } : {})
+  };
+}

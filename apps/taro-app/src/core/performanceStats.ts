@@ -36,6 +36,13 @@ export interface PartnerSynergy {
   pointDiff: number;
 }
 
+export interface RivalStats {
+  name: string;
+  games: number;
+  wins: number;
+  winRate: number;
+}
+
 export interface PerformanceStats {
   window: PerformanceWindow;
   playerName: string;
@@ -50,10 +57,14 @@ export interface PerformanceStats {
   avgPointDiff: number;
   currentStreak: { type: 'win' | 'loss' | 'none'; count: number };
   bestWinStreak: number;
+  clutchWins: number;
+  topRival: RivalStats | null;
   last10: { wins: number; losses: number; results: boolean[] };
   partnerSynergy: PartnerSynergy[];
   recentMatches: RecentMatchRecord[];
 }
+
+export type PlayerPerformanceStats = PerformanceStats;
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -85,6 +96,8 @@ export function computePersonalPerformance(
     avgPointDiff: 0,
     currentStreak: { type: 'none', count: 0 },
     bestWinStreak: 0,
+    clutchWins: 0,
+    topRival: null,
     last10: { wins: 0, losses: 0, results: [] },
     partnerSynergy: [],
     recentMatches: []
@@ -98,6 +111,7 @@ export function computePersonalPerformance(
     string,
     { partnerName: string; matches: number; wins: number; losses: number; pointDiff: number }
   >();
+  const rivalMap = new Map<string, { name: string; games: number; wins: number }>();
   const records: Array<RecentMatchRecord & { orderKey: number }> = [];
 
   for (const snap of snapshots) {
@@ -140,8 +154,14 @@ export function computePersonalPerformance(
       const win = myScore > oppScore;
 
       base.matchesPlayed += 1;
-      if (win) base.wins += 1;
-      else base.losses += 1;
+      if (win) {
+        base.wins += 1;
+        if (myScore - oppScore <= 2) {
+          base.clutchWins += 1;
+        }
+      } else {
+        base.losses += 1;
+      }
       base.pointsFor += myScore;
       base.pointsAgainst += oppScore;
 
@@ -165,6 +185,17 @@ export function computePersonalPerformance(
       const validOpponents = oppTeam
         .map((p) => String(p?.name || '').trim())
         .filter(Boolean);
+
+      const seenOppKeys = new Set<string>();
+      for (const oppName of validOpponents) {
+        const oppKey = normName(oppName);
+        if (!oppKey || seenOppKeys.has(oppKey)) continue;
+        seenOppKeys.add(oppKey);
+        const cur = rivalMap.get(oppKey) || { name: oppName, games: 0, wins: 0 };
+        cur.games += 1;
+        if (win) cur.wins += 1;
+        rivalMap.set(oppKey, cur);
+      }
 
       records.push({
         tournamentId: snap.id,
@@ -245,6 +276,22 @@ export function computePersonalPerformance(
       if (b.matches !== a.matches) return b.matches - a.matches;
       return b.pointDiff - a.pointDiff;
     });
+
+  // Top rival: lowest winRate among opponents faced >= 2 times, tie-break by more games
+  const rivals = Array.from(rivalMap.values())
+    .filter((r) => r.games >= 2)
+    .map((r) => ({
+      name: r.name,
+      games: r.games,
+      wins: r.wins,
+      winRate: Number((r.wins / r.games).toFixed(4))
+    }))
+    .sort((a, b) => {
+      if (a.winRate !== b.winRate) return a.winRate - b.winRate;
+      if (b.games !== a.games) return b.games - a.games;
+      return a.name.localeCompare(b.name, 'zh-CN');
+    });
+  base.topRival = rivals[0] || null;
 
   return base;
 }

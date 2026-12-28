@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   computeSquadTotals,
   computeStandings,
+  evaluateLobbyReadiness,
   generateDoublesSchedule,
   generateFixedPairSchedule,
   generateSquadDoublesSchedule,
+  getRoundBenchPlayers,
   type RosterPlayer
 } from './rotation';
 
@@ -121,5 +123,64 @@ describe('generateSquadDoublesSchedule', () => {
       pointsB: 37,
       finishedMatches: 2
     });
+  });
+});
+
+describe('getRoundBenchPlayers', () => {
+  it('returns bench players for a round in original roster order', () => {
+    const sixPlayers = SAMPLE_PLAYERS.slice(0, 6);
+    const matches = generateDoublesSchedule(sixPlayers, 1, 2);
+    const r1Matches = matches.filter((m) => m.round === 1);
+    const activeIds = new Set(r1Matches.flatMap((m) => [...m.teamA, ...m.teamB]).map((p) => p.id));
+
+    const bench = getRoundBenchPlayers(sixPlayers, matches, 1);
+    expect(bench).toHaveLength(2);
+    expect(bench.every((p) => !activeIds.has(p.id))).toBe(true);
+    // Preserves original roster order
+    const originalIndices = bench.map((p) => sixPlayers.findIndex((sp) => sp.id === p.id));
+    expect(originalIndices[0]).toBeLessThan(originalIndices[1]);
+  });
+
+  it('returns empty array when all players are active and ignores canceled matches', () => {
+    const matches = generateDoublesSchedule(SAMPLE_PLAYERS, 2, 1);
+    expect(getRoundBenchPlayers(SAMPLE_PLAYERS, matches, 1)).toEqual([]);
+
+    const canceled = matches.map((m, idx) => (idx === 0 ? { ...m, status: 'canceled' as const } : m));
+    expect(getRoundBenchPlayers(SAMPLE_PLAYERS, canceled, 1)).toHaveLength(4);
+  });
+});
+
+describe('evaluateLobbyReadiness', () => {
+  it('marks lobby not ready when playerCount < 4', () => {
+    const res = evaluateLobbyReadiness(3, 2, 4, 'multi_rotate');
+    expect(res.ready).toBe(false);
+    expect(res.activeCourts).toBe(0);
+    expect(res.benchPerRound).toBe(3);
+    expect(res.warning).toBe('至少需 4 人开赛');
+  });
+
+  it('warns when activeCourts < courtCount with >= 4 players', () => {
+    const res = evaluateLobbyReadiness(6, 2, 4, 'multi_rotate');
+    expect(res.ready).toBe(true);
+    expect(res.activeCourts).toBe(1);
+    expect(res.benchPerRound).toBe(2);
+    expect(res.summary).toBe('已就绪 · 6人 · 1片场 · 每轮轮空2人');
+    expect(res.warning).toBe('6人开1片场 · 满2片需8人');
+  });
+
+  it('returns clean summary without warning when all courts are full', () => {
+    const full = evaluateLobbyReadiness(8, 2, 4, 'fixed_pair_rr');
+    expect(full.ready).toBe(true);
+    expect(full.activeCourts).toBe(2);
+    expect(full.benchPerRound).toBe(0);
+    expect(full.summary).toBe('已就绪 · 8人 · 2片场');
+    expect(full.warning).toBeUndefined();
+
+    const withBench = evaluateLobbyReadiness(10, 2, 4, 'squad_doubles');
+    expect(withBench.ready).toBe(true);
+    expect(withBench.activeCourts).toBe(2);
+    expect(withBench.benchPerRound).toBe(2);
+    expect(withBench.summary).toBe('已就绪 · 10人 · 2片场 · 每轮轮空2人');
+    expect(withBench.warning).toBeUndefined();
   });
 });

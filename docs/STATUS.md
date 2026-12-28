@@ -2,7 +2,12 @@
 
 - **活跃分支**：`v7/taro4`（工作树 `D:\projects\badminton-miniapp\worktrees\v7-taro4`）
 - **线上基线**：`main` 严格锁定 `702625a`（`6.1.2-702625a`，2026-09-14 发布），禁止触碰
-- **当前阶段**：**Milestone 28 已封板（`ed63f95`：上线前全维度总控审计与闭环修复 × 26/26 云函数生产部署 `Active` × iOS 真机实测 0 报错推送）**
+- **当前阶段**：**Milestone 29 已封板（全链路球馆体验跃升 × Apple 瓷釉界面深度重构 × 88/88 单测与 7 步硬门禁全绿）**
+  - **M29（主控多路体检 + 2 波次零冲突并行施工 + 多模态像素级审图闭环）**：
+    1. **设计原语与全站质感底座**：新增 `<PillTag>`（`<View>` 居中包裹 `<Text className="leading-none">`，彻底替代全站行内 `<Text>` 胶囊）、`<ModalSheet>` 统一弹窗原语、`.ios-glass-subbar`（消除 `SafeNavBar` 双层玻璃暗线）、`.input-shell:focus-within` 翡翠聚焦环与 `AppButton` `loading` 态；收敛 `SyncStatusBadge` 正常态、扩大 `SafeNavBar` 返回热区至 `40px`、清零 `home` 失效 Token 与黑底胶囊。
+    2. **入口与 10 秒快建重构（`home` / `launch` / `share-entry`）**：`launch` 彻底翻转视觉主次——双列工具卡收紧为瓷釉快捷卡，主流程跃升首屏 `hero-dark` 焦点卡（外露 6/7/8 人转预设 + `SegmentTabs` 赛制 + 场地/分制/轮数 + 实时规模推算 + 本地配置记忆 + 唯一主 CTA `创建球局`）；`home` 支持筛选联动收起不匹配焦点卡与空态直达打水/AA；`share-entry` 对无昵称新球友内联极简名片补全，实现 0 跳转一步入局。
+    3. **现场核心战场升级（`lobby` / `match`）**：`lobby` 名单重构为 iOS Inset Grouped 单列零截断行、支持逗号批量快录、固搭点击互换配对、草稿设置补齐轮数/混双开关与 `evaluateLobbyReadiness` 满场/轮空提示；`match` 记分卡单手防误触重构（`48px` 饱满 `+1` 主热区、`结束本场` 独立下沉且平局自动展开极速录分、中央比分柔和可点背板 + 微型编辑图标）、安全改分闭环（不提前破坏云端已完赛态）、多场地筛选与 `getRoundBenchPlayers` 本轮轮空提示。
+    4. **算账与复盘闭环（`aa-calc` / `water` / `stats` / `history-detail`）**：`aa-calc` 去掉双层套娃与重复字段，新增 `historyId` 路由直连、羽球女生减免快捷栏（`-¥5` / 半价 / 重置）与按颗算球费、紧凑群账单合并；`water` 修复选人角标裁切、新增一键 `胜负互换` 与贪心最小笔数 `结清建议`；`stats` 补全「回到我」置顶、「近 10 场」点击展开对阵明细、宿敌与险胜局洞察及 Bento 图标微底托；`history-detail` 统一纯白高光瓷釉领奖台、新增按球友筛选赛程、常驻 `战报长图`（小程序端支持直发好友）与 `本局算 AA`。
   - **M28（`ed63f95`，上线前 7 路并发审计 + 3 波次无冲突修复 + 独立验收 Go + 全量云函数上线）**：
     1. **老用户零 404 与无损过渡**：新增 `src/core/routeFallback.ts` + 注册 `pages/share-entry/index` 落地确认页 + `app.tsx` 接入 `usePageNotFound`（旧版 15 页及小程序码 `scene` 零 404 分流）与 `cloudLogin()` 缓存 `openid`；`cloudNormalizer.ts` 兼容历史比分/时间戳/单打/缺 `players` 兜底重建；`profileStore` / `tournamentStore` 彻底清零 WeApp 真机 `mock_sat_01` 假人泄漏并支持旧本地 key 迁移与 `pendingSync` 保护。
     2. **云函数契约与功能零倒退闭环**：`stats` 补齐微信 `chooseAvatar` + `cloudUploadAvatar` + `cloudResolveAvatarUrls` 真实头像渲染与意见反馈/清缓存；`saveUserProfile` 保护传空不覆盖旧头像、`createTournament` 保留自定义 `courts`/`pointsPerGame`；`home` 补齐「口令入局」（`parseInviteCode`）、3-Tab 下拉刷新分流、网络错态区分与 `StatsTabView` 切 Tab 静默刷新；`water` 恢复对接 `waterSession` 云端协作账本 + 历史账本 + 8s 轮询（离线降级本地）；`lobby` 补齐草稿参数修改/取消球局/加人同步锁/禁止赛中删人；`match` 修复满场完赛 `FINISH_RUNNING_ONLY`、防重锁、失败重试与 `React.memo` 性能优化；`history-detail` 打通云端 `cloneTournament` 与相册 `openSetting`/隐私 104 拒签闭环；全站 9 页 100% 补齐 `enableShareAppMessage` + `enableShareTimeline` 与空 ID 安全兜底（`shareDefaults.ts`）。
@@ -10,14 +15,13 @@
     4. **防假绿 7 步硬门禁升级**：`arch-check.mjs` 扩至 Rules A-K（新增 `es6:false`、`@media` 后零规则、禁 `space-y-*`、禁 `getSystemInfoSync`、全页分享配置 5 条铁律）；`verify.mjs` 串联 `build:h5` + `build:weapp` 与动态指标解析；`e2e-smoke.mjs` 扩至 10 步（含 3-Tab 保活切换与 `share-entry` 防 404）；根目录新增纯 Node `scripts/check-cloud-common.mjs`（234 文件秒级校验）并兼容无 `rg` 环境的 `check-deprecated-wx-api.sh`。
     5. **生产云函数全量部署与真机排雷**：已通过微信开发者工具 CLI 将全量 **26/26 云函数**部署至生产环境 `cloud1-1ghmqjyt6428702b`（全部 `Active`，含新建 `finishTournament`/`manageCoManagers`、`inc-deploy` 修复 `getMyTournaments`、`startTournament` 10s 超时）；排雷解决常驻 DevTools 窗口内存缓存旧 `pages/home/index.js` 与新 `vendors.js` 错配引发的 React #130 骨架屏卡死问题，经 `close + cache --clean all` 后 DevTools 自动化实测 **`errCount: 0`** 且 20 条真实云端球局秒出，并已直推 iOS 真机预览。
   - **M27（`a2df060` → `f3c307b`，消除按钮毛刺 + 常驻保活 3-Tab 零闪烁壳 + 根治 iOS 真机 TabBar 消失与无响应）**：纯 `<View>` `AppButton` 消除 iOS 3x 边角毛刺；常驻保活 3-Tab 壳 + `FloatingTabBar` 液态玻璃 Dock；移除外层 `pointer-events-none`、锁定 `es6: false, enhance: false` 根治 iOS 真机 TabBar 崩溃。
-- **最新自动化门禁结果（M28 上线前全维度闭环全绿）**：
-  - `arch:check`：66 个 TS/TSX 文件、9 个注册页面、33 条路由链接、**Rules A-K 全部 11 条硬门禁 0 违规**
+- **最新自动化门禁结果（M29 旗舰体验与界面升级全绿）**：
+  - `arch:check`：66 个 TS/TSX 文件、9 个注册页面、34 条路由链接、**Rules A-K 全部 11 条硬门禁 0 违规**
   - `typecheck`：`tsc --noEmit` **0 错误**
-  - `test`：18 个测试文件、**75/75 通过**（含 `routeFallback`、`shareDefaults`、历史云文档归一化、24 人压力与 $K_8$ 排阵单测）
-  - 双端生产构建：`build:h5` 与 `build:weapp` 均 0 错误通过（微信主包 `593.39 KB / 0.58 MB`，占 2 MB 红线 29%）
-  - `e2e:smoke`：**10/10 端到端链路通过，0 运行时错误**（含 3-Tab 保活切换与 `share-entry` 防 404）
-  - `visual:audit`：**14/14 视口状态全部通过**（iPhone 16 `393×852` & Pro Max `430×932`，0px 横向溢出、0 胶囊重叠）
-  - 根目录 `npm run check`：**3/3 全通过**（`water-v2-cloud-bootstrap` + `deprecated-wx-api` + `check-cloud-common` 234 文件 0 差异）+ `createTournament` / `saveUserProfile` 单测 14/14 通过。
+  - `test`：18 个测试文件、**88/88 通过**（新增 13 条单测覆盖轮空名单、满场评估、女生减免/颗数折算/紧凑群账单、打水最小笔数结清、宿敌与险胜统计、固搭互换位置）
+  - 双端生产构建：`build:h5` 与 `build:weapp` 均 0 错误通过
+  - `e2e:smoke`：**10/10 端到端链路通过，0 运行时错误**
+  - `visual:audit`：**14/14 视口状态全部通过**（iPhone 16 `393×852` & Pro Max `430×932`，0px 横向溢出、0 胶囊重叠，已同步更新视觉基线并多模态复审 0 瑕疵）
 
 ## 历史里程碑摘要
 - **M21–M26** (`f8234b4` → `0d43946`)：Apple 瓷釉玉光浅色体系 + iOS 26 Crystal Clear 液态玻璃、`lucide-react-taro@1.5.2` 全矢量图标、iPhone 16/Pro Max 基线、`SkeletonCard` 骨架屏、Rule F `<Text>` 居中静态门禁与全站 `flex flex-col gap-*` 呼吸留白。

@@ -6,11 +6,13 @@ import Taro, {
   useShareAppMessage,
   useShareTimeline
 } from '@tarojs/taro';
+import { CircleCheck, Pencil, SlidersHorizontal, Users } from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { SyncStatusBadge } from '@/components/SyncStatusBadge';
 import {
   AppButton,
   MetricTile,
+  PillTag,
   SegmentTabs,
   StickyActionBar,
   SurfaceCard
@@ -18,6 +20,7 @@ import {
 import {
   computeSquadTotals,
   computeStandings,
+  getRoundBenchPlayers,
   type DoublesMatch,
   type RosterPlayer
 } from '@/core/rotation';
@@ -140,7 +143,6 @@ interface MatchCardProps {
   onSetExactScore: (id: string, scoreA: number, scoreB: number, finish: boolean) => void;
   onQuickFinish: (id: string, winner: 'A' | 'B') => void;
   onFinishMatch: (id: string) => void;
-  onReopenMatch: (id: string) => void;
   onSwapPartners: (id: string) => void;
   onSubstitute: (
     oldPlayerId: string,
@@ -164,7 +166,6 @@ const MatchScoreCard = memo(function MatchScoreCard({
   onSetExactScore,
   onQuickFinish,
   onFinishMatch,
-  onReopenMatch,
   onSwapPartners,
   onSubstitute
 }: MatchCardProps) {
@@ -203,14 +204,19 @@ const MatchScoreCard = memo(function MatchScoreCard({
     [subOpen, allPlayers, match, mode, activeOutId]
   );
 
+  const openQuickEdit = () => {
+    setDraftA(String(match.scoreA));
+    setDraftB(String(match.scoreB));
+    setSubOpen(false);
+    setQuickEditOpen(true);
+  };
+
   const handleToggleQuickEdit = () => {
-    if (isFinished) return;
     if (!quickEditOpen) {
-      setDraftA(String(match.scoreA));
-      setDraftB(String(match.scoreB));
-      setSubOpen(false);
+      openQuickEdit();
+      return;
     }
-    setQuickEditOpen((v) => !v);
+    setQuickEditOpen(false);
   };
 
   const handleApplyQuickScore = (finish: boolean) => {
@@ -225,42 +231,51 @@ const MatchScoreCard = memo(function MatchScoreCard({
     setQuickEditOpen(false);
   };
 
+  const handleFinishClick = () => {
+    triggerLightHaptic();
+    if (isTied) {
+      openQuickEdit();
+      return;
+    }
+    onFinishMatch(match.id);
+  };
+
   const isLive = match.status === 'playing' && !isFinished;
 
   return (
     <CustomWrapper>
       <SurfaceCard
         variant={isLive ? 'hero-dark' : 'default'}
-        className='px-4 py-4'
+        className='px-4 py-3.5'
       >
-        {/* 顶栏：场地 + 轮次 + 状态 */}
-        <View className='flex items-center justify-between mb-3.5'>
+        {/* 顶栏：场地 + 轮次 + 轻态状态 */}
+        <View className='flex items-center justify-between mb-3'>
           <View className='flex items-center gap-2'>
-            <Text className='px-2.5 py-0.5 rounded-full bg-court-soft text-court-ink text-[11px] font-semibold tabular-nums'>
-              {match.court}号场
-            </Text>
+            <View className='h-[22px] px-2.5 rounded-full bg-court-soft flex items-center justify-center'>
+              <Text className='text-[11px] font-bold text-court-ink tabular-nums leading-none'>
+                {match.court}号场
+              </Text>
+            </View>
             <Text className='text-[12px] font-medium text-court-muted tabular-nums'>
               第 {match.round} 轮
             </Text>
           </View>
           <View className='flex items-center gap-1.5 flex-shrink-0'>
             {isFinished && (
-              <Text
+              <PillTag
+                size='sm'
+                tone={quickEditOpen ? 'brand' : 'muted'}
+                active={quickEditOpen}
                 onClick={() => {
                   triggerLightHaptic();
-                  setDraftA(String(match.scoreA));
-                  setDraftB(String(match.scoreB));
-                  setSubOpen(false);
-                  setQuickEditOpen(true);
-                  onReopenMatch(match.id);
+                  handleToggleQuickEdit();
                 }}
-                className='px-2.5 py-0.5 rounded-full bg-court-soft text-court-body text-[11px] font-semibold whitespace-nowrap active:scale-95 transition-transform'
               >
-                改分
-              </Text>
+                {quickEditOpen ? '取消改分' : '改分'}
+              </PillTag>
             )}
             <View
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${
+              className={`h-[24px] px-2.5 rounded-full inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                 isFinished
                   ? 'bg-court-soft text-court-muted'
                   : isLive
@@ -271,13 +286,15 @@ const MatchScoreCard = memo(function MatchScoreCard({
               {isLive && (
                 <View className='w-1.5 h-1.5 rounded-full bg-brand-500 live-dot' />
               )}
-              <Text>{isFinished ? '已完赛' : isLive ? '激战中' : '待上场'}</Text>
+              <Text className='text-[11px] font-semibold leading-none'>
+                {isFinished ? '已完赛' : isLive ? '激战中' : '待上场'}
+              </Text>
             </View>
           </View>
         </View>
 
-        {/* 无边框超大比分视觉中心（点击比分可展开极速录分） */}
-        <View className='grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-1.5'>
+        {/* 中央超大比分（柔和可点背板 + 微型编辑图标） */}
+        <View className='grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-1'>
           <View className='flex flex-col gap-1.5 min-w-0'>
             <PlayerChip player={match.teamA[0]} align='left' />
             <PlayerChip player={match.teamA[1]} align='left' />
@@ -285,16 +302,14 @@ const MatchScoreCard = memo(function MatchScoreCard({
 
           <View
             onClick={handleToggleQuickEdit}
-            className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-control transition-all ${
-              !isFinished
-                ? quickEditOpen
-                  ? 'bg-brand-50'
-                  : 'active:scale-95 active:bg-court-soft'
-                : ''
+            className={`relative flex items-center justify-center gap-1 rounded-[13px] px-2.5 py-1.5 transition-all active:scale-95 ${
+              quickEditOpen
+                ? 'bg-brand-50 border border-brand-200/80'
+                : 'bg-court-soft/70'
             }`}
           >
             <Text
-              className={`text-[34px] font-black tabular-nums tracking-tight ${
+              className={`text-[28px] font-black tabular-nums tracking-tight leading-none ${
                 aWinning
                   ? 'text-brand-600'
                   : bWinning && isFinished
@@ -304,9 +319,9 @@ const MatchScoreCard = memo(function MatchScoreCard({
             >
               {match.scoreA}
             </Text>
-            <Text className='text-[16px] font-bold text-court-muted/40 select-none'>:</Text>
+            <Text className='text-[15px] font-bold text-court-muted/40 select-none leading-none'>:</Text>
             <Text
-              className={`text-[34px] font-black tabular-nums tracking-tight ${
+              className={`text-[28px] font-black tabular-nums tracking-tight leading-none ${
                 bWinning
                   ? 'text-brand-600'
                   : aWinning && isFinished
@@ -316,6 +331,9 @@ const MatchScoreCard = memo(function MatchScoreCard({
             >
               {match.scoreB}
             </Text>
+            <View className='ml-0.5 opacity-55 flex items-center justify-center'>
+              <Pencil size={10} color={quickEditOpen ? '#059669' : '#6B7280'} strokeWidth={2.2} />
+            </View>
           </View>
 
           <View className='flex flex-col gap-1.5 min-w-0'>
@@ -324,75 +342,94 @@ const MatchScoreCard = memo(function MatchScoreCard({
           </View>
         </View>
 
-        {/* 极速录分面板（点击中央比分展开） */}
-        {!isFinished && quickEditOpen && (
+        {/* 极速录分 / 安全改分草稿面板（已完赛卡片点击改分无损保留状态，仅提交时原子更新） */}
+        {quickEditOpen && (
           <View className='sheet-up mt-3 p-3 rounded-control bg-court-soft flex flex-col gap-2.5'>
             <View className='flex items-center justify-between gap-2'>
-              <Text className='text-[12px] font-bold text-court-ink'>极速录分</Text>
+              <Text className='text-[12px] font-bold text-court-ink'>
+                {isFinished ? '修改比分' : '极速录分'}
+              </Text>
               <View className='flex items-center gap-1.5'>
-                <Text
+                <PillTag
+                  size='sm'
+                  tone='default'
                   onClick={() => {
                     setDraftA('0');
                     setDraftB('0');
                   }}
-                  className='px-2.5 py-0.5 rounded-full bg-white text-court-muted text-[11px] font-semibold active:opacity-70 whitespace-nowrap'
                 >
                   清零
-                </Text>
-                <Text
+                </PillTag>
+                <PillTag
+                  size='sm'
+                  tone='default'
                   onClick={() => {
                     setDraftA(draftB);
                     setDraftB(draftA);
                   }}
-                  className='px-2.5 py-0.5 rounded-full bg-white text-court-body text-[11px] font-semibold active:opacity-70 whitespace-nowrap'
                 >
-                  ⇄ 互换左右
-                </Text>
+                  互换左右
+                </PillTag>
               </View>
             </View>
 
             <View className='grid grid-cols-[1fr_auto_1fr] items-center gap-2'>
-              <Input
-                type='number'
-                value={draftA}
-                maxlength={2}
-                cursorSpacing={96}
-                onInput={(e) => setDraftA(e.detail.value.replace(/[^\d]/g, ''))}
-                className='h-[44px] rounded-control bg-white text-center text-[22px] font-black text-court-ink tabular-nums'
-              />
+              <View className='h-[44px] rounded-control bg-white border border-black/[0.06] px-2 flex items-center'>
+                <Input
+                  type='number'
+                  value={draftA}
+                  maxlength={2}
+                  cursorSpacing={96}
+                  onInput={(e) => setDraftA(e.detail.value.replace(/[^\d]/g, ''))}
+                  className='w-full h-full text-center text-[22px] font-black text-court-ink tabular-nums'
+                />
+              </View>
               <Text className='text-[16px] font-bold text-court-muted'>:</Text>
-              <Input
-                type='number'
-                value={draftB}
-                maxlength={2}
-                cursorSpacing={96}
-                onInput={(e) => setDraftB(e.detail.value.replace(/[^\d]/g, ''))}
-                className='h-[44px] rounded-control bg-white text-center text-[22px] font-black text-court-ink tabular-nums'
-              />
+              <View className='h-[44px] rounded-control bg-white border border-black/[0.06] px-2 flex items-center'>
+                <Input
+                  type='number'
+                  value={draftB}
+                  maxlength={2}
+                  cursorSpacing={96}
+                  onInput={(e) => setDraftB(e.detail.value.replace(/[^\d]/g, ''))}
+                  className='w-full h-full text-center text-[22px] font-black text-court-ink tabular-nums'
+                />
+              </View>
             </View>
 
             <View className='grid grid-cols-4 gap-1.5'>
               {scorePresets.map(([a, b]) => (
-                <Text
+                <View
                   key={`${a}-${b}`}
                   onClick={() => {
                     setDraftA(String(a));
                     setDraftB(String(b));
                   }}
-                  className='py-1.5 text-center rounded-full bg-white text-court-ink text-[12px] font-bold tabular-nums whitespace-nowrap active:scale-95 transition-transform'
+                  className='h-[30px] rounded-full bg-white flex items-center justify-center active:scale-95 transition-transform'
                 >
-                  {a} : {b}
-                </Text>
+                  <Text className='text-[12px] font-bold text-court-ink tabular-nums whitespace-nowrap leading-none'>
+                    {a}:{b}
+                  </Text>
+                </View>
               ))}
             </View>
 
             <View className='grid grid-cols-2 gap-2 pt-0.5'>
-              <View
-                onClick={() => handleApplyQuickScore(false)}
-                className='h-[38px] flex items-center justify-center rounded-full bg-white text-court-ink text-[13px] font-semibold active:opacity-75 whitespace-nowrap'
-              >
-                <Text>仅更新比分</Text>
-              </View>
+              {isFinished ? (
+                <View
+                  onClick={() => setQuickEditOpen(false)}
+                  className='h-[38px] flex items-center justify-center rounded-full bg-white text-court-ink text-[13px] font-semibold active:opacity-75 whitespace-nowrap'
+                >
+                  <Text className='leading-none'>取消</Text>
+                </View>
+              ) : (
+                <View
+                  onClick={() => handleApplyQuickScore(false)}
+                  className='h-[38px] flex items-center justify-center rounded-full bg-white text-court-ink text-[13px] font-semibold active:opacity-75 whitespace-nowrap'
+                >
+                  <Text className='leading-none'>仅更新比分</Text>
+                </View>
+              )}
               <View
                 onClick={() => handleApplyQuickScore(true)}
                 className={`h-[38px] flex items-center justify-center rounded-full text-[13px] font-semibold active:scale-95 transition-transform whitespace-nowrap ${
@@ -401,133 +438,136 @@ const MatchScoreCard = memo(function MatchScoreCard({
                     : 'app-btn-primary'
                 }`}
               >
-                <Text>确认并完赛</Text>
+                <Text className='leading-none'>确认并完赛</Text>
               </View>
             </View>
           </View>
         )}
 
-        {/* 单手大热区录分控制区 */}
+        {/* 两段单手防误触录分操作区 */}
         {!isFinished && (
-          <View className='mt-4 pt-3.5 border-t border-court-line/70 flex flex-col gap-2.5'>
-            <View className='grid grid-cols-[1fr_auto_1fr] items-center gap-2'>
-              <View className='flex items-center gap-1.5 min-w-0'>
+          <View className='mt-3.5 pt-3 border-t border-court-line/70 flex flex-col gap-2.5'>
+            {/* 第 1 行：最高频加减分（左队 -1/+1 与 右队 +1/-1） */}
+            <View className='flex items-center gap-2.5'>
+              <View className='flex-1 flex items-center gap-1.5 min-w-0'>
                 <View
                   onClick={() => {
                     triggerLightHaptic();
                     onUpdateScore(match.id, -1, 0);
                   }}
-                  className='flex-1 h-[42px] flex items-center justify-center rounded-full bg-court-soft border border-black/[0.04] text-court-ink text-[16px] font-bold active:scale-95 transition-transform'
+                  className='w-[42px] h-[48px] flex-shrink-0 flex items-center justify-center rounded-[14px] bg-court-soft text-court-muted text-[16px] font-bold active:scale-95 transition-transform'
                 >
-                  <Text>-</Text>
+                  <Text className='leading-none'>-1</Text>
                 </View>
                 <View
                   onClick={() => {
                     triggerLightHaptic();
                     onUpdateScore(match.id, 1, 0);
                   }}
-                  className='flex-1 h-[42px] flex items-center justify-center rounded-full bg-brand-50 border border-brand-200/70 text-brand-600 text-[14px] font-bold active:scale-95 transition-transform'
+                  className='flex-[2] h-[48px] flex items-center justify-center rounded-[14px] bg-brand-50 border border-brand-200/80 text-brand-700 text-[16px] font-black active:scale-95 transition-transform'
                 >
-                  <Text>+1</Text>
+                  <Text className='leading-none'>+1</Text>
                 </View>
               </View>
 
-              <View
-                onClick={() => {
-                  triggerLightHaptic();
-                  onFinishMatch(match.id);
-                }}
-                className={`px-4 h-[42px] flex items-center justify-center rounded-full text-[13px] font-bold whitespace-nowrap active:scale-95 transition-transform ${
-                  isTied
-                    ? 'bg-court-soft text-court-muted'
-                    : 'app-btn-primary'
-                }`}
-              >
-                <Text>结束本场</Text>
-              </View>
-
-              <View className='flex items-center gap-1.5 min-w-0'>
+              <View className='flex-1 flex items-center gap-1.5 min-w-0'>
                 <View
                   onClick={() => {
                     triggerLightHaptic();
                     onUpdateScore(match.id, 0, 1);
                   }}
-                  className='flex-1 h-[42px] flex items-center justify-center rounded-full bg-brand-50 border border-brand-200/70 text-brand-600 text-[14px] font-bold active:scale-95 transition-transform'
+                  className='flex-[2] h-[48px] flex items-center justify-center rounded-[14px] bg-brand-50 border border-brand-200/80 text-brand-700 text-[16px] font-black active:scale-95 transition-transform'
                 >
-                  <Text>+1</Text>
+                  <Text className='leading-none'>+1</Text>
                 </View>
                 <View
                   onClick={() => {
                     triggerLightHaptic();
                     onUpdateScore(match.id, 0, -1);
                   }}
-                  className='flex-1 h-[42px] flex items-center justify-center rounded-full bg-court-soft border border-black/[0.04] text-court-ink text-[16px] font-bold active:scale-95 transition-transform'
+                  className='w-[42px] h-[48px] flex-shrink-0 flex items-center justify-center rounded-[14px] bg-court-soft text-court-muted text-[16px] font-bold active:scale-95 transition-transform'
                 >
-                  <Text>-</Text>
+                  <Text className='leading-none'>-1</Text>
                 </View>
               </View>
             </View>
 
-            <View className='grid grid-cols-2 gap-2 text-[11px]'>
-              <Text
-                onClick={() => onQuickFinish(match.id, 'A')}
-                className='py-1.5 text-center rounded-full bg-court-soft text-court-muted font-medium active:opacity-70 tabular-nums whitespace-nowrap'
-              >
-                左队 {pointsPerGame}:{losePts} 速结
-              </Text>
-              <Text
-                onClick={() => onQuickFinish(match.id, 'B')}
-                className='py-1.5 text-center rounded-full bg-court-soft text-court-muted font-medium active:opacity-70 tabular-nums whitespace-nowrap'
-              >
-                右队 {losePts}:{pointsPerGame} 速结
-              </Text>
-            </View>
-
-            {(canSwapPartners || hasPotentialBench) && (
-              <View className='flex items-center justify-end gap-2 text-[11px]'>
+            {/* 第 2 行：居中结束本场 + 单行低频轻胶囊 */}
+            <View className='flex items-center justify-between gap-2'>
+              <View className='flex items-center gap-1.5 flex-wrap min-w-0'>
+                <View
+                  onClick={() => {
+                    triggerLightHaptic();
+                    onQuickFinish(match.id, 'A');
+                  }}
+                  className='h-[28px] px-2.5 rounded-full bg-court-soft flex items-center justify-center tap-pill'
+                >
+                  <Text className='text-[11px] font-semibold text-court-muted tabular-nums whitespace-nowrap leading-none'>
+                    左 {pointsPerGame}:{losePts}
+                  </Text>
+                </View>
+                <View
+                  onClick={() => {
+                    triggerLightHaptic();
+                    onQuickFinish(match.id, 'B');
+                  }}
+                  className='h-[28px] px-2.5 rounded-full bg-court-soft flex items-center justify-center tap-pill'
+                >
+                  <Text className='text-[11px] font-semibold text-court-muted tabular-nums whitespace-nowrap leading-none'>
+                    右 {losePts}:{pointsPerGame}
+                  </Text>
+                </View>
                 {canSwapPartners && (
-                  <Text
+                  <PillTag
+                    size='sm'
+                    tone='blue'
                     onClick={() => onSwapPartners(match.id)}
-                    className='px-3 py-1 rounded-full bg-accent-blueSoft text-accent-blue font-bold active:opacity-70 whitespace-nowrap'
                   >
                     换搭档
-                  </Text>
+                  </PillTag>
                 )}
                 {hasPotentialBench && (
-                  <Text
+                  <PillTag
+                    size='sm'
+                    tone={subOpen ? 'brand' : 'amber'}
+                    active={subOpen}
                     onClick={() => {
                       setQuickEditOpen(false);
                       setSubOpen((v) => !v);
                     }}
-                    className={`px-3 py-1 rounded-full font-bold active:opacity-70 whitespace-nowrap ${
-                      subOpen
-                        ? 'bg-brand-500 text-white'
-                        : 'bg-amber-50 text-amber-700'
-                    }`}
                   >
                     替补
-                  </Text>
+                  </PillTag>
                 )}
               </View>
-            )}
+
+              <View
+                onClick={handleFinishClick}
+                className={`h-[34px] px-4 rounded-full flex items-center justify-center flex-shrink-0 whitespace-nowrap active:scale-95 transition-transform ${
+                  isTied
+                    ? 'bg-court-soft text-court-muted'
+                    : 'bg-brand-50 border border-brand-400 text-brand-700'
+                }`}
+              >
+                <Text className='text-[12px] font-bold leading-none'>结束本场</Text>
+              </View>
+            </View>
 
             {subOpen && (
-              <View className='sheet-up mt-2 p-3 rounded-control bg-court-soft flex flex-col gap-2.5'>
+              <View className='sheet-up mt-1 p-3 rounded-control bg-court-soft flex flex-col gap-2.5'>
                 <View className='flex items-center justify-between gap-2'>
                   <Text className='text-[11px] font-extrabold text-court-ink'>现场替补换人</Text>
                   <View className='flex items-center gap-1'>
                     {(['single_match', 'all_unfinished'] as SubstitutionScope[]).map((sc) => (
-                      <Text
+                      <PillTag
                         key={sc}
+                        size='sm'
+                        tone={subScope === sc ? 'brand' : 'default'}
+                        active={subScope === sc}
                         onClick={() => setSubScope(sc)}
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
-                          subScope === sc
-                            ? 'bg-brand-500 text-white'
-                            : 'bg-white text-court-muted'
-                        }`}
                       >
                         {sc === 'single_match' ? '仅本场' : '全部未完赛'}
-                      </Text>
+                      </PillTag>
                     ))}
                   </View>
                 </View>
@@ -536,17 +576,15 @@ const MatchScoreCard = memo(function MatchScoreCard({
                   <Text className='block text-[10px] text-court-muted'>离场</Text>
                   <View className='flex flex-wrap gap-1.5'>
                     {onCourtPlayers.map((p) => (
-                      <Text
+                      <PillTag
                         key={p.id}
+                        size='sm'
+                        tone={activeOutId === p.id ? 'rose' : 'default'}
+                        active={activeOutId === p.id}
                         onClick={() => setSelectedOutId(p.id)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                          activeOutId === p.id
-                            ? 'bg-accent-rose text-white'
-                            : 'bg-white text-court-ink'
-                        }`}
                       >
                         {p.name}
-                      </Text>
+                      </PillTag>
                     ))}
                   </View>
                 </View>
@@ -556,18 +594,19 @@ const MatchScoreCard = memo(function MatchScoreCard({
                   {benchPlayers.length > 0 ? (
                     <View className='flex flex-wrap gap-1.5'>
                       {benchPlayers.map((bp) => (
-                        <Text
+                        <PillTag
                           key={bp.id}
+                          size='sm'
+                          tone='brand'
                           onClick={() => {
                             if (!activeOutId) return;
                             onSubstitute(activeOutId, bp.id, subScope, match.id);
                             setSubOpen(false);
                             setSelectedOutId('');
                           }}
-                          className='px-2.5 py-1 rounded-full text-[11px] font-bold bg-brand-50 text-brand-700 active:opacity-70'
                         >
                           + {bp.name}
-                        </Text>
+                        </PillTag>
                       ))}
                     </View>
                   ) : (
@@ -589,6 +628,7 @@ export default function MatchPage() {
   const initialTab = router.params?.tab === 'standings' ? 'standings' : 'schedule';
   const [tab, setTab] = useState<'schedule' | 'standings'>(initialTab);
   const [roundFilter, setRoundFilter] = useState<'all' | 'pending' | number>('all');
+  const [courtFilter, setCourtFilter] = useState<'all' | number>('all');
   const [finishing, setFinishing] = useState(false);
 
   const submittingMatchIdsRef = useRef<Set<string>>(new Set());
@@ -634,6 +674,7 @@ export default function MatchPage() {
 
   useEffect(() => {
     setRoundFilter('all');
+    setCourtFilter('all');
     failedSyncMatchIdsRef.current.clear();
   }, [tournament.id]);
 
@@ -643,13 +684,33 @@ export default function MatchPage() {
     return Array.from(set).sort((a, b) => a - b);
   }, [tournament.matches]);
 
+  const courtNumbers = useMemo(() => {
+    const set = new Set<number>();
+    tournament.matches.forEach((m) => set.add(m.court));
+    return Array.from(set).sort((a, b) => a - b);
+  }, [tournament.matches]);
+
+  const showCourtFilter = tournament.courtCount > 1 && courtNumbers.length > 1;
+
   const visibleMatches = useMemo(() => {
-    if (roundFilter === 'all') return tournament.matches;
-    if (roundFilter === 'pending') {
-      return tournament.matches.filter((m) => m.status !== 'finished');
-    }
-    return tournament.matches.filter((m) => m.round === roundFilter);
-  }, [tournament.matches, roundFilter]);
+    return tournament.matches.filter((m) => {
+      if (roundFilter === 'pending' && m.status === 'finished') return false;
+      if (typeof roundFilter === 'number' && m.round !== roundFilter) return false;
+      if (typeof courtFilter === 'number' && m.court !== courtFilter) return false;
+      return true;
+    });
+  }, [tournament.matches, roundFilter, courtFilter]);
+
+  const activeBenchRound = useMemo(() => {
+    if (typeof roundFilter === 'number') return roundFilter;
+    const firstActive = tournament.matches.find((m) => m.status !== 'finished');
+    return firstActive ? firstActive.round : null;
+  }, [roundFilter, tournament.matches]);
+
+  const roundBenchPlayers = useMemo(() => {
+    if (activeBenchRound === null) return [];
+    return getRoundBenchPlayers(tournament.players, tournament.matches, activeBenchRound);
+  }, [activeBenchRound, tournament.players, tournament.matches]);
 
   const finishedCount = useMemo(
     () => tournament.matches.filter((m) => m.status === 'finished').length,
@@ -805,14 +866,6 @@ export default function MatchPage() {
     [syncMatchScoreToCloud]
   );
 
-  const handleReopenMatch = useCallback((id: string) => {
-    if (submittingMatchIdsRef.current.has(id)) return;
-    const current = tournamentStore.getState().matches.find((item) => item.id === id);
-    if (!current || current.status !== 'finished') return;
-    tournamentStore.toggleMatchFinished(id);
-    Taro.showToast({ title: '已重新开启录分', icon: 'none' });
-  }, []);
-
   const handleSwapPartners = useCallback((id: string) => {
     if (tournamentStore.getState().cloudId) {
       Taro.showToast({ title: '云端赛事暂不支持赛中改阵，仅本地草稿可用', icon: 'none' });
@@ -939,15 +992,17 @@ export default function MatchPage() {
     };
   });
 
+  const isFiltered = roundFilter !== 'all' || courtFilter !== 'all';
+
   return (
-    <View className='min-h-screen bg-court-bg pb-32'>
+    <View className='min-h-screen bg-court-bg pb-[124px]'>
       <SafeNavBar title='赛程与录分' showBack />
 
       <View
         style={{ top: `${navTop}px` }}
-        className='sticky z-30 ios-glass-bar px-4 pt-2 pb-2.5 flex flex-col gap-2.5'
+        className='sticky z-30 ios-glass-subbar px-5 pt-2 pb-2.5 flex flex-col gap-2.5'
       >
-        <View className='flex items-center justify-between px-1 gap-2'>
+        <View className='flex items-center justify-between px-0.5 gap-2'>
           <Text className='text-[12px] font-semibold text-court-muted truncate tabular-nums'>
             {tournament.modeLabel} · {finishedCount}/{tournament.matches.length} 场 · {tournament.pointsPerGame}分制
           </Text>
@@ -972,7 +1027,7 @@ export default function MatchPage() {
         />
       </View>
 
-      <View className='px-4 pt-3.5 flex flex-col gap-3.5'>
+      <View className='px-5 pt-3.5 flex flex-col gap-3.5'>
         {squadTotals && (
           <SurfaceCard className='p-3.5 flex items-center justify-between'>
             <View className='text-left'>
@@ -984,9 +1039,7 @@ export default function MatchPage() {
                 总得分 {squadTotals.pointsA}
               </Text>
             </View>
-            <View className='px-3 py-1 rounded-full bg-court-soft text-[11px] font-bold text-court-muted'>
-              <Text>红蓝对抗</Text>
-            </View>
+            <PillTag size='sm' tone='muted'>红蓝对抗</PillTag>
             <View className='text-right'>
               <Text className='block text-[11px] font-bold text-accent-blue'>蓝队</Text>
               <Text className='block text-[22px] font-black text-court-ink tabular-nums'>
@@ -1010,12 +1063,9 @@ export default function MatchPage() {
                       全部 {tournament.matches.length} 场已完赛
                     </Text>
                   </View>
-                  <Text
-                    onClick={handleFinishTournament}
-                    className='app-btn-primary px-3.5 py-1.5 rounded-full text-[12px] font-semibold flex-shrink-0 whitespace-nowrap tap-pill'
-                  >
+                  <PillTag active tone='brand' size='md' onClick={handleFinishTournament}>
                     归档看榜
-                  </Text>
+                  </PillTag>
                 </SurfaceCard>
               )}
 
@@ -1026,69 +1076,127 @@ export default function MatchPage() {
                     本场已归档至历史战绩
                   </Text>
                 </View>
-                <Text
+                <PillTag
+                  size='md'
+                  tone='brand'
                   onClick={() =>
                     Taro.navigateTo({
                       url: `/pages/history-detail/index?id=${encodeURIComponent(tournament.id)}`
                     })
                   }
-                  className='px-3 py-1.5 rounded-full bg-brand-50 text-brand-700 text-[12px] font-bold flex-shrink-0 whitespace-nowrap active:scale-95 transition-transform'
                 >
                   看档案
-                </Text>
+                </PillTag>
               </SurfaceCard>
             )}
 
             {tournament.matches.length > 0 && (
-              <ScrollView
-                scrollX
-                enableFlex
-                showScrollbar={false}
-                className='w-full whitespace-nowrap no-scrollbar scroll-fade-right'
-              >
-                <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5'>
-                  <Text
-                    onClick={() => setRoundFilter('all')}
-                    className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 tap-pill ${
-                      roundFilter === 'all'
-                        ? 'bg-brand-500 text-white shadow-card'
-                        : 'ios-glass-pill text-court-body'
-                    }`}
-                  >
-                    全部 ({tournament.matches.length})
-                  </Text>
-                  <Text
-                    onClick={() => setRoundFilter('pending')}
-                    className={`px-3.5 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 tap-pill ${
-                      roundFilter === 'pending'
-                        ? 'bg-brand-500 text-white shadow-card'
-                        : 'ios-glass-pill text-court-body'
-                    }`}
-                  >
-                    待录分 ({tournament.matches.length - finishedCount})
-                  </Text>
-                  {roundNumbers.map((r) => (
-                    <Text
-                      key={r}
-                      onClick={() => setRoundFilter(r)}
-                      className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap flex-shrink-0 tap-pill ${
-                        roundFilter === r
-                          ? 'bg-brand-500 text-white shadow-card'
-                          : 'ios-glass-pill text-court-body'
-                      }`}
+              <View className='flex flex-col gap-2'>
+                <ScrollView
+                  scrollX
+                  enableFlex
+                  showScrollbar={false}
+                  className='w-full whitespace-nowrap no-scrollbar scroll-fade-right'
+                >
+                  <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5'>
+                    <PillTag
+                      size='sm'
+                      active={roundFilter === 'all'}
+                      onClick={() => setRoundFilter('all')}
                     >
-                      第{r}轮
-                    </Text>
-                  ))}
-                </View>
-              </ScrollView>
+                      全部 ({tournament.matches.length})
+                    </PillTag>
+                    <PillTag
+                      size='sm'
+                      active={roundFilter === 'pending'}
+                      onClick={() => setRoundFilter('pending')}
+                    >
+                      待录分 ({tournament.matches.length - finishedCount})
+                    </PillTag>
+                    {roundNumbers.map((r) => (
+                      <PillTag
+                        key={r}
+                        size='sm'
+                        active={roundFilter === r}
+                        onClick={() => setRoundFilter(r)}
+                      >
+                        第{r}轮
+                      </PillTag>
+                    ))}
+                  </View>
+                </ScrollView>
+
+                {showCourtFilter && (
+                  <ScrollView
+                    scrollX
+                    enableFlex
+                    showScrollbar={false}
+                    className='w-full whitespace-nowrap no-scrollbar scroll-fade-right'
+                  >
+                    <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5'>
+                      <PillTag
+                        size='sm'
+                        tone='brand'
+                        active={courtFilter === 'all'}
+                        onClick={() => setCourtFilter('all')}
+                      >
+                        全部场地
+                      </PillTag>
+                      {courtNumbers.map((c) => (
+                        <PillTag
+                          key={c}
+                          size='sm'
+                          tone='brand'
+                          active={courtFilter === c}
+                          onClick={() => setCourtFilter(courtFilter === c ? 'all' : c)}
+                        >
+                          {c}号场
+                        </PillTag>
+                      ))}
+                    </View>
+                  </ScrollView>
+                )}
+              </View>
+            )}
+
+            {/* 本轮轮空提示条 */}
+            {roundBenchPlayers.length > 0 && activeBenchRound !== null && (
+              <View className='px-3.5 py-2 rounded-full bg-white/85 border border-court-line/70 flex items-center gap-2'>
+                <Users size={13} color='#6B7280' strokeWidth={2} />
+                <Text className='text-[12px] font-semibold text-court-body truncate'>
+                  {typeof roundFilter === 'number' ? `第${activeBenchRound}轮轮空` : '本轮轮空'}：
+                  {roundBenchPlayers.map((p) => p.name).join('、')}
+                </Text>
+              </View>
             )}
 
             {visibleMatches.length === 0 ? (
-              <SurfaceCard className='p-6 text-center'>
-                <Text className='block text-[14px] font-extrabold text-court-ink'>
-                  {roundFilter === 'pending' ? '当前全部场次均已完赛' : '暂无对局'}
+              <SurfaceCard className='px-5 py-8 flex flex-col items-center justify-center gap-3 text-center'>
+                <View className='w-11 h-11 rounded-full bg-court-soft flex items-center justify-center'>
+                  {roundFilter === 'pending' && courtFilter === 'all' ? (
+                    <CircleCheck size={20} color='#10B96B' strokeWidth={2} />
+                  ) : (
+                    <SlidersHorizontal size={18} color='#6B7280' strokeWidth={2} />
+                  )}
+                </View>
+                <Text className='block text-[14px] font-bold text-court-ink'>
+                  {roundFilter === 'pending' && courtFilter === 'all'
+                    ? '当前全部场次均已完赛'
+                    : '当前筛选下暂无对局'}
                 </Text>
+                {isFiltered && (
+                  <PillTag
+                    active
+                    tone='brand'
+                    size='md'
+                    onClick={() => {
+                      setRoundFilter('all');
+                      setCourtFilter('all');
+                    }}
+                  >
+                    显示全部场次
+                  </PillTag>
+                )}
               </SurfaceCard>
             ) : (
               visibleMatches.map((m) => (
@@ -1103,7 +1211,6 @@ export default function MatchPage() {
                   onSetExactScore={handleSetExactScore}
                   onQuickFinish={handleQuickFinish}
                   onFinishMatch={handleFinishMatch}
-                  onReopenMatch={handleReopenMatch}
                   onSwapPartners={handleSwapPartners}
                   onSubstitute={handleSubstitute}
                 />
@@ -1126,6 +1233,7 @@ export default function MatchPage() {
                   const res = tournamentStore.addExtraRound();
                   if (res.ok) {
                     setRoundFilter('all');
+                    setCourtFilter('all');
                     Taro.showToast({ title: `已追加 ${res.added} 场新对局`, icon: 'none' });
                   } else {
                     Taro.showToast({ title: res.error || '无法加赛', icon: 'none' });
@@ -1138,11 +1246,11 @@ export default function MatchPage() {
                 <AppButton
                   variant='secondary'
                   size='md'
-                  disabled={finishing}
+                  loading={finishing}
                   className='w-[116px]'
                   onClick={handleFinishTournament}
                 >
-                  {finishing ? '归档中...' : '归档本场'}
+                  归档本场
                 </AppButton>
               )}
             </View>
@@ -1154,12 +1262,9 @@ export default function MatchPage() {
               <View className='flex flex-col gap-1'>
                 <View className='flex items-center justify-between gap-2'>
                   <Text className='text-[14px] font-bold text-court-ink'>实时领奖台</Text>
-                  <Text
-                    onClick={handleCopyReport}
-                    className='px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold flex-shrink-0 whitespace-nowrap active:scale-95 transition-transform'
-                  >
+                  <PillTag size='sm' tone='brand' onClick={handleCopyReport}>
                     复制战报发群
-                  </Text>
+                  </PillTag>
                 </View>
                 <Text
                   className={`block text-[16px] font-extrabold text-court-ink ${
@@ -1194,7 +1299,7 @@ export default function MatchPage() {
                               : 'rank-badge-3'
                           }`}
                         >
-                          <Text className='tabular-nums'>{rank}</Text>
+                          <Text className='tabular-nums leading-none'>{rank}</Text>
                         </View>
                         <Text className='block mt-1.5 text-[13px] font-extrabold text-court-ink truncate'>
                           {row.player.name}
@@ -1276,17 +1381,18 @@ export default function MatchPage() {
               <SurfaceCard className='p-4 flex flex-col gap-3'>
                 <View className='flex items-center justify-between gap-2'>
                   <Text className='text-[14px] font-extrabold text-court-ink'>排阵公平度体检</Text>
-                  <Text
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap ${
+                  <PillTag
+                    size='sm'
+                    tone={
                       fairness.fairnessGrade === '极佳'
-                        ? 'bg-brand-50 text-brand-700'
+                        ? 'brand'
                         : fairness.fairnessGrade === '良好'
-                        ? 'bg-accent-blueSoft text-accent-blue'
-                        : 'bg-amber-50 text-amber-700'
-                    }`}
+                        ? 'blue'
+                        : 'amber'
+                    }
                   >
                     均衡度：{fairness.fairnessGrade}
-                  </Text>
+                  </PillTag>
                 </View>
                 <View className='grid grid-cols-3 gap-2 text-center'>
                   <MetricTile label='出场极差' value={`±${fairness.loadGap} 场`} />
@@ -1295,12 +1401,14 @@ export default function MatchPage() {
                 </View>
                 <View className='flex flex-wrap gap-1.5'>
                   {fairness.playerLoads.map((item) => (
-                    <Text
+                    <View
                       key={item.player.id}
-                      className='px-2.5 py-0.5 rounded-full bg-court-soft text-[11px] text-court-muted tabular-nums max-w-full truncate'
+                      className='h-[24px] px-2.5 rounded-full bg-court-soft inline-flex items-center max-w-full'
                     >
-                      {item.player.name} · {item.scheduled}场
-                    </Text>
+                      <Text className='text-[11px] text-court-muted tabular-nums truncate leading-none'>
+                        {item.player.name} · {item.scheduled}场
+                      </Text>
+                    </View>
                   ))}
                 </View>
               </SurfaceCard>

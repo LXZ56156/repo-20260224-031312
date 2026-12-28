@@ -7,37 +7,36 @@ interface SyncStatusBadgeProps {
 }
 
 export function SyncStatusBadge({ status, message }: SyncStatusBadgeProps) {
-  const cfg =
-    status === 'synced'
-      ? {
-          dot: 'bg-brand-500',
-          cls: 'bg-brand-50 text-brand-700 border-brand-100',
-          label: message || '云端已同步'
-        }
-      : status === 'syncing'
-      ? {
-          dot: 'bg-amber-400 live-dot',
-          cls: 'bg-amber-50 text-amber-700 border-amber-200',
-          label: message || '同步中...'
-        }
-      : status === 'error'
-      ? {
-          dot: 'bg-rose-500',
-          cls: 'bg-rose-50 text-rose-600 border-rose-200',
-          label: message || '同步异常·已存本地'
-        }
-      : {
-          dot: 'bg-slate-400',
-          cls: 'bg-court-soft text-court-muted border-court-line',
-          label: message || '本地预览'
-        };
+  if (status === 'synced' || status === 'local') {
+    const isSynced = status === 'synced';
+    const label = message || (isSynced ? '云端已同步' : '本地预览');
+    return (
+      <View className='inline-flex items-center gap-1.5 flex-shrink-0'>
+        <View
+          className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+            isSynced ? 'bg-brand-500' : 'bg-slate-400'
+          }`}
+        />
+        <Text className='text-[11px] font-medium text-court-muted leading-none whitespace-nowrap'>
+          {label}
+        </Text>
+      </View>
+    );
+  }
+
+  const isError = status === 'error';
+  const dotCls = isError ? 'bg-accent-rose' : 'bg-accent-amber live-dot';
+  const wrapCls = isError
+    ? 'bg-rose-50 text-accent-rose border-rose-200'
+    : 'bg-amber-50 text-amber-700 border-amber-200';
+  const label = message || (isError ? '同步异常·已存本地' : '同步中...');
 
   return (
     <View
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-semibold flex-shrink-0 ${cfg.cls}`}
+      className={`inline-flex items-center gap-1.5 h-[24px] px-2.5 rounded-full border text-[11px] font-semibold flex-shrink-0 ${wrapCls}`}
     >
-      <View className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
-      <Text className='whitespace-nowrap'>{cfg.label}</Text>
+      <View className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${dotCls}`} />
+      <Text className='leading-none whitespace-nowrap'>{label}</Text>
     </View>
   );
 }

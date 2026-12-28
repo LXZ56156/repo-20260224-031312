@@ -133,4 +133,53 @@ describe('v7 tournamentStore (cross-page state & share report)', () => {
       version: 6
     });
   });
+
+  it('swapPlayerPositions 支持互换球友位置并忽略越界或相同索引', () => {
+    tournamentStore.createDraftTournament({
+      name: '固搭位置互换局',
+      mode: 'fixed_pair_rr',
+      courtCount: 2,
+      roundsCount: 3
+    });
+    const before = tournamentStore.getState().players.map((p) => p.id);
+    expect(before.length).toBeGreaterThanOrEqual(4);
+
+    tournamentStore.swapPlayerPositions(0, 3);
+    const afterSwap = tournamentStore.getState().players.map((p) => p.id);
+    expect(afterSwap[0]).toBe(before[3]);
+    expect(afterSwap[3]).toBe(before[0]);
+    expect(afterSwap[1]).toBe(before[1]);
+    expect(afterSwap[2]).toBe(before[2]);
+
+    // 越界或相同索引不改变顺序
+    tournamentStore.swapPlayerPositions(-1, 2);
+    tournamentStore.swapPlayerPositions(0, 99);
+    tournamentStore.swapPlayerPositions(1, 1);
+    expect(tournamentStore.getState().players.map((p) => p.id)).toEqual(afterSwap);
+  });
+
+  it('updateDraftSettings 完整支持更新 roundsCount 与 preferMixedDoubles', () => {
+    tournamentStore.createDraftTournament({
+      name: '设置更新测试局',
+      mode: 'multi_rotate',
+      courtCount: 2,
+      roundsCount: 4,
+      preferMixedDoubles: true
+    });
+
+    tournamentStore.updateDraftSettings({
+      roundsCount: 6,
+      preferMixedDoubles: false
+    });
+    expect(tournamentStore.getState().roundsCount).toBe(6);
+    expect(tournamentStore.getState().preferMixedDoubles).toBe(false);
+
+    // 边界钳位与重新开启混双
+    tournamentStore.updateDraftSettings({
+      roundsCount: 99,
+      preferMixedDoubles: true
+    });
+    expect(tournamentStore.getState().roundsCount).toBe(12);
+    expect(tournamentStore.getState().preferMixedDoubles).toBe(true);
+  });
 });

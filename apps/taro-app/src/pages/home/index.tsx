@@ -7,12 +7,14 @@ import Taro, {
   useShareAppMessage,
   useShareTimeline
 } from '@tarojs/taro';
-import { ChevronRight, KeyRound, Trash2, WifiOff } from 'lucide-react-taro';
+import { ChevronRight, Droplets, KeyRound, Receipt, Trash2, WifiOff } from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { FloatingTabBar } from '@/components/FloatingTabBar';
 import {
   AppButton,
   EmptyState,
+  ModalSheet,
+  PillTag,
   SectionHeader,
   SkeletonCard,
   SurfaceCard
@@ -317,7 +319,7 @@ export default function HomePage() {
           title='羽球轮转助手'
           rightSlot={
             h5 ? (
-              <Text
+              <View
                 data-h5-scenario-toggle='true'
                 onClick={() =>
                   setScenarioOpen((v) => {
@@ -326,10 +328,12 @@ export default function HomePage() {
                     return next;
                   })
                 }
-                className='px-2.5 py-1 rounded-full ios-glass-pill text-court-body text-[11px] font-semibold whitespace-nowrap tap-pill'
+                className='h-[28px] px-3 rounded-full ios-glass-pill inline-flex items-center justify-center tap-pill'
               >
-                {scenarioOpen ? '收起' : '演示'}
-              </Text>
+                <Text className='text-court-body text-[11px] font-semibold leading-none whitespace-nowrap'>
+                  {scenarioOpen ? '收起' : '演示'}
+                </Text>
+              </View>
             ) : null
           }
         />
@@ -340,132 +344,133 @@ export default function HomePage() {
               <Text className='text-[12px] text-court-muted font-medium'>预览场景</Text>
               <View className='flex items-center gap-1.5'>
                 {(['active', 'large', 'empty'] as PreviewScenario[]).map((key) => (
-                  <Text
+                  <PillTag
                     key={key}
+                    size='sm'
+                    active={scenario === key}
+                    tone={scenario === key ? 'brand' : 'muted'}
                     onClick={() => {
                       setScenario(key);
                       setStatusFilter('all');
                       Taro.pageScrollTo({ scrollTop: 0, duration: 0 });
                     }}
-                    className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors ${
-                      scenario === key
-                        ? 'bg-brand-500 text-white'
-                        : 'bg-court-soft text-court-muted'
-                    }`}
                   >
                     {key === 'active' ? '常规' : key === 'large' ? '24人大局' : '空态'}
-                  </Text>
+                  </PillTag>
                 ))}
               </View>
             </View>
           )}
 
-          {/* Apple 瓷釉玉光旗舰焦点球局 Hero 卡 */}
+          {/* Apple 瓷釉玉光旗舰焦点球局 Hero 卡（筛选具体状态时自动收起，列表直顶首屏） */}
           {loading ? (
             <View className='flex flex-col gap-3'>
               <SkeletonCard variant='hero' />
               <SkeletonCard variant='list' />
             </View>
           ) : activeMatch ? (
-            <SurfaceCard variant='hero-dark' className='p-6 relative overflow-hidden'>
-              <View className='flex items-center justify-between gap-2'>
-                <View className='flex items-center gap-2'>
-                  <View
-                    className={`w-2 h-2 rounded-full ${
+            statusFilter === 'all' ? (
+              <SurfaceCard variant='hero-dark' className='p-6 relative overflow-hidden'>
+                <View className='flex items-center justify-between gap-2'>
+                  <View className='flex items-center gap-2'>
+                    <View
+                      className={`w-2 h-2 rounded-full ${
+                        activeMatch.status === 'running'
+                          ? 'bg-brand-500 live-dot'
+                          : activeMatch.status === 'finished'
+                          ? 'bg-court-muted'
+                          : 'bg-accent-amber'
+                      }`}
+                    />
+                    <Text className='text-[12px] font-semibold text-court-muted tracking-wide'>
+                      当前焦点球局
+                    </Text>
+                  </View>
+                  <PillTag
+                    size='sm'
+                    tone={
                       activeMatch.status === 'running'
-                        ? 'bg-brand-500 live-dot'
+                        ? 'brand'
                         : activeMatch.status === 'finished'
-                        ? 'bg-court-muted'
-                        : 'bg-accent-amber'
-                    }`}
-                  />
-                  <Text className='text-[12px] font-semibold text-court-muted tracking-wide'>
-                    当前焦点球局
-                  </Text>
+                        ? 'muted'
+                        : 'amber'
+                    }
+                  >
+                    {STATUS_BADGE[activeMatch.status].label}
+                  </PillTag>
                 </View>
+
                 <Text
-                  className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap ${
-                    activeMatch.status === 'running'
-                      ? 'bg-brand-50 text-brand-600 border border-brand-200/70'
-                      : activeMatch.status === 'finished'
-                      ? 'bg-court-soft text-court-muted'
-                      : 'bg-amber-50 text-accent-gold border border-amber-200/70'
+                  className={`block mt-3 text-[23px] font-extrabold text-court-ink leading-snug tracking-tight ${
+                    /^[【（]/.test(activeMatch.name) ? '-indent-[0.35em]' : ''
                   }`}
                 >
-                  {STATUS_BADGE[activeMatch.status].label}
+                  {activeMatch.name}
                 </Text>
-              </View>
 
-              <Text
-                className={`block mt-3 text-[23px] font-extrabold text-court-ink leading-snug tracking-tight ${
-                  /^[【（]/.test(activeMatch.name) ? '-indent-[0.35em]' : ''
-                }`}
-              >
-                {activeMatch.name}
-              </Text>
+                <Text className='block mt-1.5 text-[13px] font-medium text-court-muted tabular-nums'>
+                  {[
+                    activeMatch.modeLabel,
+                    activeMatch.playerCount > 0 ? `${activeMatch.playerCount} 人` : '',
+                    activeMatch.courtCount > 0 ? `${activeMatch.courtCount} 片场地` : ''
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
 
-              <Text className='block mt-1.5 text-[13px] font-medium text-court-muted tabular-nums'>
-                {[
-                  activeMatch.modeLabel,
-                  activeMatch.playerCount > 0 ? `${activeMatch.playerCount} 人` : '',
-                  activeMatch.courtCount > 0 ? `${activeMatch.courtCount} 片场地` : ''
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Text>
-
-              <View className='mt-5 pt-4 border-t border-court-line/70'>
-                <View className='flex items-baseline justify-between mb-2.5'>
-                  <Text className='text-[12px] text-court-muted font-medium'>进度</Text>
-                  <View className='flex items-baseline gap-2'>
-                    <Text className='text-[12px] font-semibold text-court-body tabular-nums'>
-                      {activeMatch.totalMatches > 0
-                        ? `${activeMatch.finishedMatches} / ${activeMatch.totalMatches} 场`
-                        : '待开赛'}
-                    </Text>
-                    {activeMatch.totalMatches > 0 && (
-                      <Text className='text-[20px] font-black text-brand-600 tabular-nums leading-none'>
-                        {progressPct}%
+                <View className='mt-5 pt-4 border-t border-court-line/70'>
+                  <View className='flex items-baseline justify-between mb-2.5'>
+                    <Text className='text-[12px] text-court-muted font-medium'>进度</Text>
+                    <View className='flex items-baseline gap-2'>
+                      <Text className='text-[12px] font-semibold text-court-body tabular-nums'>
+                        {activeMatch.totalMatches > 0
+                          ? `${activeMatch.finishedMatches} / ${activeMatch.totalMatches} 场`
+                          : '待开赛'}
                       </Text>
-                    )}
+                      {activeMatch.totalMatches > 0 && (
+                        <Text className='text-[20px] font-black text-brand-600 tabular-nums leading-none'>
+                          {progressPct}%
+                        </Text>
+                      )}
+                    </View>
+                  </View>
+                  <View className='h-[6px] rounded-full bg-court-soft overflow-hidden'>
+                    <View
+                      className='h-full rounded-full hero-progress-fill'
+                      style={{ width: `${progressPct}%` }}
+                    />
                   </View>
                 </View>
-                <View className='h-[6px] rounded-full bg-court-soft overflow-hidden'>
-                  <View
-                    className='h-full rounded-full hero-progress-fill'
-                    style={{ width: `${progressPct}%` }}
-                  />
-                </View>
-              </View>
 
-              <View className='mt-6 flex items-center gap-2.5'>
-                <AppButton
-                  variant='primary'
-                  size='md'
-                  primaryCta
-                  className='flex-1'
-                  onClick={() => void goTournament(activeMatch)}
-                >
-                  {activeMatch.status === 'draft'
-                    ? '进入大厅'
-                    : activeMatch.status === 'finished'
-                    ? '查看复盘'
-                    : '进入赛程'}
-                </AppButton>
-                <AppButton
-                  variant='secondary'
-                  size='md'
-                  className='w-[108px] flex-shrink-0'
-                  onClick={() =>
-                    activeMatch.status === 'finished'
-                      ? goLaunch()
-                      : void goTournament(activeMatch, 'lobby')
-                  }
-                >
-                  {activeMatch.status === 'finished' ? '发起新局' : '名单大厅'}
-                </AppButton>
-              </View>
-            </SurfaceCard>
+                <View className='mt-6 flex items-center gap-2.5'>
+                  <AppButton
+                    variant='primary'
+                    size='md'
+                    primaryCta
+                    className='flex-1'
+                    onClick={() => void goTournament(activeMatch)}
+                  >
+                    {activeMatch.status === 'draft'
+                      ? '进入大厅'
+                      : activeMatch.status === 'finished'
+                      ? '查看复盘'
+                      : '进入赛程'}
+                  </AppButton>
+                  <AppButton
+                    variant='secondary'
+                    size='md'
+                    className='w-[108px] flex-shrink-0'
+                    onClick={() =>
+                      activeMatch.status === 'finished'
+                        ? goLaunch()
+                        : void goTournament(activeMatch, 'lobby')
+                    }
+                  >
+                    {activeMatch.status === 'finished' ? '发起新局' : '名单大厅'}
+                  </AppButton>
+                </View>
+              </SurfaceCard>
+            ) : null
           ) : fetchError ? (
             <SurfaceCard className='p-6 flex flex-col items-center text-center gap-3'>
               <View className='w-11 h-11 rounded-full bg-court-soft flex items-center justify-center'>
@@ -489,16 +494,33 @@ export default function HomePage() {
                 actionLabel='快速发起第一场球'
                 onAction={goLaunch}
               />
-              <View className='flex justify-center'>
-                <View
-                  onClick={handleOpenInviteModal}
-                  className='px-4 py-2 rounded-full ios-glass-pill flex items-center gap-1.5 tap-pill'
+              <View className='flex items-center justify-center flex-wrap gap-2'>
+                <PillTag
+                  size='md'
+                  tone='default'
+                  onClick={() => Taro.navigateTo({ url: '/pages/water/index' })}
                 >
+                  <Droplets size={13} color='#059669' strokeWidth={2} />
+                  <Text className='text-[12px] font-semibold text-court-ink leading-none whitespace-nowrap'>
+                    快速打水
+                  </Text>
+                </PillTag>
+                <PillTag
+                  size='md'
+                  tone='default'
+                  onClick={() => Taro.navigateTo({ url: '/pages/aa-calc/index' })}
+                >
+                  <Receipt size={13} color='#2563EB' strokeWidth={2} />
+                  <Text className='text-[12px] font-semibold text-court-ink leading-none whitespace-nowrap'>
+                    费用 AA
+                  </Text>
+                </PillTag>
+                <PillTag size='md' tone='default' onClick={handleOpenInviteModal}>
                   <KeyRound size={13} color='#059669' strokeWidth={2} />
-                  <Text className='text-[12px] font-semibold text-brand-600 whitespace-nowrap'>
+                  <Text className='text-[12px] font-semibold text-brand-600 leading-none whitespace-nowrap'>
                     口令入局
                   </Text>
-                </View>
+                </PillTag>
               </View>
             </View>
           )}
@@ -534,17 +556,15 @@ export default function HomePage() {
                         const active = statusFilter === opt.key;
                         const count = statusCounts[opt.key];
                         return (
-                          <Text
+                          <PillTag
                             key={opt.key}
+                            size='sm'
+                            active={active}
+                            tone={active ? 'brand' : 'default'}
                             onClick={() => setStatusFilter(opt.key)}
-                            className={`px-3 py-1.5 rounded-full text-[12px] font-semibold whitespace-nowrap flex-shrink-0 tabular-nums tap-pill ${
-                              active
-                                ? 'bg-brand-500 text-white shadow-card'
-                                : 'ios-glass-pill text-court-body'
-                            }`}
                           >
-                            {opt.label} {count}
-                          </Text>
+                            {`${opt.label} ${count}`}
+                          </PillTag>
                         );
                       })}
                     </View>
@@ -661,53 +681,52 @@ export default function HomePage() {
         </View>
       </View>
 
-      {inviteModalOpen && (
-        <View
-          onClick={() => setInviteModalOpen(false)}
-          className='fixed inset-0 z-50 bg-black/35 flex items-center justify-center px-6'
-        >
+      <ModalSheet
+        open={inviteModalOpen}
+        onClose={() => setInviteModalOpen(false)}
+        title='口令入局'
+      >
+        <View className='flex flex-col gap-3'>
           <View
-            onClick={(e) => e.stopPropagation()}
-            className='w-full max-w-[340px] bg-white rounded-[22px] p-5 shadow-float sheet-up flex flex-col gap-3.5'
+            className={`input-shell px-3.5 h-[44px] flex items-center ${
+              inviteError ? 'input-shell-error' : ''
+            }`}
           >
-            <Text className='block text-[17px] font-bold text-court-ink'>口令入局</Text>
-            <View className='px-3.5 h-[44px] rounded-[12px] bg-court-soft flex items-center'>
-              <Input
-                value={inviteInput}
-                cursorSpacing={96}
-                onInput={(e) => {
-                  setInviteInput(e.detail.value);
-                  if (inviteError) setInviteError('');
-                }}
-                onConfirm={handleSubmitInviteCode}
-                placeholder='粘贴口令，如 【羽球局:#xxx】'
-                className='w-full h-full text-[14px] text-court-ink'
-              />
-            </View>
-            {inviteError ? (
-              <Text className='block text-[12px] text-accent-red'>{inviteError}</Text>
-            ) : null}
-            <View className='flex items-center gap-2.5 pt-1'>
-              <AppButton
-                variant='secondary'
-                size='md'
-                className='flex-1'
-                onClick={() => setInviteModalOpen(false)}
-              >
-                取消
-              </AppButton>
-              <AppButton
-                variant='primary'
-                size='md'
-                className='flex-1'
-                onClick={handleSubmitInviteCode}
-              >
-                进入球局
-              </AppButton>
-            </View>
+            <Input
+              value={inviteInput}
+              cursorSpacing={96}
+              onInput={(e) => {
+                setInviteInput(e.detail.value);
+                if (inviteError) setInviteError('');
+              }}
+              onConfirm={handleSubmitInviteCode}
+              placeholder='粘贴口令，如 【羽球局:#xxx】'
+              className='w-full h-full text-[14px] text-court-ink'
+            />
+          </View>
+          {inviteError ? (
+            <Text className='block text-[12px] font-medium text-accent-rose'>{inviteError}</Text>
+          ) : null}
+          <View className='flex items-center gap-2.5 pt-1'>
+            <AppButton
+              variant='secondary'
+              size='md'
+              className='flex-1'
+              onClick={() => setInviteModalOpen(false)}
+            >
+              取消
+            </AppButton>
+            <AppButton
+              variant='primary'
+              size='md'
+              className='flex-1'
+              onClick={handleSubmitInviteCode}
+            >
+              进入球局
+            </AppButton>
           </View>
         </View>
-      )}
+      </ModalSheet>
 
       <FloatingTabBar inShell />
     </View>

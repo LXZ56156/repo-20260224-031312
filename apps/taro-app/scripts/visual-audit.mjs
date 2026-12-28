@@ -73,8 +73,7 @@ const ROUTES = [
     hash: '#/pages/launch/index',
     width: 393,
     height: 852,
-    clickText: '去发起',
-    clickIndex: 2
+    clickSteps: ['小队对抗', '创建球局']
   },
   { name: 'match-score-390', group: '3. 现场赛程与录分', label: '现场录分 · 记分牌 (iPhone 16 · 393px)', hash: '#/pages/match/index', width: 393, height: 852 },
   { name: 'match-score-430', group: '3. 现场赛程与录分', label: '现场录分 · iPhone 16 Pro Max (430px)', hash: '#/pages/match/index', width: 430, height: 932 },
@@ -453,7 +452,12 @@ async function main() {
         await page.waitForTimeout(350);
       }
 
-      if (r.clickText) {
+      if (r.clickSteps) {
+        for (const stepText of r.clickSteps) {
+          await page.getByText(stepText, { exact: true }).first().click();
+          await page.waitForTimeout(350);
+        }
+      } else if (r.clickText) {
         await page.getByText(r.clickText, { exact: true }).nth(r.clickIndex ?? 0).click();
         await page.waitForTimeout(450);
       }

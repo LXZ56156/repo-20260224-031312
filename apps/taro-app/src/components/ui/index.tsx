@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Image, Text, View } from '@tarojs/components';
-import { Trophy } from 'lucide-react-taro';
+import { Trophy, X } from 'lucide-react-taro';
 
 export type ButtonVariant =
   | 'primary'
@@ -22,6 +22,7 @@ interface AppButtonProps {
   size?: ButtonSize;
   block?: boolean;
   disabled?: boolean;
+  loading?: boolean;
   primaryCta?: boolean;
   className?: string;
 }
@@ -52,18 +53,23 @@ export function AppButton({
   size = 'md',
   block = false,
   disabled = false,
+  loading = false,
   primaryCta = false,
   className = ''
 }: AppButtonProps) {
+  const isBlocked = disabled || loading;
   return (
     <View
       data-primary-cta={primaryCta ? 'true' : undefined}
-      onClick={disabled ? undefined : onClick}
-      className={`app-btn ${BTN_VARIANT[variant]} ${BTN_SIZE[size]} ${
+      onClick={isBlocked ? undefined : onClick}
+      className={`app-btn gap-2 ${BTN_VARIANT[variant]} ${BTN_SIZE[size]} ${
         block ? 'app-btn-block' : ''
-      } ${disabled ? 'app-btn-disabled' : ''} ${className}`}
+      } ${isBlocked ? 'app-btn-disabled' : ''} ${className}`}
     >
-      <Text className='leading-none truncate'>{children}</Text>
+      {loading && (
+        <View className='w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent spin-icon flex-shrink-0' />
+      )}
+      <Text className='leading-none truncate tabular-nums'>{children}</Text>
     </View>
   );
 }
@@ -82,7 +88,7 @@ const CARD_VARIANT: Record<CardVariant, string> = {
   hero: 'hero-jade-surface rounded-hero',
   'hero-dark': 'hero-obsidian-surface rounded-hero',
   elevated: 'card-elevated-surface rounded-card',
-  tinted: 'bg-white shadow-card rounded-card'
+  tinted: 'bg-brand-50/75 border border-brand-200/50 rounded-card'
 };
 
 export function SurfaceCard({
@@ -110,11 +116,133 @@ interface SectionHeaderProps {
 
 export function SectionHeader({ title, right, className = '' }: SectionHeaderProps) {
   return (
-    <View className={`flex items-center justify-between gap-2 px-1 ${className}`}>
+    <View className={`flex items-center justify-between gap-2 px-4 ${className}`}>
       <Text className='block text-[15px] font-bold text-court-ink tracking-tight truncate'>
         {title}
       </Text>
       {right ? <View className='flex-shrink-0'>{right}</View> : null}
+    </View>
+  );
+}
+
+export type PillTagTone = 'default' | 'brand' | 'blue' | 'rose' | 'amber' | 'muted';
+export type PillTagSize = 'sm' | 'md';
+
+export interface PillTagProps {
+  active?: boolean;
+  tone?: PillTagTone;
+  size?: PillTagSize;
+  onClick?: () => void;
+  className?: string;
+  children: ReactNode;
+}
+
+const PILL_ACTIVE_TONE: Record<PillTagTone, string> = {
+  default: 'bg-brand-500 text-white shadow-card',
+  brand: 'bg-brand-500 text-white shadow-card',
+  blue: 'bg-accent-blue text-white shadow-card',
+  rose: 'bg-accent-rose text-white shadow-card',
+  amber: 'bg-accent-amber text-white shadow-card',
+  muted: 'bg-brand-50 text-brand-700 border border-brand-200/80 shadow-card'
+};
+
+const PILL_IDLE_TONE: Record<PillTagTone, string> = {
+  default: 'ios-glass-pill text-court-body',
+  brand: 'bg-brand-50 text-brand-700 border border-brand-200/70',
+  blue: 'bg-accent-blueSoft text-accent-blue border border-blue-200/70',
+  rose: 'bg-rose-50 text-accent-rose border border-rose-200/70',
+  amber: 'bg-amber-50 text-accent-gold border border-amber-200/70',
+  muted: 'bg-court-soft text-court-muted'
+};
+
+const PILL_SIZE: Record<PillTagSize, string> = {
+  sm: 'h-[28px] px-3 text-[12px]',
+  md: 'h-[34px] px-3.5 text-[13px]'
+};
+
+export function PillTag({
+  active = false,
+  tone = 'default',
+  size = 'sm',
+  onClick,
+  className = '',
+  children
+}: PillTagProps) {
+  const toneCls = active ? PILL_ACTIVE_TONE[tone] : PILL_IDLE_TONE[tone];
+  const isPrimitive = typeof children === 'string' || typeof children === 'number';
+
+  return (
+    <View
+      onClick={onClick}
+      className={`inline-flex items-center justify-center gap-1 rounded-full font-semibold flex-shrink-0 ${
+        PILL_SIZE[size]
+      } ${toneCls} ${onClick ? 'tap-pill' : ''} ${className}`}
+    >
+      {isPrimitive ? (
+        <Text className='leading-none whitespace-nowrap tabular-nums'>{children}</Text>
+      ) : (
+        children
+      )}
+    </View>
+  );
+}
+
+export interface ModalSheetProps {
+  open: boolean;
+  onClose: () => void;
+  title?: string;
+  subtitle?: string;
+  showClose?: boolean;
+  maxWidthClass?: string;
+  children: ReactNode;
+}
+
+export function ModalSheet({
+  open,
+  onClose,
+  title,
+  subtitle,
+  showClose = true,
+  maxWidthClass = 'max-w-[350px]',
+  children
+}: ModalSheetProps) {
+  if (!open) return null;
+
+  return (
+    <View
+      onClick={onClose}
+      className='fixed inset-0 z-50 bg-black/40 backdrop-blur-[8px] flex items-center justify-center px-5'
+    >
+      <View
+        onClick={(e) => e.stopPropagation()}
+        className={`w-full ${maxWidthClass} bg-white rounded-hero shadow-elevated p-5 sheet-up flex flex-col gap-4`}
+      >
+        {(title || showClose) && (
+          <View className='flex items-start justify-between gap-3'>
+            <View className='min-w-0 flex-1'>
+              {title && (
+                <Text className='block text-[17px] font-bold text-court-ink tracking-tight'>
+                  {title}
+                </Text>
+              )}
+              {subtitle && (
+                <Text className='block mt-0.5 text-[12px] text-court-muted'>
+                  {subtitle}
+                </Text>
+              )}
+            </View>
+            {showClose && (
+              <View
+                onClick={onClose}
+                className='w-8 h-8 -mr-1 -mt-0.5 rounded-full bg-court-soft flex items-center justify-center flex-shrink-0 tap-pill'
+              >
+                <X size={16} color='#6B7280' strokeWidth={2.2} />
+              </View>
+            )}
+          </View>
+        )}
+        {children}
+      </View>
     </View>
   );
 }
