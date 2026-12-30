@@ -36,7 +36,7 @@
   - `e2e:smoke`：**10/10 端到端链路通过，0 运行时错误**
   - `visual:audit`：**14/14 常规视口全通过**（`393×852` & `430×932`，0px 横向溢出、0 胶囊重叠），叠加 **13 态极端视口/深度交互专项实拍**（`320×568` / `360×800` / `393×852` 大额、展开设置、战报弹窗、换搭档确认）多模态审图 0 瑕疵
   - 根目录 `npm run check`：**3/3 全通过**（`water-v2-cloud-bootstrap` + `deprecated-wx-api` + `check-cloud-common` 234 文件 0 差异）
-  - 待补验项：WeApp 开发者工具 9420 实时截屏复核（本轮未连 DevTools，遵循未显式授权不推送真机预览原则）
+  - 微信开发者工具原生真渲染实拍：**15/15 态全页面 + 真实云端战报弹窗实拍通过，`exceptions=0, consoleErrors=0`**，多模态复审 0 瑕疵，并已清全量缓存直推 iOS 真机预览
 
 ## 历史里程碑摘要
 - **M21–M26** (`f8234b4` → `0d43946`)：Apple 瓷釉玉光浅色体系 + iOS 26 Crystal Clear 液态玻璃、`lucide-react-taro@1.5.2` 全矢量图标、iPhone 16/Pro Max 基线、`SkeletonCard` 骨架屏、Rule F `<Text>` 居中静态门禁与全站 `flex flex-col gap-*` 呼吸留白。
