@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { View, Text } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { House, CirclePlus, User } from 'lucide-react-taro';
@@ -52,29 +52,9 @@ function readH5ScrollTop(): number {
   );
 }
 
-function restoreScrollTop(targetTop: number): void {
-  const safeTop = Math.max(0, Math.round(targetTop));
-  const applyScroll = () => {
-    try {
-      Taro.pageScrollTo({ scrollTop: safeTop, duration: 0 });
-    } catch {
-      if (process.env.TARO_ENV === 'h5' && typeof window !== 'undefined') {
-        window.scrollTo(0, safeTop);
-      }
-    }
-  };
-
-  if (process.env.TARO_ENV === 'h5' && typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(() => {
-      applyScroll();
-    });
-    return;
-  }
-
-  setTimeout(() => {
-    applyScroll();
-  }, 32);
-}
+type RestoreHandle =
+  | { type: 'raf'; id: number }
+  | { type: 'timeout'; id: ReturnType<typeof setTimeout> };
 
 interface FloatingTabBarProps {
   inShell?: boolean;
@@ -84,9 +64,67 @@ export function FloatingTabBar({ inShell = false }: FloatingTabBarProps) {
   const { selected, prevSelected, transitionId } = useTabBarState();
   const hasMoved = transitionId > 0 && prevSelected !== selected;
   const useSolidFallback = useMemo(() => isLowEndAndroidWeapp(), []);
+  const switchSeqRef = useRef(0);
+  const guardTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const restoreHandleRef = useRef<RestoreHandle | null>(null);
+
+  const cancelPendingGuard = () => {
+    if (guardTimerRef.current !== null) {
+      clearTimeout(guardTimerRef.current);
+      guardTimerRef.current = null;
+    }
+  };
+
+  const cancelPendingRestore = () => {
+    const pending = restoreHandleRef.current;
+    if (!pending) return;
+    if (pending.type === 'raf' && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(pending.id);
+    } else if (pending.type === 'timeout') {
+      clearTimeout(pending.id);
+    }
+    restoreHandleRef.current = null;
+  };
+
+  const scheduleRestoreScrollTop = (targetTop: number, expectedSeq: number) => {
+    cancelPendingRestore();
+    const safeTop = Math.max(0, Math.round(targetTop));
+    const applyScroll = () => {
+      restoreHandleRef.current = null;
+      if (expectedSeq !== switchSeqRef.current) return;
+      try {
+        Taro.pageScrollTo({ scrollTop: safeTop, duration: 0 });
+      } catch {
+        if (process.env.TARO_ENV === 'h5' && typeof window !== 'undefined') {
+          window.scrollTo(0, safeTop);
+        }
+      }
+    };
+
+    if (process.env.TARO_ENV === 'h5' && typeof requestAnimationFrame === 'function') {
+      const rafId = requestAnimationFrame(applyScroll);
+      restoreHandleRef.current = { type: 'raf', id: rafId };
+      return;
+    }
+
+    const timerId = setTimeout(applyScroll, 32);
+    restoreHandleRef.current = { type: 'timeout', id: timerId };
+  };
+
+  useEffect(() => {
+    return () => {
+      switchSeqRef.current += 1;
+      cancelPendingGuard();
+      cancelPendingRestore();
+    };
+  }, []);
 
   const handleSwitch = (index: number) => {
     if (index === selected) return;
+    const seq = ++switchSeqRef.current;
+    cancelPendingGuard();
+    cancelPendingRestore();
+
     if (!inShell) {
       tabBarStore.triggerSwitch(index);
       Taro.reLaunch({ url: '/pages/home/index' });
@@ -99,34 +137,34 @@ export function FloatingTabBar({ inShell = false }: FloatingTabBarProps) {
     if (process.env.TARO_ENV === 'h5') {
       tabScrollTopMap[fromIndex] = readH5ScrollTop();
       tabBarStore.triggerSwitch(index);
-      restoreScrollTop(savedTargetTop);
+      scheduleRestoreScrollTop(savedTargetTop, seq);
       return;
     }
 
-    // WeApp 端在切换 display 前异步读取当前视口 scrollTop，加超时保护确保切换绝不卡顿
+    // WeApp 端在切换 display 前异步读取当前视口 scrollTop，加序号与超时保护确保快切不串台不卡顿
     let switched = false;
     const commitSwitch = (capturedTop?: number) => {
-      if (switched) return;
+      if (switched || seq !== switchSeqRef.current) return;
       switched = true;
+      cancelPendingGuard();
       if (typeof capturedTop === 'number' && Number.isFinite(capturedTop)) {
         tabScrollTopMap[fromIndex] = Math.max(0, Math.round(capturedTop));
       }
       tabBarStore.triggerSwitch(index);
-      restoreScrollTop(savedTargetTop);
+      scheduleRestoreScrollTop(savedTargetTop, seq);
     };
 
-    const guardTimer = setTimeout(() => commitSwitch(), 60);
+    guardTimerRef.current = setTimeout(() => commitSwitch(), 60);
     try {
       Taro.createSelectorQuery()
         .selectViewport()
         .scrollOffset((res) => {
-          clearTimeout(guardTimer);
+          if (seq !== switchSeqRef.current) return;
           const scrollRes = res as { scrollTop?: number } | null;
           commitSwitch(scrollRes?.scrollTop);
         })
         .exec();
     } catch {
-      clearTimeout(guardTimer);
       commitSwitch();
     }
   };

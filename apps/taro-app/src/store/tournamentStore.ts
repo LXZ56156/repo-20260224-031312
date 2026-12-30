@@ -396,19 +396,25 @@ function loadCompletedHistory(): CompletedTournamentSnapshot[] {
     }
   }
   const merged = Array.from(byId.values()).sort((a, b) => b.finishedAt - a.finishedAt);
-  const saved = persistCompletedHistory(merged);
-  if (saved) {
+  const { ok, persisted } = persistCompletedHistory(merged);
+  if (ok) {
     writeStorageRaw(HISTORY_MIGRATION_MARKER_KEY, '1');
+    return persisted;
   }
-  return merged.slice(0, MAX_HISTORY_ITEMS);
+  const stored = readPersistedHistoryArray();
+  return stored.length > 0 ? stored : merged.slice(0, MAX_HISTORY_ITEMS);
 }
 
-function persistCompletedHistory(items: CompletedTournamentSnapshot[]): boolean {
+function persistCompletedHistory(items: CompletedTournamentSnapshot[]): {
+  ok: boolean;
+  persisted: CompletedTournamentSnapshot[];
+} {
   const wxApi = getWx();
   const hasWx = Boolean(wxApi && typeof wxApi.setStorageSync === 'function');
   const hasLocal = typeof globalThis.localStorage !== 'undefined';
+  const initialCandidate = items.slice(0, MAX_HISTORY_ITEMS);
   if (!hasWx && !hasLocal) {
-    return true;
+    return { ok: true, persisted: initialCandidate };
   }
 
   const writeAttempt = (payload: CompletedTournamentSnapshot[]): void => {
@@ -421,16 +427,16 @@ function persistCompletedHistory(items: CompletedTournamentSnapshot[]): boolean 
     }
   };
 
-  let candidate = items.slice(0, MAX_HISTORY_ITEMS);
+  let candidate = initialCandidate;
   while (true) {
     try {
       writeAttempt(candidate);
       lastStorageError = null;
-      return true;
+      return { ok: true, persisted: candidate };
     } catch (err) {
       lastStorageError = formatStorageError(err);
       if (candidate.length <= 1) {
-        return false;
+        return { ok: false, persisted: [] };
       }
       const dropCount = Math.max(1, Math.min(10, Math.ceil(candidate.length * 0.2)));
       candidate = candidate.slice(0, Math.max(1, candidate.length - dropCount));

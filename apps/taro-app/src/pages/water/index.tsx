@@ -416,7 +416,9 @@ export default function WaterPage() {
 
   const loadedKeyRef = useRef(storageKey);
   const localIdSeqRef = useRef(0);
-  const requestSeqRef = useRef(0);
+  const roomEpochRef = useRef(0);
+  const fetchSeqRef = useRef(0);
+  const flushingPendingRef = useRef(false);
   const recordingRef = useRef(false);
   const undoingRef = useRef(false);
   const addingPlayerRef = useRef(false);
@@ -532,11 +534,12 @@ export default function WaterPage() {
     async (roomId: string, silent = false): Promise<boolean> => {
       const cleanId = String(roomId || '').trim();
       if (!cleanId || h5) return false;
-      const reqSeq = ++requestSeqRef.current;
+      const epoch = roomEpochRef.current;
+      const fetchSeq = ++fetchSeqRef.current;
       if (!silent) setCloudBusy(true);
       try {
         const initial = await fetchRawCloudRoom(cleanId);
-        if (reqSeq !== requestSeqRef.current) return false;
+        if (epoch !== roomEpochRef.current || fetchSeq !== fetchSeqRef.current) return false;
 
         let latestSnapshot = initial.snapshot;
         if (!latestSnapshot) {
@@ -553,166 +556,210 @@ export default function WaterPage() {
           return false;
         }
 
-        // 若当前仍处于同一房间且有离线暂存队列，先按序补发，再与云端合并展示
-        const hadPending = pendingOpsRef.current.length > 0;
-        if (hadPending && cloudRoomIdRef.current === cleanId) {
-          let remaining = [...pendingOpsRef.current];
-          const tempIdToName = new Map<string, string>();
-          for (const item of remaining) {
-            if (item.kind === 'addPlayer') {
-              tempIdToName.set(item.tempPlayerId, item.name.trim());
-            }
+        // 若当前仍处于同一房间且有离线暂存队列，先按序互斥补发，再与云端合并展示
+        if (pendingOpsRef.current.length > 0 && cloudRoomIdRef.current === cleanId) {
+          if (flushingPendingRef.current) {
+            applyCloudSnapshot(latestSnapshot);
+            return true;
           }
 
+          flushingPendingRef.current = true;
           let progressed = false;
-          while (remaining.length > 0) {
-            if (reqSeq !== requestSeqRef.current) return false;
-            const op = remaining[0];
-            const nameToRealId = new Map<string, string>();
-            for (const p of latestSnapshot.players) {
-              nameToRealId.set(p.name.trim().toLowerCase(), p.id);
-            }
-
-            if (op.kind === 'addPlayer') {
-              const cleanName = op.name.trim();
-              const rewriteTempId = (
-                list: PendingWaterOp[],
-                realId: string | undefined
-              ): PendingWaterOp[] => {
-                if (!realId) return list;
-                return list.map((nextOp) =>
-                  nextOp.kind === 'recordGame'
-                    ? {
-                        ...nextOp,
-                        winners: nextOp.winners.map((id) =>
-                          id === op.tempPlayerId ? realId : id
-                        ),
-                        losers: nextOp.losers.map((id) =>
-                          id === op.tempPlayerId ? realId : id
-                        )
-                      }
-                    : nextOp
-                );
-              };
-
-              const existingRealId = nameToRealId.get(cleanName.toLowerCase());
-              if (existingRealId) {
-                remaining = rewriteTempId(remaining.slice(1), existingRealId);
-                progressed = true;
-                continue;
+          try {
+            while (pendingOpsRef.current.length > 0) {
+              if (epoch !== roomEpochRef.current || cloudRoomIdRef.current !== cleanId) {
+                return false;
               }
-              const addRes =
-                latestSnapshot.mode === 'v2'
-                  ? await cloudWaterSession<CloudWaterPayload>('addParticipants', {
-                      apiVersion: 2,
-                      roomId: latestSnapshot.roomId,
-                      names: [cleanName],
-                      expectedRoomVersion: latestSnapshot.version
-                    })
-                  : await cloudWaterSession<CloudWaterPayload>('addParticipants', {
-                      sessionId: latestSnapshot.roomId,
-                      names: [cleanName],
-                      expectedVersion: latestSnapshot.version
-                    });
-              if (reqSeq !== requestSeqRef.current) return false;
-              if (!addRes.ok) break;
-              const updated = normalizeCloudRoomPayload(addRes.data, cleanId);
-              if (updated) {
-                latestSnapshot = updated;
-              } else {
-                const refetched = await fetchRawCloudRoom(cleanId);
-                if (reqSeq !== requestSeqRef.current) return false;
-                if (refetched.snapshot) latestSnapshot = refetched.snapshot;
-              }
-              const syncedRealId = latestSnapshot.players.find(
-                (p) => p.name.trim().toLowerCase() === cleanName.toLowerCase()
-              )?.id;
-              remaining = rewriteTempId(remaining.slice(1), syncedRealId);
-              progressed = true;
-            } else if (op.kind === 'recordGame') {
-              const resolveId = (rawId: string): string => {
-                const tempName = tempIdToName.get(rawId);
-                if (tempName) {
-                  return nameToRealId.get(tempName.toLowerCase()) || '';
+              const currentQueue = pendingOpsRef.current;
+              const op = currentQueue[0];
+              const tempIdToName = new Map<string, string>();
+              for (const item of currentQueue) {
+                if (item.kind === 'addPlayer') {
+                  tempIdToName.set(item.tempPlayerId, item.name.trim());
                 }
-                return latestSnapshot!.players.some((p) => p.id === rawId) ? rawId : '';
-              };
-              const resolvedWinners = op.winners.map(resolveId).filter(Boolean);
-              const resolvedLosers = op.losers.map(resolveId).filter(Boolean);
-              if (
-                resolvedWinners.length !== op.winners.length ||
-                resolvedLosers.length !== op.losers.length
-              ) {
-                // 依赖球友尚未同步成功，暂停本轮后续补发
-                break;
               }
-              const recRes =
-                latestSnapshot.mode === 'v2' && latestSnapshot.roundId
-                  ? await cloudWaterSession<CloudWaterPayload>('recordGame', {
-                      apiVersion: 2,
-                      roomId: latestSnapshot.roomId,
-                      roundId: latestSnapshot.roundId,
-                      winnerIds: resolvedWinners,
-                      loserIds: resolvedLosers,
-                      unitsPerPlayer: op.stake
-                    })
-                  : await cloudWaterSession<CloudWaterPayload>('recordGame', {
-                      sessionId: latestSnapshot.roomId,
-                      winnerIds: resolvedWinners,
-                      loserIds: resolvedLosers,
-                      unitsPerPlayer: op.stake,
-                      expectedVersion: latestSnapshot.version
-                    });
-              if (reqSeq !== requestSeqRef.current) return false;
-              if (!recRes.ok) break;
-              const refetched = await fetchRawCloudRoom(cleanId);
-              if (reqSeq !== requestSeqRef.current) return false;
-              if (refetched.snapshot) latestSnapshot = refetched.snapshot;
-              remaining = remaining.slice(1);
-              progressed = true;
-            } else if (op.kind === 'undoEntry') {
-              const stillExists = latestSnapshot.entries.some(
-                (e) =>
-                  e.id === op.entryId ||
-                  (op.cloudRootEntryId && e.cloudRootEntryId === op.cloudRootEntryId)
-              );
-              if (!stillExists) {
-                remaining = remaining.slice(1);
+              const nameToRealId = new Map<string, string>();
+              for (const p of latestSnapshot.players) {
+                nameToRealId.set(p.name.trim().toLowerCase(), p.id);
+              }
+
+              if (op.kind === 'addPlayer') {
+                const cleanName = op.name.trim();
+                const consumeAddPlayer = (realId: string): PendingWaterOp[] =>
+                  updatePendingOps((prev) =>
+                    prev
+                      .filter((item) => item.opId !== op.opId)
+                      .map((nextOp) =>
+                        nextOp.kind === 'recordGame'
+                          ? {
+                              ...nextOp,
+                              winners: nextOp.winners.map((id) =>
+                                id === op.tempPlayerId ? realId : id
+                              ),
+                              losers: nextOp.losers.map((id) =>
+                                id === op.tempPlayerId ? realId : id
+                              )
+                            }
+                          : nextOp
+                      )
+                  );
+
+                const existingRealId = nameToRealId.get(cleanName.toLowerCase());
+                if (existingRealId) {
+                  const nextOps = consumeAddPlayer(existingRealId);
+                  applyCloudSnapshot(latestSnapshot, nextOps);
+                  progressed = true;
+                  continue;
+                }
+                const addRes =
+                  latestSnapshot.mode === 'v2'
+                    ? await cloudWaterSession<CloudWaterPayload>('addParticipants', {
+                        apiVersion: 2,
+                        roomId: latestSnapshot.roomId,
+                        names: [cleanName],
+                        expectedRoomVersion: latestSnapshot.version,
+                        clientRequestId: op.opId
+                      })
+                    : await cloudWaterSession<CloudWaterPayload>('addParticipants', {
+                        sessionId: latestSnapshot.roomId,
+                        names: [cleanName],
+                        expectedVersion: latestSnapshot.version,
+                        clientRequestId: op.opId
+                      });
+                if (epoch !== roomEpochRef.current || cloudRoomIdRef.current !== cleanId) {
+                  return false;
+                }
+                if (!addRes.ok) break;
+                const updated = normalizeCloudRoomPayload(addRes.data, cleanId);
+                if (updated) {
+                  latestSnapshot = updated;
+                } else {
+                  const refetched = await fetchRawCloudRoom(cleanId);
+                  if (epoch !== roomEpochRef.current || cloudRoomIdRef.current !== cleanId) {
+                    return false;
+                  }
+                  if (refetched.snapshot) latestSnapshot = refetched.snapshot;
+                }
+                const syncedRealId = latestSnapshot.players.find(
+                  (p) => p.name.trim().toLowerCase() === cleanName.toLowerCase()
+                )?.id;
+                if (!syncedRealId) {
+                  // 未解析到云端真实 ID，保留在队头待下次重试，避免后续依赖 op 永久卡死
+                  break;
+                }
+                const nextOps = consumeAddPlayer(syncedRealId);
+                applyCloudSnapshot(latestSnapshot, nextOps);
                 progressed = true;
-                continue;
+              } else if (op.kind === 'recordGame') {
+                const resolveId = (rawId: string): string => {
+                  const tempName = tempIdToName.get(rawId);
+                  if (tempName) {
+                    return nameToRealId.get(tempName.toLowerCase()) || '';
+                  }
+                  return latestSnapshot!.players.some((p) => p.id === rawId) ? rawId : '';
+                };
+                const resolvedWinners = op.winners.map(resolveId).filter(Boolean);
+                const resolvedLosers = op.losers.map(resolveId).filter(Boolean);
+                if (
+                  resolvedWinners.length !== op.winners.length ||
+                  resolvedLosers.length !== op.losers.length
+                ) {
+                  // 依赖球友尚未同步成功，暂停本轮后续补发
+                  break;
+                }
+                const recRes =
+                  latestSnapshot.mode === 'v2' && latestSnapshot.roundId
+                    ? await cloudWaterSession<CloudWaterPayload>('recordGame', {
+                        apiVersion: 2,
+                        roomId: latestSnapshot.roomId,
+                        roundId: latestSnapshot.roundId,
+                        winnerIds: resolvedWinners,
+                        loserIds: resolvedLosers,
+                        unitsPerPlayer: op.stake,
+                        clientRequestId: op.opId
+                      })
+                    : await cloudWaterSession<CloudWaterPayload>('recordGame', {
+                        sessionId: latestSnapshot.roomId,
+                        winnerIds: resolvedWinners,
+                        loserIds: resolvedLosers,
+                        unitsPerPlayer: op.stake,
+                        expectedVersion: latestSnapshot.version,
+                        clientRequestId: op.opId
+                      });
+                if (epoch !== roomEpochRef.current || cloudRoomIdRef.current !== cleanId) {
+                  return false;
+                }
+                if (!recRes.ok) break;
+                const nextOps = updatePendingOps((prev) =>
+                  prev.filter((item) => item.opId !== op.opId)
+                );
+                progressed = true;
+                const refetched = await fetchRawCloudRoom(cleanId);
+                if (epoch !== roomEpochRef.current || cloudRoomIdRef.current !== cleanId) {
+                  return false;
+                }
+                if (refetched.snapshot) latestSnapshot = refetched.snapshot;
+                applyCloudSnapshot(latestSnapshot, nextOps);
+              } else if (op.kind === 'undoEntry') {
+                const stillExists = latestSnapshot.entries.some(
+                  (e) =>
+                    e.id === op.entryId ||
+                    (op.cloudRootEntryId && e.cloudRootEntryId === op.cloudRootEntryId)
+                );
+                if (!stillExists) {
+                  const nextOps = updatePendingOps((prev) =>
+                    prev.filter((item) => item.opId !== op.opId)
+                  );
+                  applyCloudSnapshot(latestSnapshot, nextOps);
+                  progressed = true;
+                  continue;
+                }
+                const undoRes =
+                  latestSnapshot.mode === 'v2' && latestSnapshot.roundId
+                    ? await cloudWaterSession<CloudWaterPayload>('reverseEntry', {
+                        apiVersion: 2,
+                        roomId: latestSnapshot.roomId,
+                        roundId: latestSnapshot.roundId,
+                        rootEntryId: op.cloudRootEntryId || op.entryId,
+                        expectedEntryId: op.entryId,
+                        clientRequestId: op.opId
+                      })
+                    : await cloudWaterSession<CloudWaterPayload>('undoLast', {
+                        sessionId: latestSnapshot.roomId,
+                        expectedVersion: latestSnapshot.version,
+                        clientRequestId: op.opId
+                      });
+                if (epoch !== roomEpochRef.current || cloudRoomIdRef.current !== cleanId) {
+                  return false;
+                }
+                if (!undoRes.ok) break;
+                const nextOps = updatePendingOps((prev) =>
+                  prev.filter((item) => item.opId !== op.opId)
+                );
+                progressed = true;
+                const refetched = await fetchRawCloudRoom(cleanId);
+                if (epoch !== roomEpochRef.current || cloudRoomIdRef.current !== cleanId) {
+                  return false;
+                }
+                if (refetched.snapshot) latestSnapshot = refetched.snapshot;
+                applyCloudSnapshot(latestSnapshot, nextOps);
               }
-              const undoRes =
-                latestSnapshot.mode === 'v2' && latestSnapshot.roundId
-                  ? await cloudWaterSession<CloudWaterPayload>('reverseEntry', {
-                      apiVersion: 2,
-                      roomId: latestSnapshot.roomId,
-                      roundId: latestSnapshot.roundId,
-                      rootEntryId: op.cloudRootEntryId || op.entryId,
-                      expectedEntryId: op.entryId
-                    })
-                  : await cloudWaterSession<CloudWaterPayload>('undoLast', {
-                      sessionId: latestSnapshot.roomId,
-                      expectedVersion: latestSnapshot.version
-                    });
-              if (reqSeq !== requestSeqRef.current) return false;
-              if (!undoRes.ok) break;
-              const refetched = await fetchRawCloudRoom(cleanId);
-              if (reqSeq !== requestSeqRef.current) return false;
-              if (refetched.snapshot) latestSnapshot = refetched.snapshot;
-              remaining = remaining.slice(1);
-              progressed = true;
             }
+          } finally {
+            flushingPendingRef.current = false;
           }
 
-          if (reqSeq !== requestSeqRef.current) return false;
-          updatePendingOps(() => remaining);
-          applyCloudSnapshot(latestSnapshot, remaining);
+          if (epoch !== roomEpochRef.current || cloudRoomIdRef.current !== cleanId) {
+            return false;
+          }
+          const remainingCount = pendingOpsRef.current.length;
+          applyCloudSnapshot(latestSnapshot, pendingOpsRef.current);
           if (!silent) {
-            if (remaining.length === 0 && progressed) {
+            if (remainingCount === 0 && progressed) {
               Taro.showToast({ title: '离线账目已全部同步', icon: 'success' });
-            } else if (remaining.length > 0) {
+            } else if (remainingCount > 0) {
               Taro.showToast({
-                title: `仍有 ${remaining.length} 项待同步，已保留本地`,
+                title: `仍有 ${remainingCount} 项待同步，已保留本地`,
                 icon: 'none'
               });
             }
@@ -723,7 +770,7 @@ export default function WaterPage() {
         applyCloudSnapshot(latestSnapshot);
         return true;
       } finally {
-        if (!silent && reqSeq === requestSeqRef.current) {
+        if (!silent && epoch === roomEpochRef.current) {
           setCloudBusy(false);
         }
       }
@@ -817,7 +864,8 @@ export default function WaterPage() {
       return;
     }
     if (cloudBusy) return;
-    const reqSeq = ++requestSeqRef.current;
+    const epoch = ++roomEpochRef.current;
+    fetchSeqRef.current += 1;
     setCloudBusy(true);
     try {
       const ownerName = localPlayers[0]?.name || '我';
@@ -825,11 +873,11 @@ export default function WaterPage() {
         apiVersion: 2,
         ownerName
       });
-      if (reqSeq !== requestSeqRef.current) return;
+      if (epoch !== roomEpochRef.current) return;
       let snapshot = res.ok ? normalizeCloudRoomPayload(res.data) : null;
       if (!snapshot) {
         res = await cloudWaterSession<CloudWaterPayload>('create', { ownerName });
-        if (reqSeq !== requestSeqRef.current) return;
+        if (epoch !== roomEpochRef.current) return;
         snapshot = res.ok ? normalizeCloudRoomPayload(res.data) : null;
       }
       if (!snapshot) {
@@ -860,7 +908,7 @@ export default function WaterPage() {
                 names: missingNames,
                 expectedVersion: snapshot.version
               });
-        if (reqSeq !== requestSeqRef.current) return;
+        if (epoch !== roomEpochRef.current) return;
         if (addRes.ok) {
           const updated = normalizeCloudRoomPayload(addRes.data, snapshot.roomId);
           if (updated) snapshot = updated;
@@ -875,14 +923,15 @@ export default function WaterPage() {
       setLedgerDrawerOpen(false);
       Taro.showToast({ title: '已开启云端协作，可转发邀球友', icon: 'success' });
     } finally {
-      if (reqSeq === requestSeqRef.current) {
+      if (epoch === roomEpochRef.current) {
         setCloudBusy(false);
       }
     }
   };
 
   const handleSwitchToLocal = () => {
-    requestSeqRef.current += 1;
+    roomEpochRef.current += 1;
+    fetchSeqRef.current += 1;
     cloudBaseRef.current = null;
     updatePendingOps(() => []);
     if (conflictTimerRef.current) {
@@ -943,7 +992,8 @@ export default function WaterPage() {
   };
 
   const handleSelectLedger = async (ledgerId: string) => {
-    requestSeqRef.current += 1;
+    roomEpochRef.current += 1;
+    fetchSeqRef.current += 1;
     cloudBaseRef.current = null;
     updatePendingOps(() => []);
     setLedgerDrawerOpen(false);
@@ -970,21 +1020,26 @@ export default function WaterPage() {
     try {
       if (cloudRoomId && !h5) {
         const targetRoomId = cloudRoomId;
-        const reqSeq = requestSeqRef.current;
+        const epoch = roomEpochRef.current;
+        localIdSeqRef.current += 1;
+        const opNow = Date.now();
+        const opId = `op_${opNow}_${localIdSeqRef.current}`;
         const res =
           cloudMode === 'v2'
             ? await cloudWaterSession<CloudWaterPayload>('addParticipants', {
                 apiVersion: 2,
                 roomId: targetRoomId,
                 names: [clean],
-                expectedRoomVersion: cloudVersion
+                expectedRoomVersion: cloudVersion,
+                clientRequestId: opId
               })
             : await cloudWaterSession<CloudWaterPayload>('addParticipants', {
                 sessionId: targetRoomId,
                 names: [clean],
-                expectedVersion: cloudVersion
+                expectedVersion: cloudVersion,
+                clientRequestId: opId
               });
-        if (reqSeq !== requestSeqRef.current || cloudRoomIdRef.current !== targetRoomId) {
+        if (epoch !== roomEpochRef.current || cloudRoomIdRef.current !== targetRoomId) {
           return;
         }
         if (res.ok) {
@@ -998,10 +1053,9 @@ export default function WaterPage() {
           return;
         }
 
-        localIdSeqRef.current += 1;
-        const tempPlayerId = `wp_${Date.now()}_${localIdSeqRef.current}`;
+        const tempPlayerId = `wp_${opNow}_${localIdSeqRef.current}`;
         const op: PendingWaterOp = {
-          opId: `op_${Date.now()}_${localIdSeqRef.current}`,
+          opId,
           kind: 'addPlayer',
           tempPlayerId,
           name: clean
@@ -1125,7 +1179,10 @@ export default function WaterPage() {
 
       if (cloudRoomId && !h5) {
         const targetRoomId = cloudRoomId;
-        const reqSeq = requestSeqRef.current;
+        const epoch = roomEpochRef.current;
+        localIdSeqRef.current += 1;
+        const now = Date.now();
+        const opId = `op_${now}_${localIdSeqRef.current}`;
         const pendingTempPlayerIds = new Set(
           pendingOpsRef.current
             .filter((op): op is Extract<PendingWaterOp, { kind: 'addPlayer' }> => op.kind === 'addPlayer')
@@ -1145,16 +1202,18 @@ export default function WaterPage() {
                   roundId: cloudRoundId,
                   winnerIds: pickedWinners,
                   loserIds: pickedLosers,
-                  unitsPerPlayer: stake
+                  unitsPerPlayer: stake,
+                  clientRequestId: opId
                 })
               : await cloudWaterSession<CloudWaterPayload>('recordGame', {
                   sessionId: targetRoomId,
                   winnerIds: pickedWinners,
                   loserIds: pickedLosers,
                   unitsPerPlayer: stake,
-                  expectedVersion: cloudVersion
+                  expectedVersion: cloudVersion,
+                  clientRequestId: opId
                 });
-          if (reqSeq !== requestSeqRef.current || cloudRoomIdRef.current !== targetRoomId) {
+          if (epoch !== roomEpochRef.current || cloudRoomIdRef.current !== targetRoomId) {
             return;
           }
           cloudOk = Boolean(res.ok);
@@ -1169,11 +1228,9 @@ export default function WaterPage() {
           return;
         }
 
-        localIdSeqRef.current += 1;
-        const now = Date.now();
         const tempEntryId = `w_${now}_${localIdSeqRef.current}`;
         const op: PendingWaterOp = {
-          opId: `op_${now}_${localIdSeqRef.current}`,
+          opId,
           kind: 'recordGame',
           tempEntryId,
           winners: pickedWinners,
@@ -1232,7 +1289,7 @@ export default function WaterPage() {
 
       if (cloudRoomId && !h5) {
         const targetRoomId = cloudRoomId;
-        const reqSeq = requestSeqRef.current;
+        const epoch = roomEpochRef.current;
 
         // 若撤销的是尚未同步到云端的离线暂存记录，直接从 pending 队列移除即可
         const pendingRecordMatch = pendingOpsRef.current.find(
@@ -1251,6 +1308,8 @@ export default function WaterPage() {
           return;
         }
 
+        localIdSeqRef.current += 1;
+        const opId = `op_${Date.now()}_${localIdSeqRef.current}`;
         const res =
           cloudMode === 'v2' && cloudRoundId
             ? await cloudWaterSession<CloudWaterPayload>('reverseEntry', {
@@ -1258,13 +1317,15 @@ export default function WaterPage() {
                 roomId: targetRoomId,
                 roundId: cloudRoundId,
                 rootEntryId: latest.cloudRootEntryId || latest.id,
-                expectedEntryId: latest.id
+                expectedEntryId: latest.id,
+                clientRequestId: opId
               })
             : await cloudWaterSession<CloudWaterPayload>('undoLast', {
                 sessionId: targetRoomId,
-                expectedVersion: cloudVersion
+                expectedVersion: cloudVersion,
+                clientRequestId: opId
               });
-        if (reqSeq !== requestSeqRef.current || cloudRoomIdRef.current !== targetRoomId) {
+        if (epoch !== roomEpochRef.current || cloudRoomIdRef.current !== targetRoomId) {
           return;
         }
         if (res.ok) {
@@ -1273,9 +1334,8 @@ export default function WaterPage() {
           return;
         }
 
-        localIdSeqRef.current += 1;
         const op: PendingWaterOp = {
-          opId: `op_${Date.now()}_${localIdSeqRef.current}`,
+          opId,
           kind: 'undoEntry',
           entryId: latest.id,
           cloudRootEntryId: latest.cloudRootEntryId

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, Image, ScrollView, Text, View } from '@tarojs/components';
 import Taro, { useRouter, useShareAppMessage, useShareTimeline } from '@tarojs/taro';
-import { Image as ImageIcon, Wallet } from 'lucide-react-taro';
+import { History, Image as ImageIcon, RefreshCw, Wallet } from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { GenderBadge } from '@/components/GenderBadge';
 import {
@@ -434,7 +434,7 @@ export default function HistoryDetailPage() {
             left: '-9999px',
             top: '-9999px',
             width: '750px',
-            height: '1400px'
+            height: '1700px'
           }}
         />
       )}
@@ -446,17 +446,44 @@ export default function HistoryDetailPage() {
             <SkeletonCard variant='list' />
           </View>
         ) : !snap ? (
-          <SurfaceCard className='p-5 flex flex-col gap-3'>
-            <Text className='block text-[14px] text-court-muted'>
-              {loadError || '未找到对应的历史球局'}
-            </Text>
-            {loadError && (
-              <View>
-                <AppButton size='md' onClick={() => void loadDetail()}>
-                  重新加载
-                </AppButton>
-              </View>
-            )}
+          <SurfaceCard
+            variant='hero-dark'
+            className='p-6 flex flex-col items-center text-center gap-4'
+          >
+            <View className='w-14 h-14 rounded-[18px] bg-brand-50 border border-brand-200/70 flex items-center justify-center'>
+              {loadError ? (
+                <RefreshCw size={24} color='#059669' strokeWidth={1.9} />
+              ) : (
+                <History size={24} color='#059669' strokeWidth={1.9} />
+              )}
+            </View>
+            <View className='flex flex-col gap-1.5'>
+              <Text className='block text-[18px] font-bold text-court-ink'>
+                {loadError ? '加载球局战绩失败' : '未找到对应的历史球局'}
+              </Text>
+              <Text className='block text-[13px] text-court-muted'>
+                {loadError || '该球局可能已删除或尚未同步到本地'}
+              </Text>
+            </View>
+            <View className='w-full flex flex-col gap-2.5 pt-1'>
+              <AppButton
+                variant='primary'
+                block
+                size='lg'
+                primaryCta
+                onClick={() => void loadDetail()}
+              >
+                重新加载
+              </AppButton>
+              <AppButton
+                variant='secondary'
+                block
+                size='md'
+                onClick={() => Taro.reLaunch({ url: '/pages/home/index' })}
+              >
+                返回首页
+              </AppButton>
+            </View>
           </SurfaceCard>
         ) : (
           <>

@@ -1197,32 +1197,28 @@ export default function LobbyPage() {
         {/* 浅色瓷釉玉光赛事概览卡 */}
         <SurfaceCard variant='hero-dark' className='p-5 flex flex-col gap-3.5'>
           <View className='flex flex-col gap-2'>
-            <View className='flex items-start justify-between gap-2'>
-              <View className='min-w-0 flex-1'>
-                <Text
-                  className={`block text-[20px] font-extrabold text-court-ink tracking-tight leading-snug ${
-                    /^[【（]/.test(tournament.name) ? '-indent-[0.35em]' : ''
-                  }`}
-                >
-                  {tournament.name}
-                </Text>
-              </View>
-              <View className='flex flex-col items-end gap-1.5 flex-shrink-0'>
-                <PillTag
-                  size='sm'
-                  tone={
-                    tournament.status === 'running'
-                      ? 'brand'
-                      : tournament.status === 'finished'
-                      ? 'muted'
-                      : 'amber'
-                  }
-                >
-                  {tournament.status === 'running' ? '进行中' : tournament.status === 'finished' ? '已完赛' : '待开赛'}
-                </PillTag>
-                <SyncStatusBadge status={tournament.syncStatus} message={tournament.syncMessage} />
-              </View>
+            <View className='flex items-center justify-between gap-2'>
+              <PillTag
+                size='sm'
+                tone={
+                  tournament.status === 'running'
+                    ? 'brand'
+                    : tournament.status === 'finished'
+                    ? 'muted'
+                    : 'amber'
+                }
+              >
+                {tournament.status === 'running' ? '进行中' : tournament.status === 'finished' ? '已完赛' : '待开赛'}
+              </PillTag>
+              <SyncStatusBadge status={tournament.syncStatus} message={tournament.syncMessage} />
             </View>
+            <Text
+              className={`block text-[20px] font-extrabold text-court-ink tracking-tight leading-snug break-words ${
+                /^[【（]/.test(tournament.name) ? '-indent-[0.35em]' : ''
+              }`}
+            >
+              {tournament.name}
+            </Text>
             <View className='flex flex-wrap items-center gap-y-0.5 text-[12px] text-court-muted tabular-nums'>
               <Text className='whitespace-nowrap'>{tournament.modeLabel}</Text>
               <Text className='whitespace-nowrap'>{` · ${tournament.pointsPerGame}分制`}</Text>

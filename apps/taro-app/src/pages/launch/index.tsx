@@ -226,57 +226,61 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
     <View className='min-h-screen bg-court-bg pb-40'>
       <SafeNavBar title='发起' />
 
-      <View className='px-5 pt-2.5 flex flex-col gap-3.5 tab-page-fade'>
+      <View className='px-5 pt-2 flex flex-col gap-3 tab-page-fade'>
         {/* 紧凑双列辅助工具卡（default 瓷釉，不抢主流程焦点） */}
         <View className='grid grid-cols-2 gap-2.5'>
           <SurfaceCard
             variant='default'
             onClick={() => Taro.navigateTo({ url: '/pages/water/index' })}
-            className='px-3.5 py-3 flex items-center justify-between gap-2'
+            className='px-3 py-2 flex flex-col gap-1.5'
           >
-            <View className='flex items-center gap-2.5 min-w-0'>
-              <View className='w-8 h-8 rounded-[10px] bg-brand-50 border border-brand-200/60 flex items-center justify-center flex-shrink-0'>
-                <Droplets size={16} color='#059669' strokeWidth={1.9} />
+            <View className='flex items-center justify-between gap-2'>
+              <View className='w-7 h-7 rounded-[9px] bg-brand-50 border border-brand-200/60 flex items-center justify-center flex-shrink-0'>
+                <Droplets size={15} color='#059669' strokeWidth={1.9} />
               </View>
-              <View className='min-w-0'>
-                <Text className='block text-[14px] font-bold text-court-ink tracking-tight whitespace-nowrap'>
-                  快速打水
-                </Text>
-                <Text className='block mt-0.5 text-[11px] font-medium text-court-muted whitespace-nowrap'>
-                  记一局
-                </Text>
+              <View className='flex-shrink-0 flex items-center justify-center'>
+                <ArrowUpRight size={14} color='#9CA3AF' strokeWidth={1.85} />
               </View>
             </View>
-            <ArrowUpRight size={14} color='#9CA3AF' strokeWidth={1.85} />
+            <View className='min-w-0'>
+              <Text className='block text-[14px] font-bold text-court-ink tracking-tight leading-snug truncate'>
+                快速打水
+              </Text>
+              <Text className='block mt-0.5 text-[11px] font-medium text-court-muted leading-none truncate'>
+                记一局
+              </Text>
+            </View>
           </SurfaceCard>
 
           <SurfaceCard
             variant='default'
             onClick={() => Taro.navigateTo({ url: '/pages/aa-calc/index' })}
-            className='px-3.5 py-3 flex items-center justify-between gap-2'
+            className='px-3 py-2 flex flex-col gap-1.5'
           >
-            <View className='flex items-center gap-2.5 min-w-0'>
-              <View className='w-8 h-8 rounded-[10px] bg-accent-blueSoft flex items-center justify-center flex-shrink-0'>
-                <Receipt size={16} color='#2563EB' strokeWidth={1.9} />
+            <View className='flex items-center justify-between gap-2'>
+              <View className='w-7 h-7 rounded-[9px] bg-accent-blueSoft flex items-center justify-center flex-shrink-0'>
+                <Receipt size={15} color='#2563EB' strokeWidth={1.9} />
               </View>
-              <View className='min-w-0'>
-                <Text className='block text-[14px] font-bold text-court-ink tracking-tight whitespace-nowrap'>
-                  费用 AA
-                </Text>
-                <Text className='block mt-0.5 text-[11px] font-medium text-court-muted whitespace-nowrap'>
-                  场租 · 用球
-                </Text>
+              <View className='flex-shrink-0 flex items-center justify-center'>
+                <ArrowUpRight size={14} color='#9CA3AF' strokeWidth={1.85} />
               </View>
             </View>
-            <ArrowUpRight size={14} color='#9CA3AF' strokeWidth={1.85} />
+            <View className='min-w-0'>
+              <Text className='block text-[14px] font-bold text-court-ink tracking-tight leading-snug truncate'>
+                费用 AA
+              </Text>
+              <Text className='block mt-0.5 text-[11px] font-medium text-court-muted leading-none truncate'>
+                场租 · 用球
+              </Text>
+            </View>
           </SurfaceCard>
         </View>
 
         {/* 首屏主流程旗舰 hero-dark 焦点卡（10 秒快建） */}
-        <SurfaceCard variant='hero-dark' className='p-4 flex flex-col gap-3.5'>
+        <SurfaceCard variant='hero-dark' className='p-3.5 flex flex-col gap-2.5'>
           {/* 高频快捷预设芯片 + 更多设置切换 */}
-          <View className='flex items-center justify-between gap-1.5'>
-            <View className='flex items-center gap-1.5 flex-nowrap min-w-0'>
+          <View className='flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5'>
+            <View className='flex items-center gap-1 flex-nowrap min-w-0'>
               {ROTATE_PRESETS.map((preset) => {
                 const active =
                   mode === preset.mode &&
@@ -289,7 +293,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
                     size='sm'
                     active={active}
                     tone={active ? 'brand' : 'muted'}
-                    className='!px-2.5 !text-[12px]'
+                    className='!px-2 !text-[11px]'
                     onClick={() => handleApplyPreset(preset)}
                   >
                     {preset.label}
@@ -301,8 +305,8 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
               onClick={() => setShowMoreConfig((v) => !v)}
               className='flex items-center gap-1 flex-shrink-0 active:opacity-70'
             >
-              <SlidersHorizontal size={13} color='#4B5563' strokeWidth={2} />
-              <Text className='text-[12px] font-semibold text-court-body whitespace-nowrap'>
+              <SlidersHorizontal size={12} color='#4B5563' strokeWidth={2} />
+              <Text className='text-[11px] font-semibold text-court-body whitespace-nowrap'>
                 {showMoreConfig ? '收起' : '更多设置'}
               </Text>
             </View>

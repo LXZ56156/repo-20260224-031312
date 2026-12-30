@@ -1021,6 +1021,8 @@ export default function MatchPage() {
       });
 
       failedSyncMatchIdsRef.current.delete(matchId);
+      unsyncedScoreMatchIdsRef.current.delete(matchId);
+      hasUnsyncedScoreChangesRef.current = unsyncedScoreMatchIdsRef.current.size > 0;
       if (failedSyncMatchIdsRef.current.size === 0) {
         tournamentStore.setSyncState('synced', '已同步云端');
       } else {
@@ -1699,9 +1701,9 @@ export default function MatchPage() {
                 )}
               </SurfaceCard>
             ) : (
-              visibleMatches.map((m, idx) => (
+              visibleMatches.map((m) => (
                 <MatchScoreCard
-                  key={`${tournament.id}_${m.id}_${idx}`}
+                  key={`${tournament.id}_${m.id}`}
                   tournamentId={tournament.id}
                   match={m}
                   mode={tournament.mode}

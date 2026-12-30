@@ -333,6 +333,32 @@ describe('v7 tournamentStore (cross-page state & share report)', () => {
       tournamentStore.flushPersist();
       expect(getLastStorageError()).toContain('QuotaExceededError');
       expect(tournamentStore.getLastStorageError()).toContain('QuotaExceededError');
+
+      // Legacy migration under tight quota must return the exact trimmed slice persisted to storage
+      forceFail = false;
+      storeMap.clear();
+      const legacyMap: Record<string, unknown> = {};
+      for (let idx = 0; idx < 20; idx += 1) {
+        legacyMap[`legacy_trim_${idx}`] = {
+          id: `legacy_trim_${idx}`,
+          name: `旧版配额裁剪局 ${idx}`,
+          mode: 'multi_rotate',
+          updatedAtTs: 1735000000000 - idx * 1000,
+          players: [],
+          matches: []
+        };
+      }
+      storeMap.set('local_completed_tournament_map_v2', JSON.stringify(legacyMap));
+      maxAllowedLen = 1400;
+      const migratedTrimmed = tournamentStore.getCompletedHistory();
+      const persistedRaw = JSON.parse(
+        storeMap.get('badminton_v7_completed_history_v1') || '[]'
+      ) as Array<{ id: string }>;
+      expect(migratedTrimmed.length).toBeGreaterThan(0);
+      expect(migratedTrimmed.length).toBeLessThan(20);
+      expect(migratedTrimmed.map((item) => item.id)).toEqual(
+        persistedRaw.map((item) => item.id)
+      );
     } finally {
       g.localStorage = prevStorage;
     }

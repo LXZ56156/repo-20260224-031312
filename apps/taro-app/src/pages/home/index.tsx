@@ -720,10 +720,9 @@ export default function HomePage() {
               ) : (
                 <SurfaceCard className='overflow-hidden'>
                   {visibleList.map((t, idx) => {
-                    const compactTime = String(t.updatedAtLabel || '').replace(
-                      /^(\d{2}-\d{2})\s+\d{2}:\d{2}$/,
-                      '$1'
-                    );
+                    const compactTime = String(t.updatedAtLabel || '')
+                      .replace(/^(\d{2}-\d{2})\s+\d{2}:\d{2}$/, '$1')
+                      .replace(/\s*已完赛$/, '');
                     const metaParts = [
                       t.modeLabel,
                       t.playerCount > 0 ? `${t.playerCount}人` : '',
@@ -736,68 +735,66 @@ export default function HomePage() {
                         key={t.id}
                         onClick={() => void goTournament(t)}
                         onLongPress={t.status === 'draft' ? () => handleDeleteDraft(t) : undefined}
-                        className={`px-4 py-4 flex items-center justify-between gap-3 active:bg-court-soft/80 transition-colors ${
+                        className={`px-4 py-3.5 flex flex-col gap-1.5 active:bg-court-soft/80 transition-colors ${
                           idx > 0 ? 'border-t border-court-line/70' : ''
                         }`}
                       >
-                        <View className='flex items-center gap-3 min-w-0 flex-1'>
-                          <View
-                            className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                              t.status === 'running'
-                                ? 'bg-brand-500'
-                                : t.status === 'draft'
-                                ? 'bg-accent-amber'
-                                : 'bg-court-muted'
-                            }`}
-                          />
-                          <View className='min-w-0 flex-1'>
+                        <View className='flex items-center justify-between gap-2.5'>
+                          <View className='flex items-center gap-2.5 min-w-0 flex-1'>
+                            <View
+                              className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                                t.status === 'running'
+                                  ? 'bg-brand-500'
+                                  : t.status === 'draft'
+                                  ? 'bg-accent-amber'
+                                  : 'bg-court-muted'
+                              }`}
+                            />
                             <Text
-                              className={`block text-[15px] font-bold text-court-ink truncate ${
+                              className={`block text-[15px] font-bold text-court-ink truncate min-w-0 flex-1 ${
                                 /^[【（]/.test(t.name) ? '-indent-[0.35em]' : ''
                               }`}
                             >
                               {t.name}
                             </Text>
-                            <View className='mt-1 flex items-center gap-1 min-w-0'>
-                              {metaParts.length > 0 && (
-                                <Text className='text-[12px] text-court-muted tabular-nums truncate min-w-0'>
-                                  {metaParts.join(' · ')}
-                                </Text>
-                              )}
-                              {compactTime ? (
-                                <Text className='text-[12px] text-court-muted/85 tabular-nums flex-shrink-0 whitespace-nowrap'>
-                                  {metaParts.length > 0 ? `· ${compactTime}` : compactTime}
-                                </Text>
-                              ) : null}
-                            </View>
+                          </View>
+                          <View className='flex items-center gap-1.5 flex-shrink-0'>
+                            {t.status === 'draft' && (
+                              <View
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteDraft(t);
+                                }}
+                                className='w-11 h-11 -my-3 -mr-2 flex items-center justify-center flex-shrink-0'
+                              >
+                                <View className='w-7 h-7 rounded-full flex items-center justify-center active:bg-court-soft'>
+                                  <Trash2 size={14} color='#9CA3AF' strokeWidth={1.85} />
+                                </View>
+                              </View>
+                            )}
+                            <Text
+                              className={`text-[12px] font-semibold whitespace-nowrap ${
+                                t.status === 'running'
+                                  ? 'text-brand-600'
+                                  : t.status === 'finished'
+                                  ? 'text-court-muted'
+                                  : 'text-accent-gold'
+                              }`}
+                            >
+                              {STATUS_BADGE[t.status].label}
+                            </Text>
+                            <ChevronRight size={15} color='#9CA3AF' strokeWidth={2} />
                           </View>
                         </View>
-                        <View className='flex items-center gap-2 flex-shrink-0'>
-                          {t.status === 'draft' && (
-                            <View
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDeleteDraft(t);
-                              }}
-                              className='w-11 h-11 -mr-2 -my-2 flex items-center justify-center flex-shrink-0'
-                            >
-                              <View className='w-7 h-7 rounded-full flex items-center justify-center active:bg-court-soft'>
-                                <Trash2 size={14} color='#9CA3AF' strokeWidth={1.85} />
-                              </View>
-                            </View>
-                          )}
-                          <Text
-                            className={`text-[12px] font-semibold whitespace-nowrap ${
-                              t.status === 'running'
-                                ? 'text-brand-600'
-                                : t.status === 'finished'
-                                ? 'text-court-muted'
-                                : 'text-accent-gold'
-                            }`}
-                          >
-                            {STATUS_BADGE[t.status].label}
+                        <View className='pl-[18px] flex items-center justify-between gap-2 min-w-0'>
+                          <Text className='text-[12px] text-court-muted tabular-nums truncate min-w-0 flex-1'>
+                            {metaParts.join(' · ')}
                           </Text>
-                          <ChevronRight size={15} color='#9CA3AF' strokeWidth={2} />
+                          {compactTime ? (
+                            <Text className='text-[11px] text-court-muted/80 tabular-nums flex-shrink-0 whitespace-nowrap'>
+                              {compactTime}
+                            </Text>
+                          ) : null}
                         </View>
                       </View>
                     );
