@@ -2,7 +2,11 @@
 
 - **活跃分支**：`v7/taro4`（工作树 `D:\projects\badminton-miniapp\worktrees\v7-taro4`）
 - **线上基线**：`main` 严格锁定 `702625a`（`6.1.2-702625a`，2026-09-14 发布），禁止触碰
-- **当前阶段**：**Milestone 30 已封板（微信开发者工具 14 态原生真渲染全页审计 × WeApp 底层 WXSS/真机交互深度排雷 × SWR 本地秒开缓存）**
+- **当前阶段**：**Milestone 30 已封板 + 生产云函数 `Nodejs20.19` 全量升级、性能优化与 5 分钟告警/烟测门禁落地（`f789f12`）**
+  - **生产云函数事故根治、提速与防复发闭环（`7076420` → `f1ce4d5` → `f789f12`，2026-12-30）**：
+    1. **全量 `Nodejs16.13` 443 崩溃根治**：通过 CLS 生产日志定位线上 `Nodejs16.13` 运行时框架在容器冷启动阶段报错（`writeRuntimeFile` `145 code exit unexpected` / `443`），将全部 21 个旧运行时云函数及 `getMyTournaments` 重建升级至 **`Nodejs20.19`**（生产 0 残留 `Nodejs16`），并在 `cloudbaserc.json` 全量锁定 `runtime: "Nodejs20.19"` 与 `5s/10s` 超时。
+    2. **响应速度定向优化**：在 `scripts/cloud-common.template.js` 为 `ensureCollection` 增加 `WeakMap<db, Set>` 容器级缓存并同步全量 26 个云函数（消除每次请求空打 `db.createCollection` RPC）；`scoreLock` 新增 `status` 零事务 `Promise.all` 并行读快速路径（5 次串行 RPC → 1 次并行往返）及事务内并行读；核心 8 个高频函数（`login` / `getUserProfile` / `getMyTournaments` / `createTournament` / `startTournament` / `scoreLock` / `submitScore` / `addPlayers`）升配至 **`512MB`**（2 倍 vCPU）。
+    3. **5 分钟级生产告警与部署后烟测硬门禁**：在腾讯云 CLS 创建并启用微信+邮件通知渠道（`notice-669f1ce4-b353-4df6-9e1d-5669cda398ec`）与 5 分钟级 `443/433` 告警策略（`alarm-670b6ff2-1633-4663-9c08-bb8170802568`）；新增跨平台 `scripts/check-cloud-live.mjs`（`npm run check:cloud:live`，25s 完成 26/26 运行时与状态核查 + 真实云端只读烟测 + 近 10m CLS 443/433 扫雷），并接入 `deploy-cloudfunctions.sh` 与 `AGENTS.md` 部署铁律。
   - **M30（`5a5ff16`，微信开发者工具 `miniprogram-automator` 两轮 14 态真渲染实拍 + WeApp 底层 WXSS/运行时审计 + 3 路零冲突深度排雷）**：
     1. **WXSS 与真机毛玻璃/弹窗排雷**：迁移 `@supports` 出 `app.css` 至 `index.html` 防微信 `wcsc` 截断后置变体，补充 `browserslist` 确保 `dist/weapp/app-origin.wxss` 完整保留 `-webkit-backdrop-filter`（iOS < 18 液态玻璃零降级）；`<ModalSheet>` 提升至 `z-[100]` + `catchMove` 彻底解决被 `FloatingTabBar` 遮挡与底层滚动穿透，改用纯透明度 `.modal-fade-in` 避免内部原生表单定位漂移；全站 `<Input>`/`<Textarea>` 统一 `placeholderStyle`、横向 `<ScrollView scrollX enableFlex>` 内层补 `flex-shrink-0 w-max`。
     2. **首页与战绩 SWR 本地秒开缓存 + `share-entry` 竞态根治**：`home` 与 `stats` 上线按 `openid` 隔离的本地 SWR 秒开缓存，非 H5 冷启动 0ms 瞬出真实云端球局与战绩并后台静默刷新；`share-entry` 用 `profileNickRef` + `joiningRef` 彻底根治内联名片保存与 `loadTournament` 重拉竞态，并按页面栈深度补齐 `SafeNavBar` 返回入口。
@@ -29,6 +33,7 @@
   - `e2e:smoke`：**10/10 端到端链路通过，0 运行时错误**
   - `visual:audit`：**14/14 视口状态全部通过**（iPhone 16 `393×852` & Pro Max `430×932`，0px 横向溢出、0 胶囊重叠，已同步更新视觉基线）
   - 根目录 `npm run check`：**3/3 全通过**（`water-v2-cloud-bootstrap` + `deprecated-wx-api` + `check-cloud-common` 234 文件 0 差异）
+  - 生产云函数实测 `npm run check:cloud:live`：**26/26 Active（0 个 `Nodejs16`）、26/26 真实云端只读烟测通过、近 10m CLS 0 个 `443/433` 平台异常**；云函数单测（`scoreLock`/`submitScore`/`createTournament`/`deleteTournament`/`feedbackSubmit`/`cloud-common`）**81/81 通过**
 
 ## 历史里程碑摘要
 - **M21–M26** (`f8234b4` → `0d43946`)：Apple 瓷釉玉光浅色体系 + iOS 26 Crystal Clear 液态玻璃、`lucide-react-taro@1.5.2` 全矢量图标、iPhone 16/Pro Max 基线、`SkeletonCard` 骨架屏、Rule F `<Text>` 居中静态门禁与全站 `flex flex-col gap-*` 呼吸留白。
@@ -39,7 +44,7 @@
 1. **已完成项**：
    - **M28–M30 全链路升级与真机排雷**已全部合入 `origin/v7/taro4`（最新 `5a5ff16`）：覆盖 9 页全量 Apple HIG 界面重构、球馆高频交互升级、首页/战绩 SWR 本地秒开缓存、WXSS `-webkit-backdrop-filter` 保留与 `@supports` 外迁、`<ModalSheet>` 防遮挡与防穿透、固搭/小队云端同步闭环。
    - **三层硬门禁 100% 全绿**：7 步 `npm run verify`（Rules A-K / TS / Vitest 88/88 / H5 & WeApp 双端构建 / E2E 10/10 / 14 态视觉审计）+ 微信开发者工具 14 态原生真渲染实拍（`exceptions=0, consoleErrors=0`）+ 根目录 `npm run check`（234 个云函数共享库文件 0 差异）。
-   - **26/26 CloudBase 云函数**均已在生产环境 `cloud1-1ghmqjyt6428702b` 部署且为 `Active`。
+   - **26/26 CloudBase 云函数**均已在生产环境 `cloud1-1ghmqjyt6428702b` 部署且为 `Active`（全部运行于 `Nodejs20.19`/`Nodejs18.15`，0 残留 `Nodejs16`，核心 8 函数 `512MB` + 事务类 `10s` 超时，已启用 5 分钟级 CLS `443/433` 微信+邮件告警）。
 2. **上线提审前最后 2 项人工确认**：
    - ① 授权推送最新 M30 预览版至 iOS 真机点检（首页 0ms SWR 秒开、`launch` 10 秒快建、`match` 单行记分卡与安全改分、`aa-calc` 单行分摊与女生减免、`stats` 近 10 场展开与战报长图内滚/发好友）；
    - ② 登录微信公众平台 `mp.weixin.qq.com` 确认《用户隐私保护指引》包含「剪切板 / 相册（仅写入）/ 昵称头像性别」，即可上传体验版并提交微信审核。

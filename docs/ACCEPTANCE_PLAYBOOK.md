@@ -58,3 +58,14 @@ node scripts/preview-ci.mjs --confirm-preview
 & "D:\Soft\微信web开发者工具\cli.bat" auto --project "D:\projects\badminton-miniapp\worktrees\v7-taro4\apps\taro-app" --auto-port 9420
 ```
 - 验收标准：全站 9 页 + 3-Tab 保活切换真实截屏多模态复审 0 瑕疵，且 `exceptions=0, consoleErrors=0`。
+
+## 5. 生产云函数部署验收与 5 分钟告警护栏
+任何云函数变更部署至 `cloud1-1ghmqjyt6428702b` 后，**必须**执行纯只读全量烟测（零写入生产库，约 25s）：
+```powershell
+npm run check:cloud:live
+```
+- **三道硬门禁**：
+  1. 26/26 云函数状态均为 `Active` 且 **0 个残留 `Nodejs16`**（`Nodejs16.13` 容器框架已不稳定，新/重建一律使用 `Nodejs20.19`）；
+  2. 26/26 真实云端只读 invoke 校验全部通过（`scripts/cloud-runtime-smoke.js`）；
+  3. 近 10 分钟 CLS 日志 0 个 `443/433` 平台崩溃或超时异常。
+- **生产 CLS 5 分钟告警**：策略 `badminton-prod-cf-443-433-alarm`（`alarm-670b6ff2-1633-4663-9c08-bb8170802568`），通知渠道 `badminton-prod-alert-notice`（`notice-669f1ce4-b353-4df6-9e1d-5669cda398ec`，微信+邮件）。
