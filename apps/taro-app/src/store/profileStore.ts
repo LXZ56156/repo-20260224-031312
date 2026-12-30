@@ -199,10 +199,18 @@ export const profileStore = {
   setOpenId(openid: string): void {
     const clean = String(openid || '').trim();
     if (!clean || state.openid === clean) return;
-    state = {
-      ...state,
-      openid: clean
-    };
+    if (state.openid && state.openid !== clean) {
+      state = {
+        ...DEFAULT_PROFILE,
+        openid: clean,
+        pendingSync: false
+      };
+    } else {
+      state = {
+        ...state,
+        openid: clean
+      };
+    }
     writePersistedProfile(state);
     emit();
   },

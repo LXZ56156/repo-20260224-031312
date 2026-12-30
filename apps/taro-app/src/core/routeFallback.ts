@@ -43,25 +43,38 @@ function parseQueryString(search: string): Record<string, string> {
 export function extractShareTournamentId(params?: Record<string, unknown>): string {
   if (!params || typeof params !== 'object') return '';
 
+  const sanitize = (v: string): string => {
+    const clean = v.trim();
+    if (!clean || clean === 'undefined' || clean === 'null') return '';
+    return clean;
+  };
+
   const directKeys = ['shareCode', 'tournamentId', 'tid', 'tournament_id', 'id'] as const;
   for (const key of directKeys) {
     const raw = toCleanString(params[key]);
     if (raw) {
-      return safeDecode(raw).trim();
+      const val = sanitize(safeDecode(raw));
+      if (val) return val;
     }
   }
 
   const rawScene = toCleanString(params.scene);
   if (!rawScene) return '';
 
-  const decodedScene = safeDecode(rawScene).trim();
+  let decodedScene = safeDecode(rawScene).trim();
+  if (decodedScene.includes('%')) {
+    const second = safeDecode(decodedScene).trim();
+    if (second && second !== decodedScene) decodedScene = second;
+  }
+  decodedScene = sanitize(decodedScene);
   if (!decodedScene) return '';
 
   if (decodedScene.includes('=')) {
     const sceneQuery = parseQueryString(decodedScene);
     for (const key of directKeys) {
       if (sceneQuery[key]) {
-        return sceneQuery[key].trim();
+        const val = sanitize(sceneQuery[key]);
+        if (val) return val;
       }
     }
   }

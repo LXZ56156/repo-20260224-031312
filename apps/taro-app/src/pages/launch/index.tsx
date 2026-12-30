@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, Text, Input } from '@tarojs/components';
 import Taro, { useDidShow, useShareAppMessage, useShareTimeline } from '@tarojs/taro';
 import {
@@ -104,6 +104,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
   const [preferMixedDoubles, setPreferMixedDoubles] = useState(true);
   const [showMoreConfig, setShowMoreConfig] = useState(false);
   const [creating, setCreating] = useState(false);
+  const creatingRef = useRef(false);
 
   useEffect(() => {
     writeLaunchPrefs({ mode, courtCount, roundsCount, pointsPerGame });
@@ -117,22 +118,27 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
   };
 
   const handleCreate = async (selectedMode: MatchMode) => {
-    if (creating) return;
-    writeLaunchPrefs({ mode: selectedMode, courtCount, roundsCount, pointsPerGame });
+    if (creatingRef.current || creating) return;
+    creatingRef.current = true;
     const resolvedName = title.trim() || `${MODE_LABELS[selectedMode]} · ${courtCount}片场`;
+    try {
+      writeLaunchPrefs({ mode: selectedMode, courtCount, roundsCount, pointsPerGame });
 
-    if (isH5Preview()) {
-      tournamentStore.createDraftTournament({
-        name: resolvedName,
-        mode: selectedMode,
-        courtCount,
-        roundsCount,
-        pointsPerGame,
-        preferMixedDoubles
-      });
-      tournamentStore.setSyncState('local', 'H5 本地预览');
-      Taro.navigateTo({ url: '/pages/lobby/index' });
-      return;
+      if (isH5Preview()) {
+        tournamentStore.createDraftTournament({
+          name: resolvedName,
+          mode: selectedMode,
+          courtCount,
+          roundsCount,
+          pointsPerGame,
+          preferMixedDoubles
+        });
+        tournamentStore.setSyncState('local', 'H5 本地预览');
+        Taro.navigateTo({ url: '/pages/lobby/index' });
+        return;
+      }
+    } finally {
+      if (isH5Preview()) creatingRef.current = false;
     }
 
     setCreating(true);
@@ -199,6 +205,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
       }
     } finally {
       Taro.hideLoading();
+      creatingRef.current = false;
       setCreating(false);
     }
 

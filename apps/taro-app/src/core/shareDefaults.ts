@@ -13,7 +13,7 @@ export interface TournamentSharePayload extends SharePayload {
  */
 export function isShareableCloudId(id?: string): boolean {
   const clean = String(id || '').trim();
-  if (!clean) return false;
+  if (!clean || clean === 'undefined' || clean === 'null') return false;
   if (/^(mock_|t_|local_)/i.test(clean)) return false;
   return true;
 }

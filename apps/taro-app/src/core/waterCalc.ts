@@ -34,15 +34,17 @@ export function computeWaterSettlementPlan(
 ): WaterSettlementTransfer[] {
   if (!Array.isArray(balances) || balances.length === 0) return [];
 
-  const debtors: Array<{ name: string; amount: number }> = [];
-  const creditors: Array<{ name: string; amount: number }> = [];
+  const debtors: Array<{ id: string; name: string; amount: number }> = [];
+  const creditors: Array<{ id: string; name: string; amount: number }> = [];
 
   for (const row of balances) {
-    const net = Math.trunc(Number(row.netBottles) || 0);
+    const raw = Number(row.netBottles);
+    if (!Number.isFinite(raw)) continue;
+    const net = Math.trunc(raw);
     if (net < 0) {
-      debtors.push({ name: row.name, amount: -net });
+      debtors.push({ id: row.id, name: row.name, amount: -net });
     } else if (net > 0) {
-      creditors.push({ name: row.name, amount: net });
+      creditors.push({ id: row.id, name: row.name, amount: net });
     }
   }
 
@@ -56,7 +58,7 @@ export function computeWaterSettlementPlan(
     const creditor = creditors[0];
     const bottles = Math.min(debtor.amount, creditor.amount);
 
-    if (bottles > 0) {
+    if (bottles > 0 && debtor.id !== creditor.id) {
       transfers.push({
         from: debtor.name,
         to: creditor.name,

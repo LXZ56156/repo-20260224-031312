@@ -80,7 +80,8 @@ export function substitutePlayerInMatches(
     if (mode === 'squad_doubles') {
       const oldInA = m.teamA[0].id === oldPlayerId || m.teamA[1].id === oldPlayerId;
       const expectedSquad = oldInA ? 'A' : 'B';
-      if (newPlayer.squad && newPlayer.squad !== expectedSquad) {
+      const newSquad = newPlayer.squad ?? 'A';
+      if (newSquad !== expectedSquad) {
         skippedCount += 1;
         return m;
       }

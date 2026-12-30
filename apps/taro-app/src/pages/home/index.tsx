@@ -64,20 +64,16 @@ function resolveHomeCacheKey(openId: string): string {
 function readHomeCloudCache(openId: string): TournamentSummary[] | null {
   try {
     const cleanOpenId = openId.trim();
-    const keysToTry = cleanOpenId
-      ? [resolveHomeCacheKey(cleanOpenId), HOME_CLOUD_CACHE_KEY]
-      : [HOME_CLOUD_CACHE_KEY];
-    for (const key of keysToTry) {
-      const raw = Taro.getStorageSync(key);
-      if (!raw) continue;
-      const parsed = (
-        typeof raw === 'string' ? JSON.parse(raw) : raw
-      ) as Partial<HomeCloudCachePayload>;
-      if (!parsed || !Array.isArray(parsed.list) || parsed.list.length === 0) continue;
-      const cachedOpenId = typeof parsed.openId === 'string' ? parsed.openId.trim() : '';
-      if (cleanOpenId && cachedOpenId && cachedOpenId !== cleanOpenId) continue;
-      return parsed.list;
-    }
+    if (!cleanOpenId) return null;
+    const raw = Taro.getStorageSync(resolveHomeCacheKey(cleanOpenId));
+    if (!raw) return null;
+    const parsed = (
+      typeof raw === 'string' ? JSON.parse(raw) : raw
+    ) as Partial<HomeCloudCachePayload>;
+    if (!parsed || !Array.isArray(parsed.list) || parsed.list.length === 0) return null;
+    const cachedOpenId = typeof parsed.openId === 'string' ? parsed.openId.trim() : '';
+    if (cachedOpenId && cachedOpenId !== cleanOpenId) return null;
+    return parsed.list;
   } catch {
     // ignore storage read/parse errors
   }
@@ -87,16 +83,14 @@ function readHomeCloudCache(openId: string): TournamentSummary[] | null {
 function writeHomeCloudCache(openId: string, list: TournamentSummary[]): void {
   try {
     const cleanOpenId = openId.trim();
+    if (!cleanOpenId) return;
     const payload: HomeCloudCachePayload = {
       openId: cleanOpenId,
       list,
       updatedAt: Date.now()
     };
     const serialized = JSON.stringify(payload);
-    Taro.setStorageSync(HOME_CLOUD_CACHE_KEY, serialized);
-    if (cleanOpenId) {
-      Taro.setStorageSync(resolveHomeCacheKey(cleanOpenId), serialized);
-    }
+    Taro.setStorageSync(resolveHomeCacheKey(cleanOpenId), serialized);
   } catch {
     // ignore storage write errors
   }

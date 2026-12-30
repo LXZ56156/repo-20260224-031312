@@ -18,12 +18,15 @@ export interface ParsedInviteCode {
 export function buildInviteMessage(input: InviteMessageInput): string {
   const cleanId = String(input.tournamentId || '').trim();
   const title = String(input.name || '羽球双打局').trim();
-  return [
+  const lines = [
     `🏸 邀你加入「${title}」`,
-    `${input.modeLabel} · ${input.pointsPerGame}分制 · ${input.courtCount}片场地（已报 ${input.playerCount} 人）`,
-    `复制整段打开羽球轮转助手即可快速入局：`,
-    `【羽球局:#${cleanId}】`
-  ].join('\n');
+    `${input.modeLabel} · ${input.pointsPerGame}分制 · ${input.courtCount}片场地（已报 ${input.playerCount} 人）`
+  ];
+  if (cleanId) {
+    lines.push('复制整段打开羽球轮转助手即可快速入局：');
+    lines.push(`【羽球局:#${cleanId}】`);
+  }
+  return lines.join('\n');
 }
 
 export function parseInviteCode(raw: string): ParsedInviteCode {
@@ -32,7 +35,12 @@ export function parseInviteCode(raw: string): ParsedInviteCode {
     return { ok: false, error: '请粘贴球局口令或房间号' };
   }
 
-  // 1. Try extracting from 【羽球局:#<id>】 or #<id>
+  // 1. Prefer explicit 【羽球局:#<id>】 marker first
+  const explicitMatch = text.match(/【羽球局:#([0-9A-Za-z!#$&'()*+,/:;=?@._~-]{1,32})】/);
+  if (explicitMatch && explicitMatch[1]) {
+    return { ok: true, tournamentId: explicitMatch[1] };
+  }
+
   const bracketMatch = text.match(/【[^】]*?#([0-9A-Za-z!#$&'()*+,/:;=?@._~-]{1,32})】/);
   if (bracketMatch && bracketMatch[1]) {
     return { ok: true, tournamentId: bracketMatch[1] };

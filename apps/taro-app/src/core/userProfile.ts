@@ -40,7 +40,11 @@ export function normalizeUserProfile(input: {
   avatar?: unknown;
   updatedAt?: unknown;
 }): UserProfile {
-  const rawName = String(input.nickName ?? input.nickname ?? '').trim().slice(0, MAX_NICKNAME_LEN);
+  const rawName = Array.from(
+    String(input.nickName ?? input.nickname ?? '').replace(/[\u200b-\u200f\ufeff]/g, '').trim()
+  )
+    .slice(0, MAX_NICKNAME_LEN)
+    .join('');
   const gender = normalizeProfileGender(input.gender);
   const avatar = normalizeProfileAvatar(input.avatar);
   const updatedAt = typeof input.updatedAt === 'number' && Number.isFinite(input.updatedAt)
@@ -59,7 +63,7 @@ export function validateUserProfile(input: {
   gender?: unknown;
   avatar?: unknown;
 }): ProfileValidationResult {
-  const nickName = String(input.nickName || '').trim();
+  const nickName = String(input.nickName || '').replace(/[\u200b-\u200f\ufeff]/g, '').trim();
   if (!nickName) {
     return { ok: false, error: '请输入球友昵称' };
   }
@@ -80,5 +84,5 @@ export function validateUserProfile(input: {
 export function getProfileInitials(nickName: string): string {
   const clean = String(nickName || '').trim();
   if (!clean) return '球';
-  return clean.slice(0, 1).toUpperCase();
+  return (Array.from(clean)[0] || '球').toUpperCase();
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Image, ScrollView } from '@tarojs/components';
 import Taro, { useRouter, useShareAppMessage, useShareTimeline } from '@tarojs/taro';
 import { Image as ImageIcon, Wallet } from 'lucide-react-taro';
@@ -45,11 +45,13 @@ export default function HistoryDetailPage() {
   const [posterUrl, setPosterUrl] = useState<string>('');
   const [generatingPoster, setGeneratingPoster] = useState(false);
   const [rematching, setRematching] = useState(false);
+  const rematchingRef = useRef(false);
   const [selectedPlayerFilter, setSelectedPlayerFilter] = useState<string>('');
 
   const loadDetail = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
+    setPosterUrl('');
     try {
       const item = await fetchCompletedTournamentById(rawId);
       setSnap(item);
@@ -105,7 +107,8 @@ export default function HistoryDetailPage() {
   };
 
   const handleRematch = async () => {
-    if (!snap || rematching) return;
+    if (!snap || rematchingRef.current || rematching) return;
+    rematchingRef.current = true;
     setRematching(true);
 
     if (!h5 && isShareableCloudId(snap.id)) {
@@ -128,6 +131,7 @@ export default function HistoryDetailPage() {
         // fall through to local draft fallback
       } finally {
         Taro.hideLoading();
+        rematchingRef.current = false;
         setRematching(false);
       }
     }
@@ -137,6 +141,7 @@ export default function HistoryDetailPage() {
       Taro.showToast({ title: '已复制名单与赛制', icon: 'none' });
       Taro.navigateTo({ url: '/pages/lobby/index' });
     } finally {
+      rematchingRef.current = false;
       setRematching(false);
     }
   };

@@ -147,6 +147,7 @@ export default function LobbyPage() {
   const [quickGender, setQuickGender] = useState<'male' | 'female'>('male');
   const [swapIndex, setSwapIndex] = useState<number | null>(null);
   const [starting, setStarting] = useState(false);
+  const startingRef = useRef(false);
   const [avatarUrlMap, setAvatarUrlMap] = useState<Record<string, string>>({});
 
   const syncingPlayersRef = useRef<Promise<void>>(Promise.resolve());
@@ -551,6 +552,10 @@ export default function LobbyPage() {
   };
 
   const handleCopyInvite = () => {
+    if (!h5 && !tournament.cloudId) {
+      Taro.showToast({ title: '请先同步云端后再生成邀请口令', icon: 'none' });
+      return;
+    }
     const shareId = tournament.cloudId || tournament.id;
     const msg = buildInviteMessage({
       tournamentId: shareId,
@@ -592,21 +597,27 @@ export default function LobbyPage() {
   };
 
   const handleStartMatch = async () => {
-    if (starting) return;
-    if (tournament.status === 'finished') {
-      Taro.navigateTo({ url: `/pages/history-detail/index?id=${encodeURIComponent(tournament.id)}` });
-      return;
-    }
-    if (tournament.status === 'running' && tournament.matches.length > 0) {
-      Taro.redirectTo({ url: `/pages/match/index?id=${encodeURIComponent(tournament.id)}` });
-      return;
-    }
-
-    // 先等待在途的名单/分队同步完成，避免携带临时 p_* ID 开赛
-    await syncingPlayersRef.current.catch(() => undefined);
+    if (startingRef.current || starting) return;
+    startingRef.current = true;
     let snap = tournamentStore.getState();
+    try {
+      if (tournament.status === 'finished') {
+        startingRef.current = false;
+        Taro.navigateTo({ url: `/pages/history-detail/index?id=${encodeURIComponent(tournament.id)}` });
+        return;
+      }
+      if (tournament.status === 'running' && tournament.matches.length > 0) {
+        startingRef.current = false;
+        Taro.redirectTo({ url: `/pages/match/index?id=${encodeURIComponent(tournament.id)}` });
+        return;
+      }
+
+      // 先等待在途的名单/分队同步完成，避免携带临时 p_* ID 开赛
+      await syncingPlayersRef.current.catch(() => undefined);
+      snap = tournamentStore.getState();
 
     if (snap.players.length < 4) {
+      startingRef.current = false;
       Taro.showToast({ title: '至少需要 4 人才能开赛', icon: 'none' });
       return;
     }
@@ -615,18 +626,26 @@ export default function LobbyPage() {
       const aCount = snap.players.filter((p) => (p.squad ?? 'A') === 'A').length;
       const bCount = snap.players.filter((p) => p.squad === 'B').length;
       if (aCount < 2 || bCount < 2) {
+        startingRef.current = false;
         Taro.showToast({ title: '红队与蓝队每队至少需要 2 人', icon: 'none' });
         return;
       }
     }
 
-    if (snap.mode === 'fixed_pair_rr' && snap.players.length % 2 === 1) {
-      const proceed = await confirmModal({
-        title: '奇数人数提示',
-        content: '最后 1 位将轮空，是否继续开赛？',
-        confirmText: '继续开赛'
-      });
-      if (!proceed) return;
+      if (snap.mode === 'fixed_pair_rr' && snap.players.length % 2 === 1) {
+        const proceed = await confirmModal({
+          title: '奇数人数提示',
+          content: '最后 1 位将轮空，是否继续开赛？',
+          confirmText: '继续开赛'
+        });
+        if (!proceed) {
+          startingRef.current = false;
+          return;
+        }
+      }
+    } catch (err) {
+      startingRef.current = false;
+      throw err;
     }
 
     const cloudId = snap.cloudId;
@@ -793,6 +812,7 @@ export default function LobbyPage() {
         }
       } finally {
         Taro.hideLoading();
+        startingRef.current = false;
         setStarting(false);
       }
 
@@ -807,6 +827,7 @@ export default function LobbyPage() {
     }
 
     const res = tournamentStore.startTournament();
+    startingRef.current = false;
     if (!res.ok) {
       Taro.showToast({ title: res.error || '无法开赛', icon: 'none' });
       return;

@@ -115,9 +115,11 @@ export function parseTimestampMs(raw: unknown): number {
   }
   const str = String(raw).trim();
   if (!str) return 0;
-  if (/^\d+$/.test(str)) return parseTimestampMs(Number(str));
+  if (/^\d+(?:\.\d+)?$/.test(str)) return parseTimestampMs(Number(str));
   const parsed = Date.parse(str);
-  return Number.isFinite(parsed) ? parsed : 0;
+  if (Number.isFinite(parsed)) return parsed;
+  const safariParsed = Date.parse(str.replace(/-/g, '/'));
+  return Number.isFinite(safariParsed) ? safariParsed : 0;
 }
 
 export function formatRelativeTimeLabel(
@@ -130,6 +132,9 @@ export function formatRelativeTimeLabel(
   }
   const diffMs = nowMs - timestampMs;
   const d = new Date(timestampMs);
+  if (!Number.isFinite(d.getTime())) {
+    return status === 'finished' ? '已完赛' : '近期更新';
+  }
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const dd = String(d.getDate()).padStart(2, '0');
   const hh = String(d.getHours()).padStart(2, '0');

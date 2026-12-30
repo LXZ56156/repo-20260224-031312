@@ -189,7 +189,7 @@ export function computePersonalPerformance(
       const seenOppKeys = new Set<string>();
       for (const oppName of validOpponents) {
         const oppKey = normName(oppName);
-        if (!oppKey || seenOppKeys.has(oppKey)) continue;
+        if (!oppKey || (target && oppKey === target) || seenOppKeys.has(oppKey)) continue;
         seenOppKeys.add(oppKey);
         const cur = rivalMap.get(oppKey) || { name: oppName, games: 0, wins: 0 };
         cur.games += 1;
@@ -210,7 +210,7 @@ export function computePersonalPerformance(
         oppScore,
         win,
         finishedAt: snap.finishedAt,
-        orderKey: snap.finishedAt * 10000 + idx
+        orderKey: idx
       });
     });
 
@@ -225,8 +225,8 @@ export function computePersonalPerformance(
   base.avgPointDiff =
     base.matchesPlayed > 0 ? Number((base.pointDiff / base.matchesPlayed).toFixed(1)) : 0;
 
-  // Newest first
-  records.sort((a, b) => b.orderKey - a.orderKey);
+  // Newest first (avoid finishedAt * 10000 exceeding MAX_SAFE_INTEGER)
+  records.sort((a, b) => b.finishedAt - a.finishedAt || b.orderKey - a.orderKey);
   base.recentMatches = records.map(({ orderKey: _unused, ...rest }) => rest);
 
   // Last 10

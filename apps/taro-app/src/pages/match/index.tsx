@@ -992,8 +992,13 @@ export default function MatchPage() {
     const done = snap.matches.filter((m) => m.status === 'finished').length;
     const allFinished = total > 0 && done === total;
 
-    // 云端局全部场次已完赛时，最后一场 submitScore 已自动在云端完赛，避免再调 finishTournament 报 FINISH_RUNNING_ONLY
-    if (allFinished && Boolean(snap.cloudId)) {
+    // 云端局全部场次已完赛且无待重试失败场次时，最后一场 submitScore 已自动在云端完赛
+    if (
+      allFinished &&
+      Boolean(snap.cloudId) &&
+      failedSyncMatchIdsRef.current.size === 0 &&
+      snap.syncStatus !== 'error'
+    ) {
       tournamentStore.finishTournamentNow();
       tournamentStore.setSyncState('synced', '云端已归档');
       Taro.showToast({ title: '已归档至历史战绩', icon: 'success' });

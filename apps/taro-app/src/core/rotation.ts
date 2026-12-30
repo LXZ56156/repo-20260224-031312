@@ -582,7 +582,7 @@ export function computeStandings(
   }
 
   for (const m of matches) {
-    if (m.status !== 'finished' || m.scoreA === m.scoreB) continue;
+    if (m.status !== 'finished' || !Number.isFinite(m.scoreA) || !Number.isFinite(m.scoreB) || m.scoreA === m.scoreB) continue;
     const aWon = m.scoreA > m.scoreB;
     for (const p of m.teamA) {
       const row = map.get(p.id);
