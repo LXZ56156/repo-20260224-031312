@@ -278,6 +278,12 @@ process.stdin.on("end", () => {
     process.exit(2);
   }
 
+  const remoteRuntime = String(data.Runtime || data.runtime || "").trim();
+  if (/^Nodejs16(?:\.|$)/i.test(remoteRuntime)) {
+    console.error(`ERROR: Deprecated unstable runtime for ${fn}: ${remoteRuntime} (must recreate on Nodejs20.19+)`);
+    process.exit(1);
+  }
+
   const remoteTimeout = data.Timeout ?? data.timeout;
   if (expectedTimeout !== undefined && Number(remoteTimeout) !== Number(expectedTimeout)) {
     console.log(`Waiting for cloud function: ${fn} (timeout=${remoteTimeout ?? "unknown"}, expected=${expectedTimeout})`);
@@ -285,7 +291,8 @@ process.stdin.on("end", () => {
   }
 
   const timeoutInfo = expectedTimeout === undefined ? "" : `, timeout=${remoteTimeout}`;
-  console.log(`Verified cloud function: ${fn} (${status}/${availableStatus}, installDependency=TRUE${timeoutInfo})`);
+  const runtimeInfo = remoteRuntime ? `, runtime=${remoteRuntime}` : "";
+  console.log(`Verified cloud function: ${fn} (${status}/${availableStatus}, installDependency=TRUE${runtimeInfo}${timeoutInfo})`);
 });
 ' "$CONFIG_FILE")"
     verify_status=$?

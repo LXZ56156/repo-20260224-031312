@@ -5,107 +5,158 @@
   "functions": [
     {
       "name": "manageCoManagers",
+      "runtime": "Nodejs20.19",
+      "timeout": 5,
       "installDependency": true
     },
     {
       "name": "finishTournament",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "getMyTournaments",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "addPlayers",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "cloneTournament",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "createTournament",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "deleteTournament",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "feedbackSubmit",
+      "runtime": "Nodejs20.19",
+      "timeout": 5,
       "installDependency": true
     },
     {
       "name": "generateShareCode",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "getMyPerformanceStats",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "getUserProfile",
+      "runtime": "Nodejs20.19",
+      "timeout": 5,
       "installDependency": true
     },
     {
       "name": "joinTournament",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "login",
+      "runtime": "Nodejs20.19",
+      "timeout": 5,
       "installDependency": true
     },
     {
       "name": "manageActivityId",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "managePairTeams",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "rebuildRankings",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "removePlayer",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "resetTournament",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "saveUserProfile",
+      "runtime": "Nodejs20.19",
+      "timeout": 5,
       "installDependency": true
     },
     {
       "name": "scoreLock",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "setPlayerSquad",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "setReferee",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "startTournament",
+      "runtime": "Nodejs20.19",
       "timeout": 10,
       "installDependency": true
     },
     {
       "name": "submitScore",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "waterSession",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     },
     {
       "name": "updateSettings",
+      "runtime": "Nodejs20.19",
+      "timeout": 10,
       "installDependency": true
     }
   ]
