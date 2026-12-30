@@ -415,6 +415,9 @@ main() {
     for function_name in "${FUNCTIONS[@]}"; do
       deploy_one "$function_name"
     done
+    if [ "$VERIFY_DEPLOY" = true ]; then
+      node "$SCRIPT_DIR/check-cloud-live.mjs" --skip-invoke --log-window 5m
+    fi
     echo "All configured cloud functions deployed successfully."
     exit 0
   fi
