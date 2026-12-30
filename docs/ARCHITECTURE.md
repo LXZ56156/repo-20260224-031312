@@ -19,21 +19,23 @@ src/
 │   ├── tournamentList.ts   # 首页「我的赛事」状态计数、筛选与排序
 │   └── cloudNormalizer.ts  # CloudBase 原始摘要/完整文档容错归一化（防 NaN、兼容单打与历史比分/时间戳格式）
 ├── store/          # 零 @tarojs/taro 双端响应式状态仓（useSyncExternalStore + wx/localStorage 守卫）
-│   ├── tournamentStore.ts  # 当前/历史球局状态机、固搭互换、云端水合与防抖持久化（WeApp 零 Mock 泄漏）
-│   ├── profileStore.ts     # 当前用户球友名片/openid/pendingSync 状态与旧 key 无损迁移
+│   ├── tournamentStore.ts  # 当前/历史球局状态机、v6 全量历史幂等迁移（上限 100 条配额自适应裁剪）、flushPersist() 与 getLastStorageError()
+│   ├── profileStore.ts     # 当前用户球友名片/openid/pendingSync、切号重置（setOpenId/hydrateFromCloud）与 getLastStorageError()
 │   └── tabBarStore.ts      # 常驻保活 3-Tab 选中态与切换过渡同步
 ├── platform/       # 端能力适配层（唯一允许集中封装 Taro/Cloud/Canvas API 的层级）
-│   ├── cloud.ts            # CloudBase 幂等桥接、错误脱敏、超时重试、login/头像换链与 waterSession 协作
-│   ├── clipboard.ts        # 跨端复制 + 微信隐私 104 拒签引导
-│   ├── windowMetrics.ts    # 统一安全窗口/胶囊尺寸获取（仅用 getWindowInfo，零 getSystemInfoSync）
-│   └── posterCanvas.ts     # 双端离屏 750px Apple 瓷釉浅色战报长图渲染与相册 openSetting 闭环
+│   ├── cloud.ts            # CloudBase 幂等桥接、错误脱敏、超时重试、10 页历史拉取/分页接口、头像换链与 waterSession 协作
+│   ├── clipboard.ts        # 跨端复制（H5 Clipboard API + iOS Safari setSelectionRange 降级）+ 微信隐私 104 拒签引导
+│   ├── windowMetrics.ts    # 统一安全窗口/胶囊尺寸（仅用 getWindowInfo/getDeviceInfo，零 getSystemInfoSync，区分真机 H5 与低端安卓）
+│   └── posterCanvas.ts     # 双端离屏 750px Apple 瓷釉战报长图（WeApp 隐藏 2D Canvas 兜底 + iOS/微信 H5 长按提示 + 相册 openSetting）
 ├── components/     # 跨端共享组件
-│   ├── ui/                 # 11 大 Design System 原语库（含纯 View AppButton、PillTag、ModalSheet、PlayerAvatar）
-│   ├── FloatingTabBar.tsx  # 常驻保活 3-Tab iOS 26 液态玻璃悬浮药丸 Dock（含底边护裙）
-│   ├── SafeNavBar.tsx      # 双端胶囊安全区导航栏（Weapp 动态读取系统胶囊，H5 1:1 模拟）
-│   ├── GenderBadge.tsx     # 性别徽章（纯几何圆点 + 文字双编码）
+│   ├── ui/                 # Design System 原语库（纯 View AppButton、PillTag、兄弟解耦 ModalSheet、Intl.Segmenter PlayerAvatar 等）
+│   ├── ErrorBoundary.tsx   # 根级与局部错误边界（Apple 瓷釉错态卡片 +「重试加载 / 返回首页」恢复操作）
+│   ├── FloatingTabBar.tsx  # 常驻保活 3-Tab 液态玻璃悬浮药丸 Dock（按 Tab 保存/恢复滚动高度 + 四段底边护裙）
+│   ├── SafeNavBar.tsx      # 双端胶囊安全区导航栏（320px 标题防截断、真机 H5 轻量顶栏、44px 返回热区）
+│   ├── GenderBadge.tsx     # 性别徽章（纯几何圆点 + 文字双编码，交互态外扩 44px 触控热区）
 │   └── SyncStatusBadge.tsx # 乐观云同步状态指示（正常态极简圆点，异常态展开重试胶囊）
-├── app.css         # 瓷釉浅色表面类、液态玻璃 Dock、.ios-glass-subbar 与 .input-shell（零 @media/@supports 后置规则）
+├── app.css         # 瓷釉浅色表面类、液态玻璃 Dock、低端安卓实底类与 .input-shell（零 @media/@supports 与 H5 选择器）
+├── index.html      # H5 宿主壳（承载 @media reduced-motion、@supports 降级、taro-*-core 及 .taro_page 零 transform 偏移规则）
 └── pages/          # 9 个业务页面（3-Tab 首页/发起/我的 + lobby / match / aa-calc / water / history-detail / share-entry）
 ```
 
@@ -57,7 +59,7 @@ v7 前端直接复用根目录既有 CloudBase 云函数（环境 `cloud1-1ghmqj
 | `cloudFinishTournament` / `cloudDeleteTournament` | `finishTournament` / `deleteTournament` | 本地归档快照 / 删除并持久化 |
 | `cloudRemovePlayer` / `cloudSetPlayerSquad` / `cloudManagePairTeams` / `cloudUpdateSettings` | `removePlayer` / `setPlayerSquad`（4 并发差量分批）/ `managePairTeams`（固搭换位同步）/ `updateSettings` | 本地实时更新名单、分队、固搭与赛制 |
 
-> **SWR 秒开缓存策略（非 H5 真机）**：`home`（`badminton_v7_home_cloud_cache_v1`）与 `stats`（`badminton_v7_stats_history_cache_v1`）按 `openid` 隔离持久化最近一次真实云端快照，冷启动 0ms 瞬出真实数据并后台静默刷新；清理本地缓存时一并清除。
+> **SWR 秒开缓存策略（非 H5 真机）**：`home`（`badminton_v7_home_cloud_cache_v1:<openid>`）与 `stats`（`badminton_v7_stats_history_cache_v1:<openid>`）严格按非空 `openid` 隔离读写（空 `openid` 不读写共享缓存，防止换号串号），冷启动 0ms 瞬出真实数据并后台静默刷新；「清理本地缓存」全量清扫 `home` / `stats` / `water` / `launch` 非核心缓存键，严格保留登录态、个人名片与进行中球局。
 
 ## 3. 架构红线（由 `pnpm arch:check` Rules A-K 自动强制）
 1. **Rule A–E**：`src/core/*` 与 `src/store/*` 严禁 `@tarojs/taro`；全仓禁 `: any` / `as any` 与生产 `console.log`；路由跳转 100% 命中 `src/app.config.ts`；`pages/match` 保留 `<CustomWrapper>`。
