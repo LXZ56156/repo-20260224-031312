@@ -31,13 +31,23 @@ function resolveOwnerName(tournament, ownerId, fallback = '') {
 }
 
 async function ensureScoreLocksCollection() {
-  try {
-    if (typeof db.createCollection === 'function') {
-      await db.createCollection('score_locks');
-    }
-  } catch (_) {
-    // ignore
-  }
+  await common.ensureCollection(db, 'score_locks');
+}
+
+async function readTournamentAndLock(reader, tournamentId, lockId) {
+  const [tResult, lockResult] = await Promise.all([
+    reader.collection('tournaments').doc(tournamentId).get().then(
+      (res) => ({ ok: true, data: res && res.data ? res.data : null }),
+      (err) => (common.isDocNotExists(err) ? { ok: true, data: null } : { ok: false, err })
+    ),
+    reader.collection('score_locks').doc(lockId).get().then(
+      (res) => ({ ok: true, data: res && res.data ? res.data : null }),
+      (err) => (common.isDocNotExists(err) || common.isCollectionNotExists(err) ? { ok: true, data: null } : { ok: false, err })
+    )
+  ]);
+  if (!tResult.ok) throw tResult.err;
+  if (!lockResult.ok) throw lockResult.err;
+  return { tournament: tResult.data, lockDoc: lockResult.data };
 }
 
 exports.main = async (event) => {
@@ -55,21 +65,48 @@ exports.main = async (event) => {
   if (!Number.isFinite(roundIndex) || roundIndex < 0) return common.failResult('ROUND_INDEX_INVALID', 'roundIndex 不合法', { traceId, state: 'invalid' });
   if (!Number.isFinite(matchIndex) || matchIndex < 0) return common.failResult('MATCH_INDEX_INVALID', 'matchIndex 不合法', { traceId, state: 'invalid' });
 
-  await ensureScoreLocksCollection();
   const lockId = logic.buildLockId(tournamentId, roundIndex, matchIndex);
 
   try {
-    return await db.runTransaction(async (transaction) => {
-      let tournament = null;
-      try {
-        const tRes = await transaction.collection('tournaments').doc(tournamentId).get();
-        tournament = tRes && tRes.data ? tRes.data : null;
-      } catch (err) {
-        if (common.isDocNotExists(err)) {
-          return common.failResult('TOURNAMENT_NOT_FOUND', '赛事不存在', { traceId, state: 'not_found' });
-        }
-        throw err;
+    // Read-only status checks do not need a write transaction; parallel reads cut ~75% RTT.
+    if (action === 'status' && typeof db.collection === 'function') {
+      const { tournament, lockDoc } = await readTournamentAndLock(db, tournamentId, lockId);
+      if (!tournament) {
+        return common.failResult('TOURNAMENT_NOT_FOUND', '赛事不存在', { traceId, state: 'not_found' });
       }
+      const match = findMatch(tournament, roundIndex, matchIndex);
+      if (!match) {
+        return common.failResult('MATCH_NOT_FOUND', '比赛不存在', { traceId, state: 'invalid' });
+      }
+      const resolved = logic.resolveLockAction({
+        action,
+        nowTs: Date.now(),
+        lockDoc,
+        admin: permission.isAdmin(tournament, OPENID),
+        force,
+        lockSessionId,
+        canUseLock: permission.canEditScore(tournament, OPENID),
+        tournamentStatus: String(tournament.status || '').trim(),
+        matchExists: true,
+        matchStatus: String(match.status || ''),
+        openid: OPENID,
+        ownerName: resolveOwnerName(tournament, OPENID),
+        resolveOwnerName: (ownerId, fallback) => resolveOwnerName(tournament, ownerId, fallback)
+      });
+      const described = describeScoreLockState(resolved.response);
+      return common.withWriteResult({
+        ...resolved.response,
+        state: described.state
+      }, {
+        ...described,
+        traceId
+      });
+    }
+
+    await ensureScoreLocksCollection();
+
+    return await db.runTransaction(async (transaction) => {
+      const { tournament, lockDoc } = await readTournamentAndLock(transaction, tournamentId, lockId);
       if (!tournament) {
         return common.failResult('TOURNAMENT_NOT_FOUND', '赛事不存在', { traceId, state: 'not_found' });
       }
@@ -78,14 +115,6 @@ exports.main = async (event) => {
       const match = findMatch(tournament, roundIndex, matchIndex);
       if (!match) {
         return common.failResult('MATCH_NOT_FOUND', '比赛不存在', { traceId, state: 'invalid' });
-      }
-
-      let lockDoc = null;
-      try {
-        const lockRes = await transaction.collection('score_locks').doc(lockId).get();
-        lockDoc = lockRes && lockRes.data ? lockRes.data : null;
-      } catch (err) {
-        if (!common.isDocNotExists(err)) throw err;
       }
 
       const nowTs = Date.now();

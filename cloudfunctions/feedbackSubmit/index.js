@@ -9,13 +9,7 @@ function sanitizeText(v, max = 500) {
 }
 
 async function ensureCollection(name) {
-  try {
-    if (typeof db.createCollection === 'function') {
-      await db.createCollection(name);
-    }
-  } catch (_) {
-    // ignore
-  }
+  await common.ensureCollection(db, name);
 }
 
 exports.main = async (event) => {
@@ -33,9 +27,13 @@ exports.main = async (event) => {
     });
   }
 
-  await ensureCollection('feedbacks');
   if (clientRequestId) {
-    await common.ensureCollection(db, common.CLIENT_REQUEST_LOG_COLLECTION);
+    await Promise.all([
+      ensureCollection('feedbacks'),
+      common.ensureCollection(db, common.CLIENT_REQUEST_LOG_COLLECTION)
+    ]);
+  } else {
+    await ensureCollection('feedbacks');
   }
   const now = Date.now();
   const nowDate = db.serverDate();

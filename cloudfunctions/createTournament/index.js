@@ -5,11 +5,7 @@ const common = require('./lib/common');
 const modeHelper = require('./lib/mode');
 
 async function ensureTournamentsCollection() {
-  try {
-    if (typeof db.createCollection === 'function') {
-      await db.createCollection('tournaments');
-    }
-  } catch (_) {}
+  await common.ensureCollection(db, 'tournaments');
 }
 
 function intOr(v, d, maxV) {
@@ -74,9 +70,13 @@ exports.main = async (event) => {
     });
   }
 
-  await ensureTournamentsCollection();
   if (clientRequestId) {
-    await common.ensureCollection(db, common.CLIENT_REQUEST_LOG_COLLECTION);
+    await Promise.all([
+      ensureTournamentsCollection(),
+      common.ensureCollection(db, common.CLIENT_REQUEST_LOG_COLLECTION)
+    ]);
+  } else {
+    await ensureTournamentsCollection();
   }
 
   const requestLogOptions = {

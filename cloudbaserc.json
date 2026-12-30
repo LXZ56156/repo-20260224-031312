@@ -19,12 +19,14 @@
       "name": "getMyTournaments",
       "runtime": "Nodejs20.19",
       "timeout": 10,
+      "memorySize": 512,
       "installDependency": true
     },
     {
       "name": "addPlayers",
       "runtime": "Nodejs20.19",
       "timeout": 10,
+      "memorySize": 512,
       "installDependency": true
     },
     {
@@ -37,6 +39,7 @@
       "name": "createTournament",
       "runtime": "Nodejs20.19",
       "timeout": 10,
+      "memorySize": 512,
       "installDependency": true
     },
     {
@@ -67,6 +70,7 @@
       "name": "getUserProfile",
       "runtime": "Nodejs20.19",
       "timeout": 5,
+      "memorySize": 512,
       "installDependency": true
     },
     {
@@ -79,6 +83,7 @@
       "name": "login",
       "runtime": "Nodejs20.19",
       "timeout": 5,
+      "memorySize": 512,
       "installDependency": true
     },
     {
@@ -121,6 +126,7 @@
       "name": "scoreLock",
       "runtime": "Nodejs20.19",
       "timeout": 10,
+      "memorySize": 512,
       "installDependency": true
     },
     {
@@ -139,12 +145,14 @@
       "name": "startTournament",
       "runtime": "Nodejs20.19",
       "timeout": 10,
+      "memorySize": 512,
       "installDependency": true
     },
     {
       "name": "submitScore",
       "runtime": "Nodejs20.19",
       "timeout": 10,
+      "memorySize": 512,
       "installDependency": true
     },
     {

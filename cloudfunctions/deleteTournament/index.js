@@ -8,13 +8,7 @@ const shareActivity = require('./lib/share-activity');
 const DELETE_REQUEST_LOG_COLLECTION = 'delete_tournament_requests';
 
 async function ensureCollection(name) {
-  try {
-    if (typeof db.createCollection === 'function') {
-      await db.createCollection(name);
-    }
-  } catch (_) {
-    // ignore
-  }
+  await common.ensureCollection(db, name);
 }
 
 async function findDeleteRequestLog(tournamentId, operatorOpenId, clientRequestId) {

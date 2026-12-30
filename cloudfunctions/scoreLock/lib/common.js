@@ -98,12 +98,30 @@ function failResult(code = 'OP_FAILED', message = '操作失败', extra = {}) {
   return withWriteResult({ ...extra, ok: false }, { ok: false, code, message });
 }
 
+const ensuredCollectionsByDb = new WeakMap();
+
 async function ensureCollection(db, name) {
-  if (!db || typeof db.createCollection !== 'function') return;
+  const collectionName = String(name || '').trim();
+  if (!db || !collectionName || typeof db.createCollection !== 'function') return;
+  let ensured = ensuredCollectionsByDb.get(db);
+  if (ensured && ensured.has(collectionName)) return;
   try {
-    await db.createCollection(String(name || '').trim());
-  } catch (_) {
-    // ignore
+    await db.createCollection(collectionName);
+    if (!ensured) {
+      ensured = new Set();
+      ensuredCollectionsByDb.set(db, ensured);
+    }
+    ensured.add(collectionName);
+  } catch (err) {
+    const msg = errMsg(err).toLowerCase();
+    const isTransient = msg.includes('timeout') || msg.includes('timed out') || msg.includes('econnreset') || msg.includes('etimedout') || msg.includes('network');
+    if (!isTransient) {
+      if (!ensured) {
+        ensured = new Set();
+        ensuredCollectionsByDb.set(db, ensured);
+      }
+      ensured.add(collectionName);
+    }
   }
 }
 
