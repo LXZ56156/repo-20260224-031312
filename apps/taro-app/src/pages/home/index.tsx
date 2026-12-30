@@ -770,6 +770,8 @@ export default function HomePage() {
           >
             <Input
               value={inviteInput}
+              maxlength={500}
+              confirmType='done'
               cursorSpacing={96}
               onInput={(e) => {
                 setInviteInput(e.detail.value);

@@ -350,7 +350,9 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
                     <Input
                       value={title}
                       maxlength={24}
-                      cursorSpacing={96}
+                      confirmType='done'
+                      cursorSpacing={132}
+                      placeholderStyle='color:#9CA3AF;font-weight:400;'
                       onInput={(e) => setTitle(e.detail.value)}
                       placeholder='赛事名称（选填）'
                       className='w-full h-full text-right text-[13px] text-court-ink'

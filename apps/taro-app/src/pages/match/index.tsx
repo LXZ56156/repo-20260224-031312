@@ -379,11 +379,16 @@ const MatchScoreCard = memo(function MatchScoreCard({
               <View className='h-[44px] rounded-control bg-white border border-black/[0.06] px-2 flex items-center'>
                 <Input
                   type='number'
+                  confirmType='done'
                   value={draftA}
                   maxlength={2}
                   cursorSpacing={96}
                   placeholderStyle='color:#9CA3AF;font-weight:400;'
-                  onInput={(e) => setDraftA(e.detail.value.replace(/[^\d]/g, ''))}
+                  onInput={(e) => {
+                    const clean = e.detail.value.replace(/[^\d]/g, '');
+                    setDraftA(clean);
+                    return clean;
+                  }}
                   className='w-full h-full text-center text-[22px] font-black text-court-ink tabular-nums'
                 />
               </View>
@@ -391,11 +396,16 @@ const MatchScoreCard = memo(function MatchScoreCard({
               <View className='h-[44px] rounded-control bg-white border border-black/[0.06] px-2 flex items-center'>
                 <Input
                   type='number'
+                  confirmType='done'
                   value={draftB}
                   maxlength={2}
                   cursorSpacing={96}
                   placeholderStyle='color:#9CA3AF;font-weight:400;'
-                  onInput={(e) => setDraftB(e.detail.value.replace(/[^\d]/g, ''))}
+                  onInput={(e) => {
+                    const clean = e.detail.value.replace(/[^\d]/g, '');
+                    setDraftB(clean);
+                    return clean;
+                  }}
                   className='w-full h-full text-center text-[22px] font-black text-court-ink tabular-nums'
                 />
               </View>
@@ -1229,8 +1239,10 @@ export default function MatchPage() {
             {/* 本轮轮空提示条 */}
             {roundBenchPlayers.length > 0 && activeBenchRound !== null && (
               <View className='px-3.5 py-2 rounded-full bg-white/85 border border-court-line/70 flex items-center gap-2'>
-                <Users size={13} color='#6B7280' strokeWidth={2} />
-                <Text className='text-[12px] font-semibold text-court-body truncate'>
+                <View className='flex-shrink-0 flex items-center'>
+                  <Users size={13} color='#6B7280' strokeWidth={2} />
+                </View>
+                <Text className='text-[12px] font-semibold text-court-body truncate min-w-0 flex-1'>
                   {typeof roundFilter === 'number' ? `第${activeBenchRound}轮轮空` : '本轮轮空'}：
                   {roundBenchPlayers.map((p) => p.name).join('、')}
                 </Text>

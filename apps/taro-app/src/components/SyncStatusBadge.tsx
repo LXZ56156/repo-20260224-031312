@@ -33,10 +33,10 @@ export function SyncStatusBadge({ status, message }: SyncStatusBadgeProps) {
 
   return (
     <View
-      className={`inline-flex items-center gap-1.5 h-[24px] px-2.5 rounded-full border text-[11px] font-semibold flex-shrink-0 ${wrapCls}`}
+      className={`inline-flex items-center gap-1.5 h-[24px] px-2.5 max-w-[160px] rounded-full border text-[11px] font-semibold flex-shrink-0 ${wrapCls}`}
     >
       <View className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${dotCls}`} />
-      <Text className='leading-none whitespace-nowrap'>{label}</Text>
+      <Text className='leading-none whitespace-nowrap truncate min-w-0'>{label}</Text>
     </View>
   );
 }

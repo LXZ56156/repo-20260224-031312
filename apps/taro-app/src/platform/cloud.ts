@@ -309,8 +309,7 @@ async function callCloudFunction<T>(
   };
 
   const canRetry =
-    options?.retryOnNetworkError ??
-    (READONLY_FUNCTIONS.has(name) || Boolean(clientRequestId));
+    options?.retryOnNetworkError ?? READONLY_FUNCTIONS.has(name);
   const maxAttempts = canRetry ? 2 : 1;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -881,19 +880,22 @@ export async function fetchCompletedTournamentById(
   id: string
 ): Promise<CompletedTournamentSnapshot | null> {
   const cleanId = String(id || '').trim();
-  if (!isH5Preview() && cleanId) {
+  if (!cleanId) return null;
+  if (!isH5Preview()) {
     try {
       const rawDoc = await getCloudDocById(cleanId);
       if (rawDoc) {
         const snap = normalizeCloudDocToCompletedSnapshot(rawDoc);
         if (snap) return snap;
       }
-    } catch {
-      // fall through to history lookup
+    } catch (err) {
+      lastCloudFetchError = sanitizeCloudError(
+        extractRawErrorMessage(err),
+        '获取战绩详情失败，请检查网络后重试'
+      );
     }
   }
   const all = await fetchCompletedHistory();
-  if (!cleanId) return all[0] || null;
   return all.find((item) => item.id === cleanId) || null;
 }
 

@@ -11,7 +11,7 @@ export interface PosterRenderResult {
 export interface PosterSaveResult {
   ok: boolean;
   reason?: string;
-  code?: 'PRIVACY_DENIED' | 'AUTH_DENIED' | 'FAILED';
+  code?: 'PRIVACY_DENIED' | 'AUTH_DENIED' | 'CANCELLED' | 'FAILED';
 }
 
 interface PosterGradient {
@@ -120,11 +120,11 @@ function drawElevatedCard(
 
 function truncateText(ctx: PosterCanvasContext, text: string, maxWidth: number): string {
   if (ctx.measureText(text).width <= maxWidth) return text;
-  let out = text;
-  while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) {
-    out = out.slice(0, -1);
+  const chars = Array.from(text);
+  while (chars.length > 1 && ctx.measureText(`${chars.join('')}…`).width > maxWidth) {
+    chars.pop();
   }
-  return `${out}…`;
+  return `${chars.join('')}…`;
 }
 
 function drawPosterToContext(
@@ -133,8 +133,7 @@ function drawPosterToContext(
   height: number,
   data: TournamentPosterData
 ): void {
-  const fontSans =
-    '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
+  const fontSans = '"PingFang SC", "Microsoft YaHei", sans-serif';
 
   // Apple 瓷釉浅色底板
   ctx.fillStyle = '#F3F4F6';
@@ -448,6 +447,13 @@ export async function savePosterImage(
     return { ok: true };
   } catch (err) {
     const { errMsg, errno } = extractWeappError(err);
+    if (/cancel/i.test(errMsg)) {
+      return {
+        ok: false,
+        reason: '已取消保存',
+        code: 'CANCELLED'
+      };
+    }
     if (errno === 104 || /privacy/i.test(errMsg)) {
       return {
         ok: false,

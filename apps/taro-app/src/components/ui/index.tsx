@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Image, Text, View } from '@tarojs/components';
 import { Trophy, X } from 'lucide-react-taro';
 
@@ -69,7 +69,7 @@ export function AppButton({
       {loading && (
         <View className='w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent spin-icon flex-shrink-0' />
       )}
-      <Text className='leading-none truncate tabular-nums'>{children}</Text>
+      <Text className='leading-none truncate tabular-nums min-w-0 max-w-full'>{children}</Text>
     </View>
   );
 }
@@ -445,9 +445,13 @@ export function PlayerAvatar({
   size = 'sm',
   avatarUrl
 }: PlayerAvatarProps) {
-  const initial = (name || '球').trim().slice(0, 1);
+  const [imgFailed, setImgFailed] = useState(false);
+  const initial = Array.from((name || '球').trim())[0] || '球';
   const cleanAvatarUrl = String(avatarUrl || '').trim();
-  const hasHttpAvatar = /^https?:\/\//i.test(cleanAvatarUrl);
+  const hasHttpAvatar = /^https?:\/\//i.test(cleanAvatarUrl) && !imgFailed;
+  useEffect(() => {
+    setImgFailed(false);
+  }, [cleanAvatarUrl]);
   const ringCls =
     gender === 'female'
       ? 'bg-rose-50 text-accent-rose'
@@ -469,6 +473,7 @@ export function PlayerAvatar({
         <Image
           src={cleanAvatarUrl}
           mode='aspectFill'
+          onError={() => setImgFailed(true)}
           className='w-full h-full rounded-full'
         />
       ) : (

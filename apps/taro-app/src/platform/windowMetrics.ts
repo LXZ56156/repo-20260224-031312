@@ -46,9 +46,9 @@ export function getSafeWindowMetrics(): SafeWindowMetrics {
   try {
     const win =
       typeof Taro.getWindowInfo === 'function' ? Taro.getWindowInfo() : null;
-    const statusBarHeight =
-      typeof win?.statusBarHeight === 'number' && Number.isFinite(win.statusBarHeight) && win.statusBarHeight > 0
-        ? Math.max(20, Math.round(win.statusBarHeight))
+    const rawStatusBarHeight =
+      typeof win?.statusBarHeight === 'number' && Number.isFinite(win.statusBarHeight) && win.statusBarHeight >= 0
+        ? Math.round(win.statusBarHeight)
         : FALLBACK_METRICS.statusBarHeight;
     const windowWidth =
       typeof win?.windowWidth === 'number' && Number.isFinite(win.windowWidth) && win.windowWidth > 0
@@ -69,29 +69,31 @@ export function getSafeWindowMetrics(): SafeWindowMetrics {
       typeof menu.height === 'number' &&
       menu.height > 0 &&
       typeof menu.top === 'number' &&
-      menu.top >= statusBarHeight &&
+      menu.top >= 0 &&
       typeof menu.left === 'number' &&
       menu.left > 0
     ) {
-      const gap = menu.top - statusBarHeight;
+      const effectiveStatusBar = Math.min(rawStatusBarHeight, menu.top);
+      const gap = Math.min(20, Math.max(4, menu.top - effectiveStatusBar));
       const navBarHeight = Math.max(40, Math.round(menu.height + gap * 2));
-      const rightSafePadding = Math.max(96, Math.ceil(windowWidth - menu.left + 8));
+      const rightSafePadding = Math.min(140, Math.max(96, Math.ceil(windowWidth - menu.left + 8)));
       return {
-        statusBarHeight,
+        statusBarHeight: effectiveStatusBar,
         windowWidth,
         windowHeight,
         navBarHeight,
-        totalTopHeight: statusBarHeight + navBarHeight,
+        totalTopHeight: effectiveStatusBar + navBarHeight,
         rightSafePadding
       };
     }
 
+    const fallbackStatusBar = rawStatusBarHeight > 0 ? rawStatusBarHeight : FALLBACK_METRICS.statusBarHeight;
     return {
-      statusBarHeight,
+      statusBarHeight: fallbackStatusBar,
       windowWidth,
       windowHeight,
       navBarHeight: FALLBACK_METRICS.navBarHeight,
-      totalTopHeight: statusBarHeight + FALLBACK_METRICS.navBarHeight,
+      totalTopHeight: fallbackStatusBar + FALLBACK_METRICS.navBarHeight,
       rightSafePadding: FALLBACK_METRICS.rightSafePadding
     };
   } catch {

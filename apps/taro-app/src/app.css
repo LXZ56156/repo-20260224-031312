@@ -29,6 +29,12 @@ image,
   box-sizing: border-box;
 }
 
+custom-wrapper,
+taro-custom-wrapper-core {
+  display: block;
+  width: 100%;
+}
+
 .border {
   border-style: solid;
 }

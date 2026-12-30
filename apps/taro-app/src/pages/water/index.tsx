@@ -893,8 +893,8 @@ export default function WaterPage() {
                 <>
                   <Button
                     openType='share'
-                    className='!m-0 !p-0 !bg-transparent !border-0 after:!border-0'
-                    style={{ background: 'transparent', lineHeight: 'normal' }}
+                    className='!m-0 !p-0 !w-auto !bg-transparent !border-0 after:!border-0'
+                    style={{ background: 'transparent', lineHeight: 'normal', width: 'auto' }}
                   >
                     <View className='inline-flex items-center justify-center gap-1 h-[28px] px-3 rounded-full bg-brand-500 text-white text-[12px] font-semibold'>
                       <Share2 size={11} color='#FFFFFF' strokeWidth={2.2} />

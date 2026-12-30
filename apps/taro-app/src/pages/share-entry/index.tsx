@@ -325,7 +325,7 @@ export default function ShareEntryPage() {
                     return (
                       <View
                         key={player.id}
-                        className='inline-flex items-center gap-1.5 pl-1 pr-2.5 h-[32px] rounded-full bg-white shadow-card'
+                        className='inline-flex items-center gap-1.5 pl-1 pr-2.5 h-[32px] max-w-full rounded-full bg-white shadow-card'
                       >
                         <PlayerAvatar
                           name={player.name}
@@ -333,7 +333,7 @@ export default function ShareEntryPage() {
                           size='xs'
                           avatarUrl={avatarUrl}
                         />
-                        <Text className='text-[12px] font-semibold text-court-ink leading-none whitespace-nowrap'>
+                        <Text className='text-[12px] font-semibold text-court-ink leading-none whitespace-nowrap truncate min-w-0'>
                           {player.name}
                         </Text>
                       </View>

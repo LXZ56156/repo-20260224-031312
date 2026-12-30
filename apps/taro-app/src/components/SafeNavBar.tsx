@@ -22,6 +22,15 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
   const metrics = useMemo(() => getSafeWindowMetrics(), []);
 
   const handleBack = () => {
+    try {
+      if (Taro.getCurrentPages().length <= 1) {
+        Taro.reLaunch({ url: '/pages/home/index' });
+        return;
+      }
+    } catch {
+      Taro.reLaunch({ url: '/pages/home/index' });
+      return;
+    }
     Taro.navigateBack().catch(() => {
       Taro.reLaunch({ url: '/pages/home/index' });
     });

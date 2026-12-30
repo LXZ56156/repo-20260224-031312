@@ -31,7 +31,14 @@ import { buildShareReportText, tournamentStore } from '@/store/tournamentStore';
 export default function HistoryDetailPage() {
   const router = useRouter();
   const h5 = isH5Preview();
-  const rawId = router.params?.id ? decodeURIComponent(router.params.id) : '';
+  const rawId = (() => {
+    if (!router.params?.id) return '';
+    try {
+      return decodeURIComponent(String(router.params.id)).trim();
+    } catch {
+      return String(router.params.id).trim();
+    }
+  })();
   const [snap, setSnap] = useState<CompletedTournamentSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -619,7 +626,7 @@ export default function HistoryDetailPage() {
                                 aWin ? 'font-bold text-court-ink' : 'font-medium text-court-muted'
                               }`}
                             >
-                              {m.teamA[0].name}
+                              {m.teamA?.[0]?.name || '待定'}
                             </Text>
                             {m.teamA[1]?.name && (
                               <Text
@@ -656,7 +663,7 @@ export default function HistoryDetailPage() {
                                 bWin ? 'font-bold text-court-ink' : 'font-medium text-court-muted'
                               }`}
                             >
-                              {m.teamB[0].name}
+                              {m.teamB?.[0]?.name || '待定'}
                             </Text>
                             {m.teamB[1]?.name && (
                               <Text

@@ -1167,7 +1167,8 @@ export default function LobbyPage() {
             <View className='input-shell p-3'>
               <Textarea
                 value={rawText}
-                cursorSpacing={96}
+                disableDefaultPadding
+                cursorSpacing={136}
                 placeholderStyle='color:#9CA3AF;font-weight:400;'
                 onInput={(e) => setRawText(e.detail.value)}
                 placeholder='粘贴微信群接龙名单'
@@ -1331,7 +1332,7 @@ export default function LobbyPage() {
                         avatarUrl={resolvedAvatar}
                       />
                       <View className='min-w-0 flex-1 flex flex-col gap-0.5'>
-                        <Text className='block text-[15px] font-bold text-court-ink leading-snug'>
+                        <Text className='block text-[15px] font-bold text-court-ink leading-snug truncate'>
                           {p.name}
                         </Text>
                         <Text className='block text-[11px] font-medium text-court-muted tabular-nums'>

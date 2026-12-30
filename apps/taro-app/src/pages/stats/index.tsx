@@ -194,7 +194,7 @@ export function StatsTabView({
       if (remoteRes.ok && remoteRes.data?.profile?.nickName) {
         profileStore.hydrateFromCloud(remoteRes.data.profile);
         if (!manualPickedRef.current) {
-          setSelectedPlayer(remoteRes.data.profile.nickName);
+          setSelectedPlayer(profileStore.getState().nickName || remoteRes.data.profile.nickName);
         }
       } else {
         const firstPlayer = list[0]?.players[0]?.name;
@@ -437,7 +437,8 @@ export function StatsTabView({
   const isViewingSelf = useMemo(() => {
     const myNick = myNickName.toLowerCase();
     const cur = String(selectedPlayer || '').trim().toLowerCase();
-    if (!cur || !myNick) return true;
+    if (!cur) return true;
+    if (!myNick) return false;
     return cur === myNick;
   }, [selectedPlayer, myNickName]);
 

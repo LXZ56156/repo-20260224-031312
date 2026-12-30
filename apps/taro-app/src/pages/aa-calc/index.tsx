@@ -63,9 +63,14 @@ function toParticipants(
 export default function AACalcPage() {
   const router = useRouter();
   const tournament = useActiveTournament();
-  const historyId = router.params?.historyId
-    ? decodeURIComponent(String(router.params.historyId)).trim()
-    : '';
+  const historyId = (() => {
+    if (!router.params?.historyId) return '';
+    try {
+      return decodeURIComponent(String(router.params.historyId)).trim();
+    } catch {
+      return String(router.params.historyId).trim();
+    }
+  })();
 
   const initialSource = useMemo(() => {
     if (historyId) {
@@ -502,6 +507,8 @@ export default function AACalcPage() {
                   </Text>
                   <Input
                     type='digit'
+                    maxlength={10}
+                    cursorSpacing={96}
                     value={f.val}
                     placeholder='0.00'
                     placeholderStyle='color:#9CA3AF;font-weight:400;'
@@ -568,7 +575,7 @@ export default function AACalcPage() {
                     size='sm'
                     tone='brand'
                     active={courtFee === v}
-                    className='w-full px-1 text-[11px]'
+                    className='w-full !px-1 !text-[11px]'
                     onClick={() => {
                       userEditedRef.current = true;
                       setCourtFee(v);
@@ -591,7 +598,7 @@ export default function AACalcPage() {
                     size='sm'
                     tone='brand'
                     active={shuttleFee === preset.value}
-                    className='w-full px-1 text-[11px]'
+                    className='w-full !px-1 !text-[11px]'
                     onClick={() => {
                       userEditedRef.current = true;
                       setShuttleFee(preset.value);
