@@ -2,22 +2,26 @@
 
 - **活跃分支**：`v7/taro4`（工作树 `D:\projects\badminton-miniapp\worktrees\v7-taro4`）
 - **线上基线**：`main` 严格锁定 `702625a`（`6.1.2-702625a`，2026-09-14 发布），禁止触碰
-- **当前阶段**：**Milestone 31 已封板（`0c028c0` → `21587d4`）—— 全量渲染审计 Backlog 闭环 + 15 态 WeApp 原生真渲染零报错复审 + iOS 真机预览已推送**
+- **当前阶段**：**Milestone 31 彻底封板（`0c028c0` → `0c5b118`）—— 全量渲染审计 Backlog + 复检 14 项尾单全部闭环 + 双端实拍零报错通过**
+  - **M31 复检尾单 14 项清零（`0c5b118`，2026-12-30）**：
+    1. **WeApp 原生实拍闭环（3 项）**：`history-detail` 查无历史球局对齐 `share-entry` 的 `hero-dark` 居中错/空态卡片（图标 + 主副文案 +「重新加载 / 返回首页」）；`lobby` 状态胶囊与同步状态收敛至顶部眉栏、标题全宽排布，彻底消除 393px 单字孤行；清全量缓存后单独复测 `pages/launch/index`（`redirectTo` 3.32s）与 `pages/match/index`（`redirectTo` 3.31s），零阻塞、`exceptions=0, consoleErrors=0`。
+    2. **H5 视觉与极端窄屏回归清零（3 项）**：`launch` 顶部双快捷卡重构为顶行图标+右上角 `↗`、底行标题副标题独占，收紧纵向间距后 `393×852` 展开「更多设置」主钮仍一屏完整露出，`320×568` 预设胶囊与「更多设置」零重叠；`home` 列表卡片重构为双行布局（次行全宽模式/人数/局数+右对齐精简时间），`360px` 与 WeApp 真渲染下零截断。
+    3. **并发与逻辑回归清零（8 项）**：`water` 拆分 `roomEpochRef` 与 `fetchSeqRef` 避免 8s 轮询吞掉在途写回调，新增 `flushingPendingRef` 互斥锁、逐条推进 `pendingOps` 并全链路透传 `clientRequestId: opId`，`addPlayer` 仅在解析到非空 `syncedRealId` 后出队重写；`match` 回滚比分同步清理 `unsyncedScoreMatchIdsRef` 并改用稳定键 `` `${tournament.id}_${m.id}` ``；`FloatingTabBar` 切 Tab 取消旧 rAF/timer 并加 `switchSeqRef` 防快切串台；`history-detail` WeApp 兜底 2D `<Canvas>` 放宽至 `1700px` 覆盖 12 行战报最大高度 `1558px`；`tournamentStore` `loadCompletedHistory()` 配额裁剪落盘后返回实际持久化切片并补齐 Vitest 回归用例。
   - **M31（`0c028c0`，全量 `RENDER_AUDIT_BACKLOG.md` 审美/交互/逻辑/跨端闭环，2026-12-30）**：
     1. **核心纯逻辑与状态仓加固（111/111 Vitest 通过）**：修复 `cloudNormalizer` 旧版 `tp_0` 冲突、`cloudRoundIndex` 映射与未完赛比分误判；`shareInvite` 放宽至 64 位支持 36 位 UUID；`routeFallback` 拦截无效 `scene` 查询串；`waterCalc` 按 `id` 归并防同名自转账与有效笔数统计；`performanceStats` 优先按稳定 `id` 聚合并双向排除本人；`aaCalc` 整数权重基消除 `0.03` 元尾差、垫付人唯一守恒并排除免单人；`rosterImport` 过滤请假/手机号/日期/群公告、括号感知切分与 Emoji 安全截断；`rotation` 补全小队失衡/固搭奇数轮空评估、8 人 2 场混双/超 7 轮寻优与续排自动偏移；`posterModel` 0 局不颁奖与并列名次；`scheduleFairness` 0 场返「待排阵」并纳入连打/固搭维度；`profileStore` `hydrateFromCloud` 切号重置；`tournamentStore` 幂等合并 v6 全部历史 key、100 条容量自适应裁剪、`flushPersist()` 刷盘与 `getLastStorageError()` 配额反馈。
     2. **跨端桥接与公共 UI 原语升级**：`ModalSheet` 遮罩 `catchMove` 与内容卡片兄弟解耦（解除 WeApp 吞滚动）+ H5 body 引用计数锁滚 + `position='top'` 软键盘避让；`FloatingTabBar` 3-Tab 保活各自保存并恢复滚动位置；`SafeNavBar` 320px 标题自适应防截断 + 真机移动 H5 轻量顶栏 + `44px` 返回热区；`GenderBadge` 交互态透明外扩热区；根组件包裹 `ErrorBoundary` 并内置「重试加载 / 返回首页」；`posterCanvas` 新增 WeApp 隐藏 `<Canvas type="2d">` 兜底、iOS/微信 H5 长按保存提示、空 `rows` 占位与 1–2 人/并列领奖台；`clipboard` 升级 iOS Safari `setSelectionRange` 降级；`cloud` 历史拉取扩至 10 页并导出 `fetchMyTournamentsPaged`；`app.css`/`index.html` 新增低端安卓 `.no-glass-fallback` 实底兜底、消除 H5 `.taro_page` 过渡 `transform` 偏移并彻底清零 `dist/weapp/app-origin.wxss` 中的 H5 `taro-*-core` 选择器。
     3. **9 页极端视口（320/360/393/430）审美、触控手感与并发闭环**：`home` SWR 失败轻提示、360px 筛选条零吞字、320px 双按钮防截断、列表时间独立不截断、Tab 0 切回刷新与 44px 删除热区；`launch` 360px 预设单行、展开「更多设置」一屏完整露主钮、320px `SegmentTabs` 自适应与建局清空草稿；`share-entry` `cloud://` 头像换链、消除冷启动骨架闪烁与跳转失败复位锁；`lobby` 直达骨架防旧局闪现、非 `draft` 全面锁定、删人/改性别/换队串行入队防“诈尸”、全宽单行副标题无寡字；`match` 完赛/速结云端失败回滚、`finishingRef` 前置、`finished` 禁用加赛、「换搭档」卡片内预览确认+一键撤销、切局状态重置与 `useDidShow` 保护本地未同步比分；`water` 拆分 `requestSeqRef` + `PendingWaterOp` 离线队列合并重试、防重锁、窄屏换行与 24 人定高内滚；`aa-calc` 320px 与 `99999.99` 大额零截断、名单双层结构 + 44px 删除热区、`historyId` 骨架；`stats` 反馈贴顶避让软键盘、全量清理非核心缓存、独立路由 `useDidShow` 刷新与 `useRef` 锁；`history-detail` 隐藏 Canvas 兜底、自适应战报弹窗高度、`<3` 人/并列/空榜单领奖台与全站单位文案统一。
   - **生产云函数事故根治、提速与 5 分钟告警门禁（`7076420` → `f789f12`，2026-12-30）**：
     - 全量 **26/26 云函数**升级锁定 `Nodejs20.19`/`Nodejs18.15`（0 残留 `Nodejs16`，彻底根治 `443` 冷启动崩溃）；`ensureCollection` 容器级 `WeakMap` 缓存同步 26 函数；`scoreLock` 并行读快速路径 + 核心 8 函数升配 `512MB`；上线 CLS 5 分钟级 `443/433` 微信+邮件告警与 `npm run check:cloud:live` 部署后只读烟测硬门禁。
-- **最新自动化门禁与实拍结果（全绿）**：
-  - `arch:check`：66 个 TS/TSX 文件、9 个注册页面、39 条路由链接，**Rules A–K 全部 11 条硬门禁 0 违规**
+- **最新自动化门禁与实拍结果（全绿，对应 `0c5b118`）**：
+  - `arch:check`：66 个 TS/TSX 文件、9 个注册页面、40 条路由链接，**Rules A–K 全部 11 条硬门禁 0 违规**
   - `typecheck`：`tsc --noEmit` **0 错误**
-  - `test`：Vitest 18 个测试文件，**111/111 通过**
+  - `test`：Vitest 18 个测试文件，**111/111 通过**（含 `tournamentStore` 迁移配额裁剪返回值回归单测）
   - 双端生产构建：`build:h5` 与 `build:weapp` 均 0 错误通过（`app-origin.wxss` 实测保留 `-webkit-backdrop-filter`、零 `@media`/`@supports`、零 `taro-*-core`）
   - `e2e:smoke`：Playwright **10/10 端到端链路通过，0 运行时错误**
-  - `visual:audit`：**14/14 常规视口全通过**（`393×852` & `430×932`，0px 横向溢出、0 胶囊重叠，视觉基线已同步锁定），叠加 **13 态极端视口/深度交互实拍**（`320×568` / `360×800` / `393×852`）多模态审图 0 瑕疵
+  - `visual:audit`：**14/14 常规视口全通过**（`393×852` & `430×932`，0px 横向溢出、0 胶囊重叠，视觉基线已同步锁定 `diff=0%`），叠加极端视口巡检（`320×568` / `360×800` / `393×852` 展开更多设置与历史空态，6/6 态 `overflowPx=0, clipped=[]`）多模态审图 0 瑕疵
   - 根目录 `npm run check`：**3/3 全通过**（`water-v2-cloud-bootstrap` + `deprecated-wx-api` + `check-cloud-common` 234 文件 0 差异）
-  - 微信开发者工具原生真渲染实拍：**15/15 态全页面 + 真实云端战报弹窗实拍通过，`exceptions=0, consoleErrors=0`**，多模态复审 0 瑕疵，并已清全量缓存直推 iOS 真机预览
+  - 微信开发者工具原生真渲染实拍：在 M31 15 态巡检基础上，针对 `0c5b118` 补测 5 态关键页（`home` / `history-detail` 空态 / `lobby` 393px / `launch` `redirectTo` / `match` `redirectTo`），**全部通过，`exceptions=0, consoleErrors=0`**，多模态复审 0 瑕疵
   - 生产云函数实测 `npm run check:cloud:live`：**26/26 Active（0 个 `Nodejs16`）、26/26 只读烟测通过、近 10m CLS 0 个 `443/433` 异常**；云函数单测 **81/81 通过**
 
 ## 历史里程碑摘要
@@ -29,10 +33,10 @@
 
 ## 当前验收状态与新会话交接（Next Steps）
 1. **已交付就绪**：
-   - **M31 全量渲染审计 Backlog 闭环**已合入 `origin/v7/taro4`（`21587d4`），7 步 `npm run verify`（111/111 单测 / 10/10 E2E / 14/14 常规视觉基线）、根目录 `npm run check`、15 态微信开发者工具原生真渲染实拍（`exceptions=0, consoleErrors=0`）全绿，最新预览版已直推 iOS 真机。
+   - **M31 全量渲染审计 Backlog + 复检 14 项尾单**已全部闭环并合入 `origin/v7/taro4`（`0c5b118`），7 步 `npm run verify`（111/111 单测 / 10/10 E2E / 14/14 常规视觉基线 `diff=0%`）、根目录 `npm run check`、H5 极端视口与微信开发者工具原生真渲染复测（`exceptions=0, consoleErrors=0`）全绿。
    - **26/26 CloudBase 生产云函数**均为 `Active`（`Nodejs20.19`/`Nodejs18.15`，0 残留 `Nodejs16`），已接入 5 分钟级 CLS `443/433` 告警与 `npm run check:cloud:live`。
 2. **上线提审前最后 2 项人工确认**：
-   - ① 在手机微信完成最新 M31 预览版真机手感点检（首页 127 场秒开与 3-Tab 各自记滚、`launch` 10 秒快建与展开更多设置、`match` 单行记分卡/换搭档预览确认与撤销、`water` 离线队列与协作状态、`aa-calc` 双层名单与大额排版、`stats` 软键盘避让与清缓存、`history-detail` 战报长图导出/发好友）；
+   - ① 若需在手机微信复验 `0c5b118` 最新改版，授权后执行清全量缓存直推 iOS 真机预览（点检 `home` 双行卡片、`launch` 顶部快捷卡与展开更多设置、`lobby` 全宽标题、`history-detail` 空态卡片与 1700px 兜底战报、`water` 离线队列与 `match` 录分回滚）；
    - ② 登录微信公众平台 `mp.weixin.qq.com` 确认《用户隐私保护指引》包含「剪切板 / 相册（仅写入）/ 昵称头像性别」，即可上传体验版并提交微信审核（提审/发布须当轮显式授权）。
 3. **关键微信工程红线（详阅 `DESIGN_SYSTEM.md` §5 与 `ACCEPTANCE_PLAYBOOK.md` §3–4）**：
    - `project.config.json` 保持 `"es6": false, "enhance": false`；

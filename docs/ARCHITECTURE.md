@@ -30,7 +30,7 @@ src/
 ├── components/     # 跨端共享组件
 │   ├── ui/                 # Design System 原语库（纯 View AppButton、PillTag、兄弟解耦 ModalSheet、Intl.Segmenter PlayerAvatar 等）
 │   ├── ErrorBoundary.tsx   # 根级与局部错误边界（Apple 瓷釉错态卡片 +「重试加载 / 返回首页」恢复操作）
-│   ├── FloatingTabBar.tsx  # 常驻保活 3-Tab 液态玻璃悬浮药丸 Dock（按 Tab 保存/恢复滚动高度 + 四段底边护裙）
+│   ├── FloatingTabBar.tsx  # 常驻保活 3-Tab 液态玻璃悬浮药丸 Dock（按 Tab 保存/恢复滚动高度 + switchSeqRef 防快切串台 + 四段底边护裙）
 │   ├── SafeNavBar.tsx      # 双端胶囊安全区导航栏（320px 标题防截断、真机 H5 轻量顶栏、44px 返回热区）
 │   ├── GenderBadge.tsx     # 性别徽章（纯几何圆点 + 文字双编码，交互态外扩 44px 触控热区）
 │   └── SyncStatusBadge.tsx # 乐观云同步状态指示（正常态极简圆点，异常态展开重试胶囊）
@@ -55,7 +55,7 @@ v7 前端直接复用根目录既有 CloudBase 云函数（环境 `cloud1-1ghmqj
 | `cloudGetUserProfile` / `cloudSaveUserProfile` | `getUserProfile` / `saveUserProfile`（传空不覆盖旧头像） | 本地 `profileStore` 持久化 |
 | `cloudUploadAvatar` / `cloudResolveAvatarUrls` | CloudBase Storage + `getTempFileURL`（30min 缓存） | H5 优雅降级首字圆标 |
 | `cloudGenerateShareCode` / `cloudJoinTournament` | `generateShareCode`（落 `pages/share-entry/index`） / `joinTournament`（内联名片先云端成功再落盘） | 本地生成 `【羽球局:#<id>】` 并支持受邀确认页直达入局 |
-| `cloudWaterSession` / `cloudFeedbackSubmit` | `waterSession`（V1/V2 多人云打水协作）/ `feedbackSubmit` | 离线或 H5 自动降级本地打水账本 |
+| `cloudWaterSession` / `cloudFeedbackSubmit` | `waterSession`（V1/V2 多人云打水协作，读写序号解耦 + `flushingPendingRef` 互斥 + `clientRequestId: opId` 幂等重放）/ `feedbackSubmit` | 离线或 H5 自动降级本地打水账本 |
 | `cloudFinishTournament` / `cloudDeleteTournament` | `finishTournament` / `deleteTournament` | 本地归档快照 / 删除并持久化 |
 | `cloudRemovePlayer` / `cloudSetPlayerSquad` / `cloudManagePairTeams` / `cloudUpdateSettings` | `removePlayer` / `setPlayerSquad`（4 并发差量分批）/ `managePairTeams`（固搭换位同步）/ `updateSettings` | 本地实时更新名单、分队、固搭与赛制 |
 
