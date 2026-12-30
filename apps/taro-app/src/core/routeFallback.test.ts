@@ -64,6 +64,9 @@ describe('routeFallback', () => {
         'sc_qr_02'
       );
       expect(extractShareTournamentId({ scene: 'raw_scene_id_99' })).toBe('raw_scene_id_99');
+      expect(extractShareTournamentId({ scene: encodeURIComponent('id=undefined') })).toBe('');
+      expect(extractShareTournamentId({ scene: 'tid=null&from=poster' })).toBe('');
+      expect(extractShareTournamentId({ scene: 'from=poster&foo=bar' })).toBe('');
       expect(extractShareTournamentId({ id: 12345 })).toBe('12345');
       expect(extractShareTournamentId(undefined)).toBe('');
       expect(extractShareTournamentId({})).toBe('');

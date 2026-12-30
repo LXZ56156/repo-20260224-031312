@@ -7,6 +7,47 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2310B96B'/></svg>">
   <title>羽球轮转助手</title>
   <style>
+    /* H5 专属 Taro Web Components 盒模型与表单修正（避免污染微信小程序 app-origin.wxss） */
+    taro-custom-wrapper-core {
+      display: block;
+      width: 100%;
+    }
+    taro-textarea-core {
+      display: block;
+      overflow: hidden;
+    }
+    taro-textarea-core textarea,
+    taro-textarea-core .taro-textarea {
+      width: 100% !important;
+      height: 100% !important;
+      min-height: 0 !important;
+      resize: none !important;
+      background: transparent !important;
+      border: none !important;
+      outline: none !important;
+      font-family: inherit !important;
+      font-size: inherit !important;
+      line-height: inherit !important;
+      color: inherit !important;
+    }
+    taro-input-core {
+      display: flex;
+      align-items: center;
+    }
+    taro-input-core .weui-input {
+      width: 100%;
+      height: 100%;
+      line-height: normal;
+      text-align: inherit;
+    }
+    /* 消除 Taro H5 路由过渡期间 .taro_page 施加横向 transform 导致的 position:fixed 偏移与横向溢出 */
+    .taro_router,
+    .taro_page {
+      transform: none !important;
+      -webkit-transform: none !important;
+      animation-name: none !important;
+      overflow-x: clip;
+    }
     @media (prefers-reduced-motion: reduce) {
       .reveal, .score-bump, .live-dot, .sheet-up, .modal-fade-in, .podium-rise-1, .podium-rise-2, .podium-rise-3, .skeleton-shimmer, .liquid-lens-morph, .liquid-lens-sheen-run { animation: none !important; }
       .app-btn, .tap-card, .tap-pill, .seg-indicator, .hero-progress-fill, .liquid-lens-track, .liquid-dock-icon-wrap, .liquid-dock-label { transition: none !important; }

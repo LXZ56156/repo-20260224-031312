@@ -131,18 +131,27 @@ function readPersistedProfile(): StoredUserProfile {
   }
 }
 
+let lastStorageError: string | null = null;
+
 function writePersistedProfile(profile: StoredUserProfile): void {
   try {
     const g = globalThis as unknown as { localStorage?: StorageLike; wx?: WxLike };
     const serialized = JSON.stringify(profile);
     if (g.wx && typeof g.wx.setStorageSync === 'function') {
       g.wx.setStorageSync(PROFILE_STORAGE_KEY, serialized);
+      lastStorageError = null;
     } else if (g.localStorage && typeof g.localStorage.setItem === 'function') {
       g.localStorage.setItem(PROFILE_STORAGE_KEY, serialized);
+      lastStorageError = null;
     }
-  } catch {
-    // ignore storage quota errors
+  } catch (err) {
+    lastStorageError =
+      err instanceof Error && err.message ? err.message : String(err || 'storage_write_failed');
   }
+}
+
+export function getLastStorageError(): string | null {
+  return lastStorageError;
 }
 
 let state: StoredUserProfile = readPersistedProfile();
@@ -193,6 +202,9 @@ export const profileStore = {
       listeners.delete(listener);
     };
   },
+  getLastStorageError(): string | null {
+    return lastStorageError;
+  },
   getOpenId(): string {
     return String(state.openid || '').trim();
   },
@@ -242,8 +254,34 @@ export const profileStore = {
   ): void {
     if (!remote) return;
     const remoteOpenId = typeof remote.openid === 'string' ? remote.openid.trim() : '';
-    const mergedOpenId = remoteOpenId || state.openid || '';
     const remoteAvatar = normalizeProfileAvatar(remote.avatar);
+
+    // 切换账号：远端 openid 与当前已绑定 openid 不同时，先重置为 DEFAULT_PROFILE 再合并远端数据
+    if (state.openid && remoteOpenId && remoteOpenId !== state.openid) {
+      const normalized = normalizeUserProfile({
+        nickName: remote.nickName,
+        gender: remote.gender,
+        avatar: remote.avatar ?? '',
+        updatedAt: Date.now()
+      });
+      state = normalized.nickName
+        ? {
+            ...normalized,
+            pendingSync: false,
+            openid: remoteOpenId
+          }
+        : {
+            ...DEFAULT_PROFILE,
+            avatar: remoteAvatar,
+            pendingSync: false,
+            openid: remoteOpenId
+          };
+      writePersistedProfile(state);
+      emit();
+      return;
+    }
+
+    const mergedOpenId = remoteOpenId || state.openid || '';
 
     if (state.pendingSync) {
       // 本地存在未同步修改，不覆盖；仅在本地缺昵称或本地缺头像且云端有头像时安全补齐

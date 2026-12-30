@@ -42,4 +42,41 @@ describe('v7 rosterImport (gender-aware WeChat relay parser)', () => {
     expect(cycleGender('female')).toBe('unknown');
     expect(cycleGender('unknown')).toBe('male');
   });
+
+  it('整行跳过请假/鸽了/取消与手机号/日期时间/纯数字/群公告行，保留括号内逗号与 Emoji ID 安全', () => {
+    const messy = [
+      '时间：周六晚 19:00-21:00',
+      '地点：佛山羽协球馆',
+      '场地：3号、4号场',
+      '费用：40元/人',
+      '13812345678',
+      '2026-12-30',
+      '19:00-21:00',
+      '12345',
+      '1. 张三（男，晚到）',
+      '2. 李四 请假',
+      '3. 王五 鸽了',
+      '4. 赵六 取消',
+      '5. 小明 鸽',
+      '6. 林\u200b子轩 男',
+      '7. 林子轩',
+      '8. 🏸🔥飞侠小队冲冲冲'
+    ].join('\n');
+
+    const parsed = parseRosterText(messy);
+    expect(parsed.map((p) => p.name)).toEqual([
+      '张三（晚到）',
+      '林子轩',
+      '林子轩',
+      '🏸🔥飞侠小队冲冲冲'
+    ]);
+    expect(parsed[0].gender).toBe('male');
+    // Zero-width cleaned before deduplication
+    expect(parsed[1].duplicate).toBe(false);
+    expect(parsed[2].duplicate).toBe(true);
+    // Emoji slug uses code points (Array.from) without splitting surrogate pairs
+    const emojiId = parsed[3].id;
+    expect(emojiId).toContain('🏸🔥飞侠小队');
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(emojiId)).toBe(false);
+  });
 });

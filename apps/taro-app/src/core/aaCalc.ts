@@ -88,40 +88,86 @@ export function calculateAA(input: AACalcInput = {}): AACalcResult {
   if (!extra.ok) return { ok: false, error: `杂费${extra.error}` };
 
   const totalCents = court.cents + shuttle.cents + extra.cents;
+  const usedIds = new Set<string>();
+  const makeUniqueId = (rawId: string): string => {
+    if (!usedIds.has(rawId)) {
+      usedIds.add(rawId);
+      return rawId;
+    }
+    let suffix = 2;
+    while (usedIds.has(`${rawId}_${suffix}`)) {
+      suffix += 1;
+    }
+    const unique = `${rawId}_${suffix}`;
+    usedIds.add(unique);
+    return unique;
+  };
+
   const members =
     Array.isArray(input.participants) && input.participants.length > 0
-      ? input.participants.map((p, idx) => ({
-          id: String(p.id || `p_${idx + 1}`),
-          name: String(p.name || '').trim() || `球友${idx + 1}`,
-          gender: p.gender,
-          weight: typeof p.weight === 'number' && Number.isFinite(p.weight) && p.weight >= 0 ? p.weight : 1,
-          adjustCents: typeof p.adjustCents === 'number' && Number.isFinite(p.adjustCents) ? Math.round(p.adjustCents) : 0
-        }))
-      : Array.from({ length: Math.max(0, Math.min(60, Math.floor(Number(input.anonymousCount) || 0))) }, (_, idx) => ({
-          id: `p_${idx + 1}`,
-          name: `球友${idx + 1}`,
-          gender: undefined as 'M' | 'F' | undefined,
-          weight: 1,
-          adjustCents: 0
-        }));
+      ? input.participants.map((p, idx) => {
+          const baseId = String(p.id || '').trim() || `p_${idx + 1}`;
+          return {
+            id: makeUniqueId(baseId),
+            name: String(p.name || '').trim() || `球友${idx + 1}`,
+            gender: p.gender,
+            weight:
+              typeof p.weight === 'number' && Number.isFinite(p.weight) && p.weight >= 0
+                ? p.weight
+                : 1,
+            adjustCents:
+              typeof p.adjustCents === 'number' && Number.isFinite(p.adjustCents)
+                ? Math.round(p.adjustCents)
+                : 0
+          };
+        })
+      : Array.from(
+          { length: Math.max(0, Math.min(60, Math.floor(Number(input.anonymousCount) || 0))) },
+          (_, idx) => ({
+            id: makeUniqueId(`p_${idx + 1}`),
+            name: `球友${idx + 1}`,
+            gender: undefined as 'M' | 'F' | undefined,
+            weight: 1,
+            adjustCents: 0
+          })
+        );
 
   if (members.length === 0) return { ok: false, error: '至少需要 1 位参与成员' };
 
-  const totalWeight = members.reduce((sum, m) => sum + m.weight, 0);
-  if (totalWeight <= 0) return { ok: false, error: '至少有一位成员的分摊权重大于 0' };
+  const WEIGHT_SCALE = 1000;
+  const weightUnits = members.map((m) =>
+    m.weight <= 0 ? 0 : Math.max(1, Math.round(m.weight * WEIGHT_SCALE))
+  );
+  const totalWeightUnits = weightUnits.reduce((sum, w) => sum + w, 0);
+  if (totalWeightUnits <= 0) return { ok: false, error: '至少有一位成员的分摊权重大于 0' };
 
   const totalAdjustCents = members.reduce((sum, m) => sum + m.adjustCents, 0);
   const poolCents = totalCents - totalAdjustCents;
   if (poolCents < 0) return { ok: false, error: '固定调整合计超过总费用，请检查金额' };
 
-  const baseShares = members.map((m) => (m.weight <= 0 ? 0 : Math.floor((poolCents * m.weight) / totalWeight)));
+  const exactRemainders: number[] = [];
+  const baseShares = weightUnits.map((units) => {
+    if (units <= 0) {
+      exactRemainders.push(0);
+      return 0;
+    }
+    const numerator = poolCents * units;
+    const share = Math.floor(numerator / totalWeightUnits);
+    exactRemainders.push(numerator % totalWeightUnits);
+    return share;
+  });
   let remainder = poolCents - baseShares.reduce((sum, v) => sum + v, 0);
 
   const remainderIndices: number[] = [];
-  const positiveIndices = members.map((m, idx) => (m.weight > 0 ? idx : -1)).filter((idx) => idx >= 0);
+  const positiveIndices = weightUnits
+    .map((units, idx) => (units > 0 ? idx : -1))
+    .filter((idx) => idx >= 0);
+  const rankedIndices = [...positiveIndices].sort(
+    (a, b) => exactRemainders[b] - exactRemainders[a] || a - b
+  );
   let cursor = 0;
-  while (remainder > 0 && positiveIndices.length > 0) {
-    const idx = positiveIndices[cursor % positiveIndices.length];
+  while (remainder > 0 && rankedIndices.length > 0) {
+    const idx = rankedIndices[cursor % rankedIndices.length];
     baseShares[idx] += 1;
     remainder -= 1;
     if (!remainderIndices.includes(idx)) remainderIndices.push(idx);
@@ -133,11 +179,14 @@ export function calculateAA(input: AACalcInput = {}): AACalcResult {
     return { ok: false, error: '有成员优惠后应付小于 0 元，请调小减免额度' };
   }
 
-  const resolvedPayerId = members.some((m) => m.id === input.payerId) ? String(input.payerId) : '';
+  const targetPayerId = String(input.payerId || '').trim();
+  const payerIndex = targetPayerId ? members.findIndex((m) => m.id === targetPayerId) : -1;
+  const resolvedPayerId = payerIndex >= 0 ? members[payerIndex].id : '';
   const items: AAParticipantResult[] = members.map((m, idx) => {
     const shareCents = finalShares[idx];
-    const paidCents = resolvedPayerId && m.id === resolvedPayerId ? totalCents : 0;
-    const netCents = resolvedPayerId ? paidCents - shareCents : -shareCents;
+    const isPayer = payerIndex === idx;
+    const paidCents = isPayer ? totalCents : 0;
+    const netCents = payerIndex >= 0 ? paidCents - shareCents : -shareCents;
     return {
       id: m.id,
       name: m.name,
@@ -149,14 +198,15 @@ export function calculateAA(input: AACalcInput = {}): AACalcResult {
       paidCents,
       netCents,
       netText: formatCents(Math.abs(netCents)),
-      isPayer: Boolean(resolvedPayerId && m.id === resolvedPayerId),
+      isPayer,
       gotRemainderCent: remainderIndices.includes(idx)
     };
   });
 
   const shareSumCents = items.reduce((sum, item) => sum + item.shareCents, 0);
-  const netSumCents = resolvedPayerId ? items.reduce((sum, item) => sum + item.netCents, 0) : 0;
-  const payerItem = items.find((item) => item.isPayer) || null;
+  const netSumCents = payerIndex >= 0 ? items.reduce((sum, item) => sum + item.netCents, 0) : 0;
+  const payerItem = payerIndex >= 0 ? items[payerIndex] : null;
+  const effectiveMemberCount = positiveIndices.length;
 
   return {
     ok: true,
@@ -169,11 +219,12 @@ export function calculateAA(input: AACalcInput = {}): AACalcResult {
     shuttleText: formatCents(shuttle.cents),
     extraText: formatCents(extra.cents),
     memberCount: members.length,
-    perPersonApproxText: formatCents(Math.floor(totalCents / members.length)),
+    perPersonApproxText:
+      effectiveMemberCount > 0 ? formatCents(Math.floor(totalCents / effectiveMemberCount)) : '0.00',
     remainderCount: remainderIndices.length,
     remainderRuleText:
       remainderIndices.length > 0
-        ? `尾差 ${formatCents(remainderIndices.length)} 元按名单顺序由前 ${remainderIndices.length} 人各分摊 0.01 元，总额严格守恒`
+        ? `尾差 ${formatCents(remainderIndices.length)} 元按最大余数法由 ${remainderIndices.length} 人各分摊 0.01 元，总额严格守恒`
         : '刚好整除，无尾差',
     payerId: resolvedPayerId,
     payerName: payerItem ? payerItem.name : '',

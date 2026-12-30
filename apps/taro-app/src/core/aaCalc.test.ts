@@ -106,4 +106,55 @@ describe('v7 aaCalc (TypeScript cent-exact engine)', () => {
     expect(text).toContain('陈思琪：¥21.25（调整 -¥5.00）');
     expect(text).toContain('小周：¥21.25（调整 -¥5.00）');
   });
+
+  it('整数权重精确分摊消除浮点 0.03 元尾差并按最大余数法分币', () => {
+    // 0.7 + 0.7 + 0.7 = 2.1000000000000001 in IEEE-754 float
+    const exactDiv = calculateAA({
+      courtFeeYuan: '30',
+      participants: [
+        { id: 'a', name: '甲', weight: 0.7 },
+        { id: 'b', name: '乙', weight: 0.7 },
+        { id: 'c', name: '丙', weight: 0.7 }
+      ]
+    });
+    expect(exactDiv.ok).toBe(true);
+    if (!exactDiv.ok) return;
+    expect(exactDiv.items.map((i) => i.shareCents)).toEqual([1000, 1000, 1000]);
+    expect(exactDiv.remainderCount).toBe(0);
+
+    // Largest remainder: pool = 100 cents, weights 1, 2, 3 (total 6)
+    // exact shares: 16.666..., 33.333..., 50 -> base [16, 33, 50] sum 99, rem 1 -> largest frac rem is idx 0 (4/6 > 2/6 > 0)
+    const largestRem = calculateAA({
+      courtFeeYuan: '1',
+      participants: [
+        { id: 'a', name: '甲', weight: 1 },
+        { id: 'b', name: '乙', weight: 2 },
+        { id: 'c', name: '丙', weight: 3 }
+      ]
+    });
+    expect(largestRem.ok).toBe(true);
+    if (!largestRem.ok) return;
+    expect(largestRem.items.map((i) => i.shareCents)).toEqual([17, 33, 50]);
+    expect(largestRem.shareSumCents).toBe(100);
+  });
+
+  it('重复成员 ID 去重后仅命中唯一垫付人，且 perPersonApproxText 排除免单人', () => {
+    const res = calculateAA({
+      courtFeeYuan: '100',
+      payerId: 'dup',
+      participants: [
+        { id: 'dup', name: '甲', weight: 1 },
+        { id: 'dup', name: '乙', weight: 1 },
+        { id: 'free', name: '免单丙', weight: 0 }
+      ]
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(new Set(res.items.map((i) => i.id)).size).toBe(3);
+    expect(res.items.filter((i) => i.isPayer)).toHaveLength(1);
+    expect(res.netSumCents).toBe(0);
+    expect(res.shareSumCents).toBe(10000);
+    // 100 元由 2 位有效分摊人平摊 -> 人均 50.00（排除免单人）
+    expect(res.perPersonApproxText).toBe('50.00');
+  });
 });

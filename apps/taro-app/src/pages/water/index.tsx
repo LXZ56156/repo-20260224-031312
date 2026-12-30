@@ -26,7 +26,7 @@ import {
 } from '@/components/ui';
 import {
   buildWaterSettlementText,
-  computeWaterBalances,
+  computeWaterBalanceSummary,
   computeWaterSettlementPlan,
   type WaterEntry,
   type WaterPlayer
@@ -130,7 +130,106 @@ interface NormalizedCloudRoom {
   entries: WaterEntryWithCloud[];
 }
 
+type PendingWaterOp =
+  | {
+      opId: string;
+      kind: 'addPlayer';
+      tempPlayerId: string;
+      name: string;
+    }
+  | {
+      opId: string;
+      kind: 'recordGame';
+      tempEntryId: string;
+      winners: string[];
+      losers: string[];
+      stake: number;
+      createdAt: number;
+    }
+  | {
+      opId: string;
+      kind: 'undoEntry';
+      entryId: string;
+      cloudRootEntryId?: string;
+    };
+
 const POLL_INTERVAL_MS = 8000;
+const STANDALONE_WATER_STORAGE_KEY = 'badminton_v7_water_standalone';
+
+function normalizeDisplayName(raw: string | undefined, fallback = '未命名球友'): string {
+  const clean = String(raw || '').trim();
+  return clean || fallback;
+}
+
+function mergeCloudSnapshotWithPending(
+  base: NormalizedCloudRoom,
+  ops: PendingWaterOp[]
+): NormalizedCloudRoom {
+  if (ops.length === 0) return base;
+
+  const players: WaterPlayer[] = base.players.map((p) => ({ ...p }));
+  let entries: WaterEntryWithCloud[] = base.entries.map((e) => ({ ...e }));
+
+  const tempIdToName = new Map<string, string>();
+  const nameLowerToId = new Map<string, string>();
+  for (const p of players) {
+    const key = p.name.trim().toLowerCase();
+    if (key && !nameLowerToId.has(key)) {
+      nameLowerToId.set(key, p.id);
+    }
+  }
+
+  for (const op of ops) {
+    if (op.kind === 'addPlayer') {
+      const cleanName = normalizeDisplayName(op.name);
+      const lower = cleanName.toLowerCase();
+      tempIdToName.set(op.tempPlayerId, cleanName);
+      if (!nameLowerToId.has(lower)) {
+        players.push({ id: op.tempPlayerId, name: cleanName });
+        nameLowerToId.set(lower, op.tempPlayerId);
+      }
+    }
+  }
+
+  const resolvePlayerId = (id: string): string => {
+    const tempName = tempIdToName.get(id);
+    if (tempName) {
+      const mapped = nameLowerToId.get(tempName.toLowerCase());
+      if (mapped) return mapped;
+    }
+    return id;
+  };
+
+  for (const op of ops) {
+    if (op.kind === 'recordGame') {
+      if (!entries.some((e) => e.id === op.tempEntryId)) {
+        entries = [
+          {
+            id: op.tempEntryId,
+            winners: op.winners.map(resolvePlayerId),
+            losers: op.losers.map(resolvePlayerId),
+            stake: op.stake,
+            note: '离线暂存',
+            createdAt: op.createdAt
+          },
+          ...entries
+        ];
+      }
+    } else if (op.kind === 'undoEntry') {
+      entries = entries.filter(
+        (e) =>
+          e.id !== op.entryId &&
+          !(op.cloudRootEntryId && e.cloudRootEntryId === op.cloudRootEntryId)
+      );
+    }
+  }
+
+  return {
+    ...base,
+    players,
+    entries
+  };
+}
 
 function createInitialH5Entries(basePlayers: WaterPlayer[], h5: boolean): WaterEntry[] {
   if (!h5 || basePlayers.length < 4) return [];
@@ -302,13 +401,29 @@ export default function WaterPage() {
   );
 
   const basePlayers: WaterPlayer[] = useMemo(
-    () => tournament.players.map((p) => ({ id: p.id, name: p.name })),
+    () =>
+      tournament.players.map((p) => ({
+        id: p.id,
+        name: normalizeDisplayName(p.name)
+      })),
     [tournament.players]
   );
 
-  const storageKey = `badminton_v7_water_${tournament.id}`;
+  const storageKey = useMemo(() => {
+    const tid = String(tournament.id || '').trim();
+    return tid ? `badminton_v7_water_${tid}` : STANDALONE_WATER_STORAGE_KEY;
+  }, [tournament.id]);
+
   const loadedKeyRef = useRef(storageKey);
-  const seqRef = useRef(0);
+  const localIdSeqRef = useRef(0);
+  const requestSeqRef = useRef(0);
+  const recordingRef = useRef(false);
+  const undoingRef = useRef(false);
+  const addingPlayerRef = useRef(false);
+  const hasShownOnceRef = useRef(false);
+  const cloudRoomIdRef = useRef('');
+  const cloudBaseRef = useRef<NormalizedCloudRoom | null>(null);
+  const pendingOpsRef = useRef<PendingWaterOp[]>([]);
 
   const initialState = useMemo(
     () => loadWaterStateForKey(storageKey, basePlayers, h5),
@@ -325,6 +440,7 @@ export default function WaterPage() {
   const [cloudVersion, setCloudVersion] = useState<number>(0);
   const [cloudPlayers, setCloudPlayers] = useState<WaterPlayer[]>([]);
   const [cloudBusy, setCloudBusy] = useState<boolean>(false);
+  const [pendingOps, setPendingOps] = useState<PendingWaterOp[]>([]);
   const [isPageVisible, setIsPageVisible] = useState<boolean>(true);
   const [ledgerDrawerOpen, setLedgerDrawerOpen] = useState<boolean>(false);
   const [ledgers, setLedgers] = useState<CloudLedgerSummary[]>([]);
@@ -337,8 +453,9 @@ export default function WaterPage() {
   const [conflictHint, setConflictHint] = useState('');
   const conflictTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useDidShow(() => setIsPageVisible(true));
-  useDidHide(() => setIsPageVisible(false));
+  useEffect(() => {
+    cloudRoomIdRef.current = cloudRoomId;
+  }, [cloudRoomId]);
 
   useEffect(() => {
     return () => {
@@ -346,56 +463,287 @@ export default function WaterPage() {
     };
   }, []);
 
-  const applyCloudSnapshot = useCallback((snapshot: NormalizedCloudRoom) => {
-    setCloudRoomId(snapshot.roomId);
-    setCloudMode(snapshot.mode);
-    setCloudTitle(snapshot.title);
-    setCloudRoundId(snapshot.roundId);
-    setCloudVersion(snapshot.version);
-    setCloudPlayers(snapshot.players);
-    setEntries(snapshot.entries);
-  }, []);
+  const updatePendingOps = useCallback(
+    (updater: (prev: PendingWaterOp[]) => PendingWaterOp[]) => {
+      const next = updater(pendingOpsRef.current);
+      pendingOpsRef.current = next;
+      setPendingOps(next);
+      return next;
+    },
+    []
+  );
+
+  const applyCloudSnapshot = useCallback(
+    (snapshot: NormalizedCloudRoom, opsOverride?: PendingWaterOp[]) => {
+      cloudBaseRef.current = snapshot;
+      const ops = opsOverride ?? pendingOpsRef.current;
+      const merged = mergeCloudSnapshotWithPending(snapshot, ops);
+
+      setCloudRoomId(merged.roomId);
+      setCloudMode(merged.mode);
+      setCloudTitle(merged.title);
+      setCloudRoundId(merged.roundId);
+      setCloudVersion(merged.version);
+      setCloudPlayers(merged.players);
+      setEntries(merged.entries);
+
+      // 刷新名单后自动清理已不在最新名单内的 winners / losers 失效 ID
+      const validIds = new Set(merged.players.map((p) => p.id));
+      setWinners((prev) => {
+        const filtered = prev.filter((id) => validIds.has(id));
+        return filtered.length === prev.length ? prev : filtered;
+      });
+      setLosers((prev) => {
+        const filtered = prev.filter((id) => validIds.has(id));
+        return filtered.length === prev.length ? prev : filtered;
+      });
+    },
+    []
+  );
+
+  const fetchRawCloudRoom = useCallback(
+    async (
+      cleanId: string
+    ): Promise<{ snapshot: NormalizedCloudRoom | null; error?: string }> => {
+      const v2Res = await cloudWaterSession<CloudWaterPayload>('get', {
+        apiVersion: 2,
+        roomId: cleanId
+      });
+      if (v2Res.ok) {
+        const parsed = normalizeCloudRoomPayload(v2Res.data, cleanId);
+        if (parsed) return { snapshot: parsed };
+      }
+      const v1Res = await cloudWaterSession<CloudWaterPayload>('get', {
+        sessionId: cleanId
+      });
+      if (v1Res.ok) {
+        const parsed = normalizeCloudRoomPayload(v1Res.data, cleanId);
+        if (parsed) return { snapshot: parsed };
+      }
+      return {
+        snapshot: null,
+        error: v2Res.error || v1Res.error
+      };
+    },
+    []
+  );
 
   const fetchCloudRoom = useCallback(
     async (roomId: string, silent = false): Promise<boolean> => {
       const cleanId = String(roomId || '').trim();
       if (!cleanId || h5) return false;
+      const reqSeq = ++requestSeqRef.current;
       if (!silent) setCloudBusy(true);
       try {
-        const v2Res = await cloudWaterSession<CloudWaterPayload>('get', {
-          apiVersion: 2,
-          roomId: cleanId
-        });
-        if (v2Res.ok) {
-          const parsed = normalizeCloudRoomPayload(v2Res.data, cleanId);
-          if (parsed) {
-            applyCloudSnapshot(parsed);
-            return true;
+        const initial = await fetchRawCloudRoom(cleanId);
+        if (reqSeq !== requestSeqRef.current) return false;
+
+        let latestSnapshot = initial.snapshot;
+        if (!latestSnapshot) {
+          if (!silent) {
+            Taro.showToast({
+              title:
+                initial.error ||
+                (pendingOpsRef.current.length > 0
+                  ? '网络仍不可用，离线记录已保留'
+                  : '云端水账暂不可用，请稍后重试'),
+              icon: 'none'
+            });
           }
+          return false;
         }
-        const v1Res = await cloudWaterSession<CloudWaterPayload>('get', {
-          sessionId: cleanId
-        });
-        if (v1Res.ok) {
-          const parsed = normalizeCloudRoomPayload(v1Res.data, cleanId);
-          if (parsed) {
-            applyCloudSnapshot(parsed);
-            return true;
+
+        // 若当前仍处于同一房间且有离线暂存队列，先按序补发，再与云端合并展示
+        const hadPending = pendingOpsRef.current.length > 0;
+        if (hadPending && cloudRoomIdRef.current === cleanId) {
+          let remaining = [...pendingOpsRef.current];
+          const tempIdToName = new Map<string, string>();
+          for (const item of remaining) {
+            if (item.kind === 'addPlayer') {
+              tempIdToName.set(item.tempPlayerId, item.name.trim());
+            }
           }
+
+          let progressed = false;
+          while (remaining.length > 0) {
+            if (reqSeq !== requestSeqRef.current) return false;
+            const op = remaining[0];
+            const nameToRealId = new Map<string, string>();
+            for (const p of latestSnapshot.players) {
+              nameToRealId.set(p.name.trim().toLowerCase(), p.id);
+            }
+
+            if (op.kind === 'addPlayer') {
+              const cleanName = op.name.trim();
+              const rewriteTempId = (
+                list: PendingWaterOp[],
+                realId: string | undefined
+              ): PendingWaterOp[] => {
+                if (!realId) return list;
+                return list.map((nextOp) =>
+                  nextOp.kind === 'recordGame'
+                    ? {
+                        ...nextOp,
+                        winners: nextOp.winners.map((id) =>
+                          id === op.tempPlayerId ? realId : id
+                        ),
+                        losers: nextOp.losers.map((id) =>
+                          id === op.tempPlayerId ? realId : id
+                        )
+                      }
+                    : nextOp
+                );
+              };
+
+              const existingRealId = nameToRealId.get(cleanName.toLowerCase());
+              if (existingRealId) {
+                remaining = rewriteTempId(remaining.slice(1), existingRealId);
+                progressed = true;
+                continue;
+              }
+              const addRes =
+                latestSnapshot.mode === 'v2'
+                  ? await cloudWaterSession<CloudWaterPayload>('addParticipants', {
+                      apiVersion: 2,
+                      roomId: latestSnapshot.roomId,
+                      names: [cleanName],
+                      expectedRoomVersion: latestSnapshot.version
+                    })
+                  : await cloudWaterSession<CloudWaterPayload>('addParticipants', {
+                      sessionId: latestSnapshot.roomId,
+                      names: [cleanName],
+                      expectedVersion: latestSnapshot.version
+                    });
+              if (reqSeq !== requestSeqRef.current) return false;
+              if (!addRes.ok) break;
+              const updated = normalizeCloudRoomPayload(addRes.data, cleanId);
+              if (updated) {
+                latestSnapshot = updated;
+              } else {
+                const refetched = await fetchRawCloudRoom(cleanId);
+                if (reqSeq !== requestSeqRef.current) return false;
+                if (refetched.snapshot) latestSnapshot = refetched.snapshot;
+              }
+              const syncedRealId = latestSnapshot.players.find(
+                (p) => p.name.trim().toLowerCase() === cleanName.toLowerCase()
+              )?.id;
+              remaining = rewriteTempId(remaining.slice(1), syncedRealId);
+              progressed = true;
+            } else if (op.kind === 'recordGame') {
+              const resolveId = (rawId: string): string => {
+                const tempName = tempIdToName.get(rawId);
+                if (tempName) {
+                  return nameToRealId.get(tempName.toLowerCase()) || '';
+                }
+                return latestSnapshot!.players.some((p) => p.id === rawId) ? rawId : '';
+              };
+              const resolvedWinners = op.winners.map(resolveId).filter(Boolean);
+              const resolvedLosers = op.losers.map(resolveId).filter(Boolean);
+              if (
+                resolvedWinners.length !== op.winners.length ||
+                resolvedLosers.length !== op.losers.length
+              ) {
+                // 依赖球友尚未同步成功，暂停本轮后续补发
+                break;
+              }
+              const recRes =
+                latestSnapshot.mode === 'v2' && latestSnapshot.roundId
+                  ? await cloudWaterSession<CloudWaterPayload>('recordGame', {
+                      apiVersion: 2,
+                      roomId: latestSnapshot.roomId,
+                      roundId: latestSnapshot.roundId,
+                      winnerIds: resolvedWinners,
+                      loserIds: resolvedLosers,
+                      unitsPerPlayer: op.stake
+                    })
+                  : await cloudWaterSession<CloudWaterPayload>('recordGame', {
+                      sessionId: latestSnapshot.roomId,
+                      winnerIds: resolvedWinners,
+                      loserIds: resolvedLosers,
+                      unitsPerPlayer: op.stake,
+                      expectedVersion: latestSnapshot.version
+                    });
+              if (reqSeq !== requestSeqRef.current) return false;
+              if (!recRes.ok) break;
+              const refetched = await fetchRawCloudRoom(cleanId);
+              if (reqSeq !== requestSeqRef.current) return false;
+              if (refetched.snapshot) latestSnapshot = refetched.snapshot;
+              remaining = remaining.slice(1);
+              progressed = true;
+            } else if (op.kind === 'undoEntry') {
+              const stillExists = latestSnapshot.entries.some(
+                (e) =>
+                  e.id === op.entryId ||
+                  (op.cloudRootEntryId && e.cloudRootEntryId === op.cloudRootEntryId)
+              );
+              if (!stillExists) {
+                remaining = remaining.slice(1);
+                progressed = true;
+                continue;
+              }
+              const undoRes =
+                latestSnapshot.mode === 'v2' && latestSnapshot.roundId
+                  ? await cloudWaterSession<CloudWaterPayload>('reverseEntry', {
+                      apiVersion: 2,
+                      roomId: latestSnapshot.roomId,
+                      roundId: latestSnapshot.roundId,
+                      rootEntryId: op.cloudRootEntryId || op.entryId,
+                      expectedEntryId: op.entryId
+                    })
+                  : await cloudWaterSession<CloudWaterPayload>('undoLast', {
+                      sessionId: latestSnapshot.roomId,
+                      expectedVersion: latestSnapshot.version
+                    });
+              if (reqSeq !== requestSeqRef.current) return false;
+              if (!undoRes.ok) break;
+              const refetched = await fetchRawCloudRoom(cleanId);
+              if (reqSeq !== requestSeqRef.current) return false;
+              if (refetched.snapshot) latestSnapshot = refetched.snapshot;
+              remaining = remaining.slice(1);
+              progressed = true;
+            }
+          }
+
+          if (reqSeq !== requestSeqRef.current) return false;
+          updatePendingOps(() => remaining);
+          applyCloudSnapshot(latestSnapshot, remaining);
+          if (!silent) {
+            if (remaining.length === 0 && progressed) {
+              Taro.showToast({ title: '离线账目已全部同步', icon: 'success' });
+            } else if (remaining.length > 0) {
+              Taro.showToast({
+                title: `仍有 ${remaining.length} 项待同步，已保留本地`,
+                icon: 'none'
+              });
+            }
+          }
+          return true;
         }
-        if (!silent) {
-          Taro.showToast({
-            title: v2Res.error || v1Res.error || '云端水账暂不可用，已切换单机模式',
-            icon: 'none'
-          });
-        }
-        return false;
+
+        applyCloudSnapshot(latestSnapshot);
+        return true;
       } finally {
-        if (!silent) setCloudBusy(false);
+        if (!silent && reqSeq === requestSeqRef.current) {
+          setCloudBusy(false);
+        }
       }
     },
-    [h5, applyCloudSnapshot]
+    [h5, fetchRawCloudRoom, applyCloudSnapshot, updatePendingOps]
   );
+
+  useDidShow(() => {
+    setIsPageVisible(true);
+    if (!hasShownOnceRef.current) {
+      hasShownOnceRef.current = true;
+      return;
+    }
+    const activeRoomId = cloudRoomIdRef.current;
+    if (!h5 && activeRoomId) {
+      void fetchCloudRoom(activeRoomId, true).catch(() => undefined);
+    }
+  });
+
+  useDidHide(() => setIsPageVisible(false));
 
   useEffect(() => {
     if (!h5 && initialRouteRoomId) {
@@ -469,6 +817,7 @@ export default function WaterPage() {
       return;
     }
     if (cloudBusy) return;
+    const reqSeq = ++requestSeqRef.current;
     setCloudBusy(true);
     try {
       const ownerName = localPlayers[0]?.name || '我';
@@ -476,9 +825,11 @@ export default function WaterPage() {
         apiVersion: 2,
         ownerName
       });
+      if (reqSeq !== requestSeqRef.current) return;
       let snapshot = res.ok ? normalizeCloudRoomPayload(res.data) : null;
       if (!snapshot) {
         res = await cloudWaterSession<CloudWaterPayload>('create', { ownerName });
+        if (reqSeq !== requestSeqRef.current) return;
         snapshot = res.ok ? normalizeCloudRoomPayload(res.data) : null;
       }
       if (!snapshot) {
@@ -509,23 +860,36 @@ export default function WaterPage() {
                 names: missingNames,
                 expectedVersion: snapshot.version
               });
+        if (reqSeq !== requestSeqRef.current) return;
         if (addRes.ok) {
           const updated = normalizeCloudRoomPayload(addRes.data, snapshot.roomId);
           if (updated) snapshot = updated;
         }
       }
 
-      applyCloudSnapshot(snapshot);
+      updatePendingOps(() => []);
+      applyCloudSnapshot(snapshot, []);
       setWinners([]);
       setLosers([]);
+      setConflictHint('');
       setLedgerDrawerOpen(false);
       Taro.showToast({ title: '已开启云端协作，可转发邀球友', icon: 'success' });
     } finally {
-      setCloudBusy(false);
+      if (reqSeq === requestSeqRef.current) {
+        setCloudBusy(false);
+      }
     }
   };
 
   const handleSwitchToLocal = () => {
+    requestSeqRef.current += 1;
+    cloudBaseRef.current = null;
+    updatePendingOps(() => []);
+    if (conflictTimerRef.current) {
+      clearTimeout(conflictTimerRef.current);
+      conflictTimerRef.current = null;
+    }
+    setCloudBusy(false);
     setCloudRoomId('');
     setCloudMode('local');
     setCloudTitle('');
@@ -537,6 +901,8 @@ export default function WaterPage() {
     setExtraPlayers(restored.extraPlayers);
     setWinners([]);
     setLosers([]);
+    setStake(1);
+    setConflictHint('');
     Taro.showToast({ title: '已切回单机记账', icon: 'none' });
   };
 
@@ -577,13 +943,18 @@ export default function WaterPage() {
   };
 
   const handleSelectLedger = async (ledgerId: string) => {
+    requestSeqRef.current += 1;
+    cloudBaseRef.current = null;
+    updatePendingOps(() => []);
     setLedgerDrawerOpen(false);
     setWinners([]);
     setLosers([]);
+    setConflictHint('');
     await fetchCloudRoom(ledgerId, false);
   };
 
   const handleAddWaterPlayer = async () => {
+    if (addingPlayerRef.current) return;
     const clean = newPlayerName.trim();
     if (!clean) return;
     if (
@@ -595,52 +966,74 @@ export default function WaterPage() {
       return;
     }
 
-    if (cloudRoomId && !h5) {
-      const res =
-        cloudMode === 'v2'
-          ? await cloudWaterSession<CloudWaterPayload>('addParticipants', {
-              apiVersion: 2,
-              roomId: cloudRoomId,
-              names: [clean],
-              expectedRoomVersion: cloudVersion
-            })
-          : await cloudWaterSession<CloudWaterPayload>('addParticipants', {
-              sessionId: cloudRoomId,
-              names: [clean],
-              expectedVersion: cloudVersion
-            });
-      if (res.ok) {
-        setNewPlayerName('');
-        const refreshed = await fetchCloudRoom(cloudRoomId, true);
-        if (!refreshed) {
-          const parsed = normalizeCloudRoomPayload(res.data, cloudRoomId);
-          if (parsed) applyCloudSnapshot(parsed);
+    addingPlayerRef.current = true;
+    try {
+      if (cloudRoomId && !h5) {
+        const targetRoomId = cloudRoomId;
+        const reqSeq = requestSeqRef.current;
+        const res =
+          cloudMode === 'v2'
+            ? await cloudWaterSession<CloudWaterPayload>('addParticipants', {
+                apiVersion: 2,
+                roomId: targetRoomId,
+                names: [clean],
+                expectedRoomVersion: cloudVersion
+              })
+            : await cloudWaterSession<CloudWaterPayload>('addParticipants', {
+                sessionId: targetRoomId,
+                names: [clean],
+                expectedVersion: cloudVersion
+              });
+        if (reqSeq !== requestSeqRef.current || cloudRoomIdRef.current !== targetRoomId) {
+          return;
         }
-        Taro.showToast({ title: `已添加 ${clean}`, icon: 'none' });
+        if (res.ok) {
+          setNewPlayerName('');
+          const refreshed = await fetchCloudRoom(targetRoomId, true);
+          if (!refreshed) {
+            const parsed = normalizeCloudRoomPayload(res.data, targetRoomId);
+            if (parsed) applyCloudSnapshot(parsed);
+          }
+          Taro.showToast({ title: `已添加 ${clean}`, icon: 'none' });
+          return;
+        }
+
+        localIdSeqRef.current += 1;
+        const tempPlayerId = `wp_${Date.now()}_${localIdSeqRef.current}`;
+        const op: PendingWaterOp = {
+          opId: `op_${Date.now()}_${localIdSeqRef.current}`,
+          kind: 'addPlayer',
+          tempPlayerId,
+          name: clean
+        };
+        const nextOps = updatePendingOps((prev) => [...prev, op]);
+        if (cloudBaseRef.current) {
+          applyCloudSnapshot(cloudBaseRef.current, nextOps);
+        } else {
+          setCloudPlayers((prev) => [...prev, { id: tempPlayerId, name: clean }]);
+        }
+        setNewPlayerName('');
+        Taro.showToast({ title: '网络波动，已离线暂存球友', icon: 'none' });
         return;
       }
-      seqRef.current += 1;
-      setCloudPlayers((prev) => [
+
+      localIdSeqRef.current += 1;
+      setExtraPlayers((prev) => [
         ...prev,
-        { id: `wp_${Date.now()}_${seqRef.current}`, name: clean }
+        { id: `wp_${Date.now()}_${localIdSeqRef.current}`, name: clean }
       ]);
       setNewPlayerName('');
-      Taro.showToast({ title: '云端同步失败，已暂存本地', icon: 'none' });
-      return;
+    } finally {
+      addingPlayerRef.current = false;
     }
-
-    seqRef.current += 1;
-    setExtraPlayers((prev) => [
-      ...prev,
-      { id: `wp_${Date.now()}_${seqRef.current}`, name: clean }
-    ]);
-    setNewPlayerName('');
   };
 
-  const balances = useMemo(
-    () => computeWaterBalances(players, entries),
+  const balanceSummary = useMemo(
+    () => computeWaterBalanceSummary(players, entries),
     [players, entries]
   );
+
+  const balances = balanceSummary.rows;
 
   const settlementPlan = useMemo(
     () => computeWaterSettlementPlan(balances),
@@ -648,8 +1041,13 @@ export default function WaterPage() {
   );
 
   const nameById = useMemo(
-    () => new Map(players.map((p) => [p.id, p.name])),
+    () => new Map(players.map((p) => [p.id, normalizeDisplayName(p.name)])),
     [players]
+  );
+
+  const formatEntryPlayerName = useCallback(
+    (id: string) => nameById.get(id) || '已移出球友',
+    [nameById]
   );
 
   const togglePick = (id: string, side: 'winner' | 'loser') => {
@@ -714,103 +1112,189 @@ export default function WaterPage() {
   };
 
   const handleRecord = async () => {
+    if (recordingRef.current) return;
     if (winners.length === 0 || losers.length === 0 || winners.length !== losers.length) {
       Taro.showToast({ title: '请各选 1 人或 2 人（1v1 / 2v2）', icon: 'none' });
       return;
     }
 
-    const pickedWinners = [...winners];
-    const pickedLosers = [...losers];
+    recordingRef.current = true;
+    try {
+      const pickedWinners = [...winners];
+      const pickedLosers = [...losers];
 
-    if (cloudRoomId && !h5) {
-      const res =
-        cloudMode === 'v2' && cloudRoundId
-          ? await cloudWaterSession<CloudWaterPayload>('recordGame', {
-              apiVersion: 2,
-              roomId: cloudRoomId,
-              roundId: cloudRoundId,
-              winnerIds: pickedWinners,
-              loserIds: pickedLosers,
-              unitsPerPlayer: stake
-            })
-          : await cloudWaterSession<CloudWaterPayload>('recordGame', {
-              sessionId: cloudRoomId,
-              winnerIds: pickedWinners,
-              loserIds: pickedLosers,
-              unitsPerPlayer: stake,
-              expectedVersion: cloudVersion
-            });
-      if (res.ok) {
-        setWinners([]);
-        setLosers([]);
-        await fetchCloudRoom(cloudRoomId, true);
-        Taro.showToast({ title: `已云端记 +${stake} 瓶`, icon: 'success' });
-        return;
-      }
-      seqRef.current += 1;
-      setEntries((prev) => [
-        {
-          id: `w_${Date.now()}_${seqRef.current}`,
+      if (cloudRoomId && !h5) {
+        const targetRoomId = cloudRoomId;
+        const reqSeq = requestSeqRef.current;
+        const pendingTempPlayerIds = new Set(
+          pendingOpsRef.current
+            .filter((op): op is Extract<PendingWaterOp, { kind: 'addPlayer' }> => op.kind === 'addPlayer')
+            .map((op) => op.tempPlayerId)
+        );
+        const dependsOnPendingPlayer = [...pickedWinners, ...pickedLosers].some((id) =>
+          pendingTempPlayerIds.has(id)
+        );
+
+        let cloudOk = false;
+        if (!dependsOnPendingPlayer) {
+          const res =
+            cloudMode === 'v2' && cloudRoundId
+              ? await cloudWaterSession<CloudWaterPayload>('recordGame', {
+                  apiVersion: 2,
+                  roomId: targetRoomId,
+                  roundId: cloudRoundId,
+                  winnerIds: pickedWinners,
+                  loserIds: pickedLosers,
+                  unitsPerPlayer: stake
+                })
+              : await cloudWaterSession<CloudWaterPayload>('recordGame', {
+                  sessionId: targetRoomId,
+                  winnerIds: pickedWinners,
+                  loserIds: pickedLosers,
+                  unitsPerPlayer: stake,
+                  expectedVersion: cloudVersion
+                });
+          if (reqSeq !== requestSeqRef.current || cloudRoomIdRef.current !== targetRoomId) {
+            return;
+          }
+          cloudOk = Boolean(res.ok);
+        }
+
+        if (cloudOk) {
+          setWinners([]);
+          setLosers([]);
+          setConflictHint('');
+          await fetchCloudRoom(targetRoomId, true);
+          Taro.showToast({ title: `已云端记 +${stake} 瓶`, icon: 'success' });
+          return;
+        }
+
+        localIdSeqRef.current += 1;
+        const now = Date.now();
+        const tempEntryId = `w_${now}_${localIdSeqRef.current}`;
+        const op: PendingWaterOp = {
+          opId: `op_${now}_${localIdSeqRef.current}`,
+          kind: 'recordGame',
+          tempEntryId,
           winners: pickedWinners,
           losers: pickedLosers,
           stake,
-          note: '离线暂存',
+          createdAt: now
+        };
+        const nextOps = updatePendingOps((prev) => [...prev, op]);
+        if (cloudBaseRef.current) {
+          applyCloudSnapshot(cloudBaseRef.current, nextOps);
+        } else {
+          setEntries((prev) => [
+            {
+              id: tempEntryId,
+              winners: pickedWinners,
+              losers: pickedLosers,
+              stake,
+              note: '离线暂存',
+              createdAt: now
+            },
+            ...prev
+          ]);
+        }
+        setWinners([]);
+        setLosers([]);
+        setConflictHint('');
+        Taro.showToast({ title: '网络波动，已离线暂存', icon: 'none' });
+        return;
+      }
+
+      localIdSeqRef.current += 1;
+      setEntries((prev) => [
+        {
+          id: `w_${Date.now()}_${localIdSeqRef.current}`,
+          winners: pickedWinners,
+          losers: pickedLosers,
+          stake,
           createdAt: Date.now()
         },
         ...prev
       ]);
       setWinners([]);
       setLosers([]);
-      Taro.showToast({ title: '网络波动，已暂存本地', icon: 'none' });
-      return;
+      setConflictHint('');
+      Taro.showToast({ title: `已记 +${stake} 瓶`, icon: 'success' });
+    } finally {
+      recordingRef.current = false;
     }
-
-    seqRef.current += 1;
-    setEntries((prev) => [
-      {
-        id: `w_${Date.now()}_${seqRef.current}`,
-        winners: pickedWinners,
-        losers: pickedLosers,
-        stake,
-        createdAt: Date.now()
-      },
-      ...prev
-    ]);
-    setWinners([]);
-    setLosers([]);
-    Taro.showToast({ title: `已记 +${stake} 瓶`, icon: 'success' });
   };
 
   const handleUndo = async () => {
-    if (entries.length === 0) return;
-    const latest = entries[0];
+    if (undoingRef.current || entries.length === 0) return;
+    undoingRef.current = true;
+    try {
+      const latest = entries[0];
 
-    if (cloudRoomId && !h5) {
-      const res =
-        cloudMode === 'v2' && cloudRoundId
-          ? await cloudWaterSession<CloudWaterPayload>('reverseEntry', {
-              apiVersion: 2,
-              roomId: cloudRoomId,
-              roundId: cloudRoundId,
-              rootEntryId: latest.cloudRootEntryId || latest.id,
-              expectedEntryId: latest.id
-            })
-          : await cloudWaterSession<CloudWaterPayload>('undoLast', {
-              sessionId: cloudRoomId,
-              expectedVersion: cloudVersion
-            });
-      if (res.ok) {
-        await fetchCloudRoom(cloudRoomId, true);
-        Taro.showToast({ title: '已撤销上一笔', icon: 'none' });
+      if (cloudRoomId && !h5) {
+        const targetRoomId = cloudRoomId;
+        const reqSeq = requestSeqRef.current;
+
+        // 若撤销的是尚未同步到云端的离线暂存记录，直接从 pending 队列移除即可
+        const pendingRecordMatch = pendingOpsRef.current.find(
+          (op) => op.kind === 'recordGame' && op.tempEntryId === latest.id
+        );
+        if (pendingRecordMatch) {
+          const nextOps = updatePendingOps((prev) =>
+            prev.filter((op) => op.opId !== pendingRecordMatch.opId)
+          );
+          if (cloudBaseRef.current) {
+            applyCloudSnapshot(cloudBaseRef.current, nextOps);
+          } else {
+            setEntries((prev) => prev.filter((item) => item.id !== latest.id));
+          }
+          Taro.showToast({ title: '已撤销离线暂存记录', icon: 'none' });
+          return;
+        }
+
+        const res =
+          cloudMode === 'v2' && cloudRoundId
+            ? await cloudWaterSession<CloudWaterPayload>('reverseEntry', {
+                apiVersion: 2,
+                roomId: targetRoomId,
+                roundId: cloudRoundId,
+                rootEntryId: latest.cloudRootEntryId || latest.id,
+                expectedEntryId: latest.id
+              })
+            : await cloudWaterSession<CloudWaterPayload>('undoLast', {
+                sessionId: targetRoomId,
+                expectedVersion: cloudVersion
+              });
+        if (reqSeq !== requestSeqRef.current || cloudRoomIdRef.current !== targetRoomId) {
+          return;
+        }
+        if (res.ok) {
+          await fetchCloudRoom(targetRoomId, true);
+          Taro.showToast({ title: '已撤销上一笔', icon: 'none' });
+          return;
+        }
+
+        localIdSeqRef.current += 1;
+        const op: PendingWaterOp = {
+          opId: `op_${Date.now()}_${localIdSeqRef.current}`,
+          kind: 'undoEntry',
+          entryId: latest.id,
+          cloudRootEntryId: latest.cloudRootEntryId
+        };
+        const nextOps = updatePendingOps((prev) => [...prev, op]);
+        if (cloudBaseRef.current) {
+          applyCloudSnapshot(cloudBaseRef.current, nextOps);
+        } else {
+          setEntries((prev) => prev.slice(1));
+        }
+        Taro.showToast({ title: '网络波动，撤销已离线暂存', icon: 'none' });
         return;
       }
-      setEntries((prev) => prev.slice(1));
-      Taro.showToast({ title: '云端撤销失败，已本地移除', icon: 'none' });
-      return;
-    }
 
-    setEntries((prev) => prev.slice(1));
-    Taro.showToast({ title: '已撤销上一笔', icon: 'none' });
+      setEntries((prev) => prev.slice(1));
+      Taro.showToast({ title: '已撤销上一笔', icon: 'none' });
+    } finally {
+      undoingRef.current = false;
+    }
   };
 
   const handleReset = () => {
@@ -831,13 +1315,91 @@ export default function WaterPage() {
 
   const handleCopy = () => {
     const title = cloudRoomId ? cloudTitle || '快速打水' : tournament.name;
-    const text = buildWaterSettlementText(title, '瓶水', balances, entries.length);
+    const text = buildWaterSettlementText(
+      title,
+      '瓶水',
+      balances,
+      balanceSummary.totalEntryCount,
+      {
+        validEntryCount: balanceSummary.validEntryCount,
+        skippedEntryCount: balanceSummary.skippedEntryCount
+      }
+    );
     copyTextWithToast(text, '打水结算已复制', 'success');
   };
 
   const canRecord =
     winners.length > 0 && losers.length > 0 && winners.length === losers.length;
   const canSwap = winners.length > 0 || losers.length > 0 || entries.length > 0;
+  const entryCountLabel =
+    balanceSummary.skippedEntryCount > 0
+      ? `有效 ${balanceSummary.validEntryCount}/${balanceSummary.totalEntryCount} 笔 · ${players.length} 人`
+      : `${balanceSummary.validEntryCount} 笔 · ${players.length} 人`;
+
+  const renderPickerGrid = (side: 'winner' | 'loser') => {
+    const isWinner = side === 'winner';
+    const items = (
+      <View className={`grid grid-cols-3 gap-2 pt-0.5 ${players.length > 9 ? 'pr-0.5' : ''}`}>
+        {players.map((p) => {
+          const active = isWinner ? winners.includes(p.id) : losers.includes(p.id);
+          const disabledByOpposite = isWinner ? losers.includes(p.id) : winners.includes(p.id);
+          const displayName = normalizeDisplayName(p.name);
+          return (
+            <View
+              key={`${isWinner ? 'w' : 'l'}_${p.id}`}
+              onClick={() => togglePick(p.id, side)}
+              className={`h-[42px] px-2.5 rounded-full flex items-center justify-center gap-1 transition-all duration-150 tap-pill min-w-0 ${
+                active
+                  ? isWinner
+                    ? 'bg-brand-500 text-white shadow-card'
+                    : 'bg-accent-rose text-white shadow-card'
+                  : disabledByOpposite
+                  ? 'bg-court-soft/60 text-court-muted/60'
+                  : 'bg-court-soft border border-black/[0.03] text-court-ink'
+              }`}
+            >
+              {active && (
+                <View className='flex-shrink-0 flex items-center justify-center'>
+                  {isWinner ? (
+                    <Check size={12} color='#FFFFFF' strokeWidth={2.6} />
+                  ) : (
+                    <X size={12} color='#FFFFFF' strokeWidth={2.6} />
+                  )}
+                </View>
+              )}
+              <Text className='text-[12px] font-bold min-w-0 truncate leading-none'>
+                {displayName}
+              </Text>
+              {disabledByOpposite && (
+                <View
+                  className={`w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 ${
+                    isWinner ? 'bg-rose-100' : 'bg-brand-100'
+                  }`}
+                >
+                  <Text
+                    className={`text-[9px] font-bold leading-none ${
+                      isWinner ? 'text-accent-rose' : 'text-brand-700'
+                    }`}
+                  >
+                    {isWinner ? '负' : '胜'}
+                  </Text>
+                </View>
+              )}
+            </View>
+          );
+        })}
+      </View>
+    );
+
+    if (players.length > 9) {
+      return (
+        <ScrollView scrollY enhanced showScrollbar={false} className='h-[168px]'>
+          {items}
+        </ScrollView>
+      );
+    }
+    return items;
+  };
 
   return (
     <View className='min-h-screen bg-court-bg safe-bottom'>
@@ -855,8 +1417,8 @@ export default function WaterPage() {
                 <Text className='block text-[15px] font-bold text-court-ink truncate'>
                   {cloudRoomId ? cloudTitle || '云端水账' : '快速水账'}
                 </Text>
-                <Text className='block text-[11px] text-court-muted tabular-nums mt-0.5 whitespace-nowrap'>
-                  {entries.length} 笔 · {players.length} 人
+                <Text className='block text-[11px] text-court-muted tabular-nums mt-0.5 truncate'>
+                  {entryCountLabel}
                 </Text>
               </View>
             </View>
@@ -872,23 +1434,45 @@ export default function WaterPage() {
             </View>
           </View>
 
-          <View className='pt-2.5 border-t border-court-line/60 flex items-center justify-between gap-2'>
-            <View className='flex items-center gap-1.5 min-w-0'>
-              <Cloud
-                size={14}
-                color={cloudRoomId ? '#059669' : '#64748B'}
-                strokeWidth={1.9}
-              />
-              <Text
-                className={`text-[12px] font-semibold truncate ${
-                  cloudRoomId ? 'text-brand-700' : 'text-court-muted'
-                }`}
+          <View className='pt-2.5 border-t border-court-line/60 flex flex-wrap items-center justify-between gap-x-2 gap-y-2'>
+            {cloudRoomId && pendingOps.length > 0 ? (
+              <View
+                onClick={() => {
+                  if (!cloudBusy) {
+                    void fetchCloudRoom(cloudRoomId, false);
+                  }
+                }}
+                className='h-[28px] px-2.5 rounded-full bg-amber-50 border border-amber-200/80 inline-flex items-center gap-1.5 max-w-full tap-pill'
               >
-                {cloudRoomId ? '云端协作 · 自动同步' : '单机记账'}
-              </Text>
-            </View>
+                <View className='flex-shrink-0 flex items-center justify-center'>
+                  <Cloud size={13} color='#D97706' strokeWidth={2} />
+                </View>
+                <Text className='text-[11px] font-semibold text-accent-gold truncate tabular-nums leading-none'>
+                  {cloudBusy
+                    ? '同步中…'
+                    : `离线暂存 ${pendingOps.length} 项 · 点此重试`}
+                </Text>
+              </View>
+            ) : (
+              <View className='flex items-center gap-1.5 min-w-0'>
+                <View className='flex-shrink-0 flex items-center justify-center'>
+                  <Cloud
+                    size={14}
+                    color={cloudRoomId ? '#059669' : '#64748B'}
+                    strokeWidth={1.9}
+                  />
+                </View>
+                <Text
+                  className={`text-[12px] font-semibold truncate ${
+                    cloudRoomId ? 'text-brand-700' : 'text-court-muted'
+                  }`}
+                >
+                  {cloudRoomId ? '云端协作 · 自动同步' : '单机记账'}
+                </Text>
+              </View>
+            )}
 
-            <View className='flex items-center gap-1.5 flex-shrink-0'>
+            <View className='flex items-center gap-1.5 flex-wrap ml-auto'>
               {cloudRoomId ? (
                 <>
                   <Button
@@ -897,7 +1481,9 @@ export default function WaterPage() {
                     style={{ background: 'transparent', lineHeight: 'normal', width: 'auto' }}
                   >
                     <View className='inline-flex items-center justify-center gap-1 h-[28px] px-3 rounded-full bg-brand-500 text-white text-[12px] font-semibold'>
-                      <Share2 size={11} color='#FFFFFF' strokeWidth={2.2} />
+                      <View className='flex-shrink-0 flex items-center justify-center'>
+                        <Share2 size={11} color='#FFFFFF' strokeWidth={2.2} />
+                      </View>
                       <Text className='leading-none whitespace-nowrap text-white'>邀球友</Text>
                     </View>
                   </Button>
@@ -917,7 +1503,9 @@ export default function WaterPage() {
               )}
 
               <PillTag size='sm' tone='muted' onClick={handleToggleLedgerDrawer}>
-                <History size={11} color='#6B7280' strokeWidth={2} />
+                <View className='flex-shrink-0 flex items-center justify-center'>
+                  <History size={11} color='#6B7280' strokeWidth={2} />
+                </View>
                 <Text className='leading-none whitespace-nowrap'>历史账本</Text>
               </PillTag>
             </View>
@@ -946,6 +1534,42 @@ export default function WaterPage() {
               <View className='py-4 text-center rounded-control bg-court-soft/60'>
                 <Text className='text-[12px] text-court-muted'>暂无云端历史账本</Text>
               </View>
+            ) : ledgers.length > 4 ? (
+              <ScrollView scrollY enhanced showScrollbar={false} className='h-[220px]'>
+                <View className='flex flex-col gap-2 pr-0.5'>
+                  {ledgers.map((item) => {
+                    const active = item.id === cloudRoomId;
+                    return (
+                      <View
+                        key={item.id}
+                        onClick={() => handleSelectLedger(item.id)}
+                        className={`px-3.5 py-2.5 rounded-control flex items-center justify-between gap-2 active:opacity-80 ${
+                          active
+                            ? 'bg-brand-50 border border-brand-200/80'
+                            : 'bg-court-soft/75'
+                        }`}
+                      >
+                        <View className='min-w-0 flex-1'>
+                          <Text className='block text-[13px] font-bold text-court-ink truncate'>
+                            {item.title}
+                          </Text>
+                          <Text className='block text-[11px] text-court-muted tabular-nums mt-0.5'>
+                            {item.participantCount} 人 · {item.recordCount} 笔
+                            {item.updatedAtMs ? ` · ${formatLedgerTime(item.updatedAtMs)}` : ''}
+                          </Text>
+                        </View>
+                        <Text
+                          className={`text-[11px] font-bold whitespace-nowrap flex-shrink-0 ${
+                            active ? 'text-brand-700' : 'text-court-muted'
+                          }`}
+                        >
+                          {active ? '当前' : '切换'}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </ScrollView>
             ) : (
               <View className='flex flex-col gap-2'>
                 {ledgers.map((item) => {
@@ -1037,77 +1661,7 @@ export default function WaterPage() {
                     已选 {winners.length}/2
                   </Text>
                 </View>
-                {players.length > 9 ? (
-                  <ScrollView scrollY showScrollbar={false} className='h-[156px]'>
-                    <View className='grid grid-cols-3 gap-2 pt-0.5 pr-0.5'>
-                      {players.map((p) => {
-                        const active = winners.includes(p.id);
-                        const disabledByOpposite = losers.includes(p.id);
-                        return (
-                          <View
-                            key={`w_${p.id}`}
-                            onClick={() => togglePick(p.id, 'winner')}
-                            className={`h-[38px] px-2.5 rounded-full flex items-center justify-center gap-1 transition-all duration-150 tap-pill ${
-                              active
-                                ? 'bg-brand-500 text-white shadow-card'
-                                : disabledByOpposite
-                                ? 'bg-court-soft/60 text-court-muted/60'
-                                : 'bg-court-soft border border-black/[0.03] text-court-ink'
-                            }`}
-                          >
-                            {active && (
-                              <Check size={12} color='#FFFFFF' strokeWidth={2.6} />
-                            )}
-                            <Text className='text-[12px] font-bold truncate leading-none'>
-                              {p.name}
-                            </Text>
-                            {disabledByOpposite && (
-                              <View className='w-4 h-4 rounded-full bg-rose-100 flex items-center justify-center flex-shrink-0'>
-                                <Text className='text-[9px] font-bold text-accent-rose leading-none'>
-                                  负
-                                </Text>
-                              </View>
-                            )}
-                          </View>
-                        );
-                      })}
-                    </View>
-                  </ScrollView>
-                ) : (
-                  <View className='grid grid-cols-3 gap-2 pt-0.5'>
-                    {players.map((p) => {
-                      const active = winners.includes(p.id);
-                      const disabledByOpposite = losers.includes(p.id);
-                      return (
-                        <View
-                          key={`w_${p.id}`}
-                          onClick={() => togglePick(p.id, 'winner')}
-                          className={`h-[38px] px-2.5 rounded-full flex items-center justify-center gap-1 transition-all duration-150 tap-pill ${
-                            active
-                              ? 'bg-brand-500 text-white shadow-card'
-                              : disabledByOpposite
-                              ? 'bg-court-soft/60 text-court-muted/60'
-                              : 'bg-court-soft border border-black/[0.03] text-court-ink'
-                          }`}
-                        >
-                          {active && (
-                            <Check size={12} color='#FFFFFF' strokeWidth={2.6} />
-                          )}
-                          <Text className='text-[12px] font-bold truncate leading-none'>
-                            {p.name}
-                          </Text>
-                          {disabledByOpposite && (
-                            <View className='w-4 h-4 rounded-full bg-rose-100 flex items-center justify-center flex-shrink-0'>
-                              <Text className='text-[9px] font-bold text-accent-rose leading-none'>
-                                负
-                              </Text>
-                            </View>
-                          )}
-                        </View>
-                      );
-                    })}
-                  </View>
-                )}
+                {renderPickerGrid('winner')}
               </View>
 
               <View className='flex flex-col gap-2'>
@@ -1119,73 +1673,7 @@ export default function WaterPage() {
                     已选 {losers.length}/2
                   </Text>
                 </View>
-                {players.length > 9 ? (
-                  <ScrollView scrollY showScrollbar={false} className='h-[156px]'>
-                    <View className='grid grid-cols-3 gap-2 pt-0.5 pr-0.5'>
-                      {players.map((p) => {
-                        const active = losers.includes(p.id);
-                        const disabledByOpposite = winners.includes(p.id);
-                        return (
-                          <View
-                            key={`l_${p.id}`}
-                            onClick={() => togglePick(p.id, 'loser')}
-                            className={`h-[38px] px-2.5 rounded-full flex items-center justify-center gap-1 transition-all duration-150 tap-pill ${
-                              active
-                                ? 'bg-accent-rose text-white shadow-card'
-                                : disabledByOpposite
-                                ? 'bg-court-soft/60 text-court-muted/60'
-                                : 'bg-court-soft border border-black/[0.03] text-court-ink'
-                            }`}
-                          >
-                            {active && <X size={12} color='#FFFFFF' strokeWidth={2.6} />}
-                            <Text className='text-[12px] font-bold truncate leading-none'>
-                              {p.name}
-                            </Text>
-                            {disabledByOpposite && (
-                              <View className='w-4 h-4 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0'>
-                                <Text className='text-[9px] font-bold text-brand-700 leading-none'>
-                                  胜
-                                </Text>
-                              </View>
-                            )}
-                          </View>
-                        );
-                      })}
-                    </View>
-                  </ScrollView>
-                ) : (
-                  <View className='grid grid-cols-3 gap-2 pt-0.5'>
-                    {players.map((p) => {
-                      const active = losers.includes(p.id);
-                      const disabledByOpposite = winners.includes(p.id);
-                      return (
-                        <View
-                          key={`l_${p.id}`}
-                          onClick={() => togglePick(p.id, 'loser')}
-                          className={`h-[38px] px-2.5 rounded-full flex items-center justify-center gap-1 transition-all duration-150 tap-pill ${
-                            active
-                              ? 'bg-accent-rose text-white shadow-card'
-                              : disabledByOpposite
-                              ? 'bg-court-soft/60 text-court-muted/60'
-                              : 'bg-court-soft border border-black/[0.03] text-court-ink'
-                          }`}
-                        >
-                          {active && <X size={12} color='#FFFFFF' strokeWidth={2.6} />}
-                          <Text className='text-[12px] font-bold truncate leading-none'>
-                            {p.name}
-                          </Text>
-                          {disabledByOpposite && (
-                            <View className='w-4 h-4 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0'>
-                              <Text className='text-[9px] font-bold text-brand-700 leading-none'>
-                                胜
-                              </Text>
-                            </View>
-                          )}
-                        </View>
-                      );
-                    })}
-                  </View>
-                )}
+                {renderPickerGrid('loser')}
               </View>
 
               <View className='flex flex-col gap-2.5 pt-1'>
@@ -1212,19 +1700,21 @@ export default function WaterPage() {
                 </View>
 
                 {(conflictHint || canSwap) && (
-                  <View className='flex items-center justify-between gap-2 pt-0.5'>
-                    <View className='min-w-0 flex-1'>
-                      {conflictHint ? (
-                        <Text className='text-[11px] text-accent-rose font-semibold truncate block'>
-                          {conflictHint}
-                        </Text>
-                      ) : canRecord ? (
-                        <Text className='text-[11px] text-court-muted tabular-nums truncate block'>
-                          已就绪：{winners.length}v{losers.length}
-                        </Text>
-                      ) : null}
-                    </View>
-                    <View className='flex items-center gap-1.5 flex-shrink-0'>
+                  <View className='flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pt-0.5'>
+                    {(conflictHint || canRecord) && (
+                      <View className='min-w-0 flex-1 basis-[120px]'>
+                        {conflictHint ? (
+                          <Text className='text-[11px] text-accent-rose font-semibold block'>
+                            {conflictHint}
+                          </Text>
+                        ) : (
+                          <Text className='text-[11px] text-court-muted tabular-nums truncate block'>
+                            已就绪：{winners.length}v{losers.length}
+                          </Text>
+                        )}
+                      </View>
+                    )}
+                    <View className='flex items-center gap-1.5 flex-shrink-0 ml-auto'>
                       {(winners.length > 0 || losers.length > 0) && (
                         <PillTag
                           size='sm'
@@ -1240,7 +1730,9 @@ export default function WaterPage() {
                       )}
                       {canSwap && (
                         <PillTag size='sm' tone='blue' onClick={handleSwapSides}>
-                          <ArrowLeftRight size={11} color='#2563EB' strokeWidth={2.2} />
+                          <View className='flex-shrink-0 flex items-center justify-center'>
+                            <ArrowLeftRight size={11} color='#2563EB' strokeWidth={2.2} />
+                          </View>
                           <Text className='leading-none whitespace-nowrap'>胜负互换</Text>
                         </PillTag>
                       )}
@@ -1260,31 +1752,58 @@ export default function WaterPage() {
         {/* 净额总账榜 + 结清建议 + 临时加人 */}
         <SurfaceCard className='p-4 flex flex-col gap-3.5 reveal reveal-3'>
           <Text className='block text-[15px] font-bold text-court-ink'>净额总账</Text>
-          {balances.length > 0 && (
-            <View className='grid grid-cols-2 gap-2'>
-              {balances.map((row) => (
-                <View
-                  key={row.id}
-                  className='px-3.5 py-2.5 rounded-control bg-court-soft/80 flex items-center justify-between gap-2'
-                >
-                  <Text className='text-[13px] font-semibold text-court-ink truncate'>
-                    {row.name}
-                  </Text>
-                  <Text
-                    className={`text-[14px] font-bold tabular-nums flex-shrink-0 whitespace-nowrap ${
-                      row.netBottles > 0
-                        ? 'text-brand-600'
-                        : row.netBottles < 0
-                        ? 'text-accent-rose'
-                        : 'text-court-muted'
-                    }`}
-                  >
-                    {row.netBottles > 0 ? `+${row.netBottles}` : row.netBottles} 瓶
-                  </Text>
+          {balances.length > 0 &&
+            (balances.length > 8 ? (
+              <ScrollView scrollY enhanced showScrollbar={false} className='h-[220px]'>
+                <View className='grid grid-cols-2 gap-2 pr-0.5'>
+                  {balances.map((row) => (
+                    <View
+                      key={row.id}
+                      className='px-3.5 py-2.5 rounded-control bg-court-soft/80 flex items-center justify-between gap-2 min-w-0'
+                    >
+                      <Text className='text-[13px] font-semibold text-court-ink min-w-0 truncate'>
+                        {normalizeDisplayName(row.name)}
+                      </Text>
+                      <Text
+                        className={`text-[14px] font-bold tabular-nums flex-shrink-0 whitespace-nowrap ${
+                          row.netBottles > 0
+                            ? 'text-brand-600'
+                            : row.netBottles < 0
+                            ? 'text-accent-rose'
+                            : 'text-court-muted'
+                        }`}
+                      >
+                        {row.netBottles > 0 ? `+${row.netBottles}` : row.netBottles} 瓶
+                      </Text>
+                    </View>
+                  ))}
                 </View>
-              ))}
-            </View>
-          )}
+              </ScrollView>
+            ) : (
+              <View className='grid grid-cols-2 gap-2'>
+                {balances.map((row) => (
+                  <View
+                    key={row.id}
+                    className='px-3.5 py-2.5 rounded-control bg-court-soft/80 flex items-center justify-between gap-2 min-w-0'
+                  >
+                    <Text className='text-[13px] font-semibold text-court-ink min-w-0 truncate'>
+                      {normalizeDisplayName(row.name)}
+                    </Text>
+                    <Text
+                      className={`text-[14px] font-bold tabular-nums flex-shrink-0 whitespace-nowrap ${
+                        row.netBottles > 0
+                          ? 'text-brand-600'
+                          : row.netBottles < 0
+                          ? 'text-accent-rose'
+                          : 'text-court-muted'
+                      }`}
+                    >
+                      {row.netBottles > 0 ? `+${row.netBottles}` : row.netBottles} 瓶
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ))}
 
           {settlementPlan.length > 0 && (
             <View className='pt-3 border-t border-court-line/60 flex flex-col gap-2'>
@@ -1348,8 +1867,8 @@ export default function WaterPage() {
                 >
                   <View className='min-w-0 flex-1'>
                     <Text className='block text-[13px] font-bold text-court-ink truncate'>
-                      {e.winners.map((id) => nameById.get(id) || id).join(' / ')} 胜{' '}
-                      {e.losers.map((id) => nameById.get(id) || id).join(' / ')}
+                      {e.winners.map(formatEntryPlayerName).join(' / ')} 胜{' '}
+                      {e.losers.map(formatEntryPlayerName).join(' / ')}
                     </Text>
                     <Text className='block text-[11px] text-court-muted mt-0.5 tabular-nums'>
                       第 {entries.length - idx} 笔{e.note ? ` · ${e.note}` : ''}

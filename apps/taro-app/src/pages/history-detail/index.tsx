@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Image, ScrollView } from '@tarojs/components';
+import { Canvas, Image, ScrollView, Text, View } from '@tarojs/components';
 import Taro, { useRouter, useShareAppMessage, useShareTimeline } from '@tarojs/taro';
 import { Image as ImageIcon, Wallet } from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
@@ -14,8 +14,8 @@ import {
   SurfaceCard
 } from '@/components/ui';
 import type { CompletedTournamentSnapshot } from '@/core/performanceStats';
-import { buildTournamentPosterData } from '@/core/posterModel';
-import { computeSquadTotals, computeStandings } from '@/core/rotation';
+import { buildTournamentPosterData, type PosterPodiumEntry } from '@/core/posterModel';
+import { computeSquadTotals, computeStandings, type PlayerStanding } from '@/core/rotation';
 import { buildTournamentSharePayload, isShareableCloudId } from '@/core/shareDefaults';
 import { copyTextWithToast } from '@/platform/clipboard';
 import {
@@ -27,6 +27,62 @@ import {
 } from '@/platform/cloud';
 import { renderTournamentPosterPng, savePosterImage } from '@/platform/posterCanvas';
 import { buildShareReportText, tournamentStore } from '@/store/tournamentStore';
+
+const FALLBACK_CANVAS_ID = 'posterFallbackCanvas';
+
+function computeStandingRanks(
+  standings: PlayerStanding[]
+): Array<{ rank: number; tied: boolean }> {
+  const ranks: number[] = [];
+  const counts = new Map<number, number>();
+  standings.forEach((row, idx) => {
+    const prev = idx > 0 ? standings[idx - 1] : null;
+    const isTie = Boolean(
+      prev &&
+        row.wins === prev.wins &&
+        row.pointDiff === prev.pointDiff &&
+        row.pointsFor === prev.pointsFor
+    );
+    const rank = isTie ? ranks[idx - 1] : idx + 1;
+    ranks.push(rank);
+    counts.set(rank, (counts.get(rank) || 0) + 1);
+  });
+  return ranks.map((rank) => ({
+    rank,
+    tied: (counts.get(rank) || 0) > 1
+  }));
+}
+
+function renderPodiumBadge(entry: PosterPodiumEntry) {
+  const badgeToneCls =
+    entry.rank === 1
+      ? 'rank-badge-1'
+      : entry.rank === 2
+      ? 'rank-badge-2'
+      : 'rank-badge-3';
+
+  if (entry.tied) {
+    return (
+      <View
+        className={`mx-auto px-2 h-6 rounded-full inline-flex items-center justify-center ${badgeToneCls}`}
+      >
+        <Text className='text-[10px] font-extrabold tabular-nums leading-none whitespace-nowrap'>
+          并列第{entry.rank}
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View
+      className={`w-6 h-6 mx-auto rounded-full flex items-center justify-center ${badgeToneCls}`}
+    >
+      <Text className='text-[11px] font-extrabold tabular-nums leading-none'>
+        {entry.rank}
+      </Text>
+    </View>
+  );
+}
 
 export default function HistoryDetailPage() {
   const router = useRouter();
@@ -73,10 +129,35 @@ export default function HistoryDetailPage() {
     [snap]
   );
 
+  const standingRanks = useMemo(
+    () => computeStandingRanks(standings),
+    [standings]
+  );
+
   const squadTotals = useMemo(
     () => (snap && snap.mode === 'squad_doubles' ? computeSquadTotals(snap.matches) : null),
     [snap]
   );
+
+  const finishedMatchesCount = useMemo(
+    () => (snap ? snap.matches.filter((m) => m.status === 'finished').length : 0),
+    [snap]
+  );
+
+  const posterModel = useMemo(() => {
+    if (!snap) return null;
+    return buildTournamentPosterData({
+      name: snap.name,
+      modeLabel: snap.modeLabel,
+      pointsPerGame: snap.pointsPerGame,
+      courtCount: snap.courtCount,
+      finishedMatches: finishedMatchesCount,
+      totalMatches: snap.matches.length,
+      standings,
+      squadTotals,
+      updatedAtLabel: snap.updatedAtLabel
+    });
+  }, [snap, finishedMatchesCount, standings, squadTotals]);
 
   const filterPlayers = useMemo(() => {
     if (!snap) return [];
@@ -170,23 +251,13 @@ export default function HistoryDetailPage() {
   };
 
   const handleGeneratePoster = async () => {
-    if (!snap || generatingPoster) return;
+    if (!posterModel || generatingPoster) return;
     setGeneratingPoster(true);
     Taro.showLoading({ title: '生成战报中...' });
     try {
-      const finishedMatches = snap.matches.filter((m) => m.status === 'finished').length;
-      const posterData = buildTournamentPosterData({
-        name: snap.name,
-        modeLabel: snap.modeLabel,
-        pointsPerGame: snap.pointsPerGame,
-        courtCount: snap.courtCount,
-        finishedMatches,
-        totalMatches: snap.matches.length,
-        standings,
-        squadTotals,
-        updatedAtLabel: snap.updatedAtLabel
+      const res = await renderTournamentPosterPng(posterModel, {
+        fallbackCanvasId: FALLBACK_CANVAS_ID
       });
-      const res = await renderTournamentPosterPng(posterData);
       if (!res.ok || !res.dataUrl) {
         Taro.showToast({ title: res.reason || '生成战报图失败', icon: 'none' });
         return;
@@ -239,6 +310,14 @@ export default function HistoryDetailPage() {
     if (!posterUrl || !snap) return;
     const res = await savePosterImage(posterUrl, `${snap.name}-战报.png`);
     if (res.ok) {
+      if (res.longPressHint) {
+        Taro.showToast({
+          title: res.message || '请长按上方战报图保存至相册',
+          icon: 'none',
+          duration: 2400
+        });
+        return;
+      }
       Taro.showToast({
         title: h5 ? '战报长图已开始下载' : '已保存战报图到相册',
         icon: 'success'
@@ -320,10 +399,45 @@ export default function HistoryDetailPage() {
   });
 
   const needsOpticalIndent = Boolean(snap && /^[【（]/.test(snap.name.trim()));
+  const podium = posterModel?.podium || [];
+  const hasLeaderboardData = finishedMatchesCount > 0 && standings.length > 0;
+  const showFilterFade = filterPlayers.length > 3;
+
+  // WeApp 端按实际内容行数精准计算战报预览区高度，消除短图下方大面积留白
+  const posterRowCount = posterModel?.rows.length || 0;
+  const posterScrollVh = Math.min(
+    56,
+    Math.max(
+      30,
+      Math.round(
+        22 +
+          (podium.length > 0 ? 10 : 0) +
+          (posterModel?.squadBanner ? 4 : 0) +
+          posterRowCount * 3.5
+      )
+    )
+  );
+  const posterNeedsScrollHint = posterScrollVh >= 52;
 
   return (
     <View className='min-h-screen bg-court-bg pb-[124px]'>
       <SafeNavBar title='战绩详情' showBack />
+
+      {/* WeApp 端离屏绘图异常时的 2D Canvas 兜底节点 */}
+      {!h5 && (
+        <Canvas
+          type='2d'
+          id={FALLBACK_CANVAS_ID}
+          canvasId={FALLBACK_CANVAS_ID}
+          style={{
+            position: 'fixed',
+            left: '-9999px',
+            top: '-9999px',
+            width: '750px',
+            height: '1400px'
+          }}
+        />
+      )}
 
       <View className='px-5 pt-3 flex flex-col gap-4'>
         {loading ? (
@@ -361,14 +475,12 @@ export default function HistoryDetailPage() {
               >
                 {snap.name}
               </Text>
-              <View className='mt-2.5 flex flex-wrap items-center gap-2 text-[12px] text-court-muted tabular-nums'>
-                <Text>{snap.players.length} 人参赛</Text>
+              <View className='mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-court-muted tabular-nums'>
+                <Text className='whitespace-nowrap'>{`${snap.players.length} 人参赛`}</Text>
                 <Text>·</Text>
-                <Text>{snap.courtCount} 片场地</Text>
-                <Text>·</Text>
-                <Text>{snap.pointsPerGame} 分制</Text>
-                <Text>·</Text>
-                <Text>共 {snap.matches.length} 局</Text>
+                <Text className='whitespace-nowrap'>
+                  {`${snap.courtCount}片场地 · ${snap.pointsPerGame}分制 · 共 ${snap.matches.length} 局`}
+                </Text>
               </View>
 
               {/* 常驻复盘快捷入口：战报长图 + 本局算 AA */}
@@ -418,55 +530,81 @@ export default function HistoryDetailPage() {
               )}
             </SurfaceCard>
 
-            {/* 2-1-3 阶梯式完赛领奖台（纯白高光瓷釉统一质感） */}
-            {standings.length >= 3 && (
+            {/* 完赛领奖台：>=3 人经典 2-1-3 阶梯；1~2 人对称居中；0 局完赛自动隐藏 */}
+            {podium.length > 0 && (
               <SurfaceCard variant='hero' className='p-4 reveal reveal-1'>
                 <View className='flex items-center justify-between gap-2 mb-3'>
                   <Text className='text-[15px] font-bold text-court-ink'>完赛领奖台</Text>
                 </View>
-                <View className='grid grid-cols-3 gap-2 items-end pt-1'>
-                  {[standings[1], standings[0], standings[2]].map((row, idx) => {
-                    const rank = idx === 1 ? 1 : idx === 0 ? 2 : 3;
-                    const diff = row.pointDiff > 0 ? `+${row.pointDiff}` : `${row.pointDiff}`;
-                    const riseCls =
-                      rank === 1
-                        ? 'px-2.5 py-4 podium-rise-1'
-                        : rank === 2
-                        ? 'px-2 py-3 podium-rise-2'
-                        : 'px-2 py-2.5 podium-rise-3';
-                    return (
-                      <View
-                        key={row.player.id}
-                        className={`rounded-control text-center bg-white/95 border border-white shadow-card ${riseCls}`}
-                      >
+                {podium.length >= 3 ? (
+                  <View className='grid grid-cols-3 gap-2 items-end pt-1'>
+                    {[podium[1], podium[0], podium[2]].map((entry, slotIdx) => {
+                      const riseCls =
+                        slotIdx === 1
+                          ? 'px-2.5 py-4 podium-rise-1'
+                          : slotIdx === 0
+                          ? 'px-2 py-3 podium-rise-2'
+                          : 'px-2 py-2.5 podium-rise-3';
+                      const isPositive = !entry.diffLabel.startsWith('-');
+                      return (
                         <View
-                          className={`w-6 h-6 mx-auto rounded-full flex items-center justify-center text-[11px] font-extrabold tabular-nums ${
-                            rank === 1
-                              ? 'rank-badge-1'
-                              : rank === 2
-                              ? 'rank-badge-2'
-                              : 'rank-badge-3'
-                          }`}
+                          key={`${entry.name}_${slotIdx}`}
+                          className={`rounded-control text-center bg-white/95 border border-white shadow-card ${riseCls}`}
                         >
-                          <Text className='tabular-nums leading-none'>{rank}</Text>
+                          {renderPodiumBadge(entry)}
+                          <Text className='block mt-1.5 text-[13px] font-extrabold text-court-ink truncate'>
+                            {entry.name}
+                          </Text>
+                          <Text className='block mt-0.5 text-[11px] font-semibold text-court-body tabular-nums whitespace-nowrap'>
+                            {entry.recordLabel}
+                          </Text>
+                          <Text
+                            className={`block text-[11px] font-bold tabular-nums whitespace-nowrap ${
+                              isPositive ? 'text-brand-600' : 'text-accent-rose'
+                            }`}
+                          >
+                            {entry.diffLabel} 净胜
+                          </Text>
                         </View>
-                        <Text className='block mt-1.5 text-[13px] font-extrabold text-court-ink truncate'>
-                          {row.player.name}
-                        </Text>
-                        <Text className='block mt-0.5 text-[11px] font-semibold text-court-body tabular-nums whitespace-nowrap'>
-                          {row.wins}胜{row.losses}负
-                        </Text>
-                        <Text
-                          className={`block text-[11px] font-bold tabular-nums whitespace-nowrap ${
-                            row.pointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
-                          }`}
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <View
+                    className={
+                      podium.length === 1
+                        ? 'flex justify-center pt-1'
+                        : 'grid grid-cols-2 gap-2.5 pt-1'
+                    }
+                  >
+                    {podium.map((entry, idx) => {
+                      const isPositive = !entry.diffLabel.startsWith('-');
+                      return (
+                        <View
+                          key={`${entry.name}_${idx}`}
+                          className={`rounded-control text-center bg-white/95 border border-white shadow-card px-3 py-3.5 ${
+                            podium.length === 1 ? 'w-full max-w-[180px]' : ''
+                          } ${entry.rank === 1 ? 'podium-rise-1' : 'podium-rise-2'}`}
                         >
-                          {diff} 净胜
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
+                          {renderPodiumBadge(entry)}
+                          <Text className='block mt-1.5 text-[14px] font-extrabold text-court-ink truncate'>
+                            {entry.name}
+                          </Text>
+                          <Text className='block mt-0.5 text-[11px] font-semibold text-court-body tabular-nums whitespace-nowrap'>
+                            {entry.recordLabel}
+                          </Text>
+                          <Text
+                            className={`block text-[11px] font-bold tabular-nums whitespace-nowrap ${
+                              isPositive ? 'text-brand-600' : 'text-accent-rose'
+                            }`}
+                          >
+                            {entry.diffLabel} 净胜
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
               </SurfaceCard>
             )}
 
@@ -479,75 +617,97 @@ export default function HistoryDetailPage() {
                     <PillTag
                       size='sm'
                       tone='brand'
+                      className='max-w-[160px]'
                       onClick={() => setSelectedPlayerFilter('')}
                     >
-                      {`筛选：${selectedPlayerFilter} · 清除`}
+                      <Text className='leading-none truncate min-w-0'>
+                        {`筛选：${selectedPlayerFilter}`}
+                      </Text>
+                      <Text className='leading-none flex-shrink-0 whitespace-nowrap'>
+                        · 清除
+                      </Text>
                     </PillTag>
                   ) : null
                 }
               />
               <SurfaceCard className='overflow-hidden'>
-                {standings.map((row, idx) => {
-                  const diff = row.pointDiff > 0 ? `+${row.pointDiff}` : `${row.pointDiff}`;
-                  const isFiltered = selectedPlayerFilter === row.player.name;
-                  return (
-                    <View
-                      key={row.player.id}
-                      onClick={() =>
-                        setSelectedPlayerFilter((prev) =>
-                          prev === row.player.name ? '' : row.player.name
-                        )
-                      }
-                      className={`px-4 py-3 flex items-center justify-between gap-2 transition-colors ${
-                        idx > 0 ? 'border-t border-court-line/60' : ''
-                      } ${isFiltered ? 'bg-brand-50/70' : 'active:bg-court-soft/70'}`}
-                    >
-                      <View className='flex items-center gap-2 min-w-0 flex-1'>
-                        {idx < 3 ? (
-                          <View
-                            className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold flex-shrink-0 ${
-                              idx === 0
-                                ? 'rank-badge-1'
-                                : idx === 1
-                                ? 'rank-badge-2'
-                                : 'rank-badge-3'
+                {!hasLeaderboardData ? (
+                  <View className='py-7 px-4 text-center'>
+                    <Text className='text-[13px] text-court-muted'>暂无完赛排名数据</Text>
+                  </View>
+                ) : (
+                  standings.map((row, idx) => {
+                    const rankMeta = standingRanks[idx] || { rank: idx + 1, tied: false };
+                    const diff = row.pointDiff > 0 ? `+${row.pointDiff}` : `${row.pointDiff}`;
+                    const isFiltered = selectedPlayerFilter === row.player.name;
+                    return (
+                      <View
+                        key={row.player.id}
+                        onClick={() =>
+                          setSelectedPlayerFilter((prev) =>
+                            prev === row.player.name ? '' : row.player.name
+                          )
+                        }
+                        className={`px-4 py-3 flex items-center justify-between gap-2 transition-colors ${
+                          idx > 0 ? 'border-t border-court-line/60' : ''
+                        } ${isFiltered ? 'bg-brand-50/70' : 'active:bg-court-soft/70'}`}
+                      >
+                        <View className='flex items-center gap-2 min-w-0 flex-1'>
+                          {rankMeta.rank <= 3 ? (
+                            <View
+                              className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 ${
+                                rankMeta.rank === 1
+                                  ? 'rank-badge-1'
+                                  : rankMeta.rank === 2
+                                  ? 'rank-badge-2'
+                                  : 'rank-badge-3'
+                              }`}
+                            >
+                              <Text className='text-[10px] font-extrabold tabular-nums leading-none'>
+                                {rankMeta.rank}
+                              </Text>
+                            </View>
+                          ) : (
+                            <View className='w-5 flex items-center justify-center flex-shrink-0'>
+                              <Text className='text-[12px] font-bold text-court-muted tabular-nums'>
+                                {rankMeta.rank}
+                              </Text>
+                            </View>
+                          )}
+                          <Text
+                            className={`text-[14px] font-semibold truncate ${
+                              isFiltered ? 'text-brand-700' : 'text-court-ink'
                             }`}
                           >
-                            <Text className='leading-none'>{idx + 1}</Text>
-                          </View>
-                        ) : (
-                          <View className='w-5 flex items-center justify-center flex-shrink-0'>
-                            <Text className='text-[12px] font-bold text-court-muted tabular-nums'>
-                              {idx + 1}
+                            {row.player.name}
+                          </Text>
+                          {rankMeta.tied && (
+                            <View className='px-1.5 py-0.5 rounded-full bg-court-soft flex-shrink-0'>
+                              <Text className='text-[9px] font-semibold text-court-muted leading-none'>
+                                并列
+                              </Text>
+                            </View>
+                          )}
+                          <GenderBadge gender={row.player.gender} compact />
+                        </View>
+                        <View className='flex items-center gap-3 flex-shrink-0 tabular-nums'>
+                          <Text className='text-[13px] font-bold text-court-ink'>
+                            {row.wins}胜{row.losses}负
+                          </Text>
+                          <View className='w-[38px] text-right'>
+                            <Text
+                              className={`text-[12px] font-bold ${
+                                row.pointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
+                              }`}
+                            >
+                              {diff}
                             </Text>
                           </View>
-                        )}
-                        <Text
-                          className={`text-[14px] font-semibold truncate ${
-                            isFiltered ? 'text-brand-700' : 'text-court-ink'
-                          }`}
-                        >
-                          {row.player.name}
-                        </Text>
-                        <GenderBadge gender={row.player.gender} compact />
-                      </View>
-                      <View className='flex items-center gap-3 flex-shrink-0 tabular-nums'>
-                        <Text className='text-[13px] font-bold text-court-ink'>
-                          {row.wins}胜{row.losses}负
-                        </Text>
-                        <View className='w-[38px] text-right'>
-                          <Text
-                            className={`text-[12px] font-bold ${
-                              row.pointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
-                            }`}
-                          >
-                            {diff}
-                          </Text>
                         </View>
                       </View>
-                    </View>
-                  );
-                })}
+                    );
+                  })
+                )}
               </SurfaceCard>
             </View>
 
@@ -565,11 +725,18 @@ export default function HistoryDetailPage() {
               {filterPlayers.length > 0 && (
                 <ScrollView
                   scrollX
+                  enhanced
                   enableFlex
                   showScrollbar={false}
-                  className='w-full whitespace-nowrap no-scrollbar scroll-fade-right'
+                  className={`w-full whitespace-nowrap no-scrollbar ${
+                    showFilterFade ? 'scroll-fade-right' : ''
+                  }`}
                 >
-                  <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5 flex-shrink-0 w-max'>
+                  <View
+                    className={`inline-flex items-center gap-1.5 pb-0.5 flex-shrink-0 w-max ${
+                      showFilterFade ? 'pr-8' : 'pr-1'
+                    }`}
+                  >
                     <PillTag
                       size='sm'
                       tone='default'
@@ -583,12 +750,13 @@ export default function HistoryDetailPage() {
                         key={name}
                         size='sm'
                         tone='default'
+                        className='max-w-[120px]'
                         active={selectedPlayerFilter === name}
                         onClick={() =>
                           setSelectedPlayerFilter((prev) => (prev === name ? '' : name))
                         }
                       >
-                        {name}
+                        <Text className='leading-none truncate min-w-0'>{name}</Text>
                       </PillTag>
                     ))}
                   </View>
@@ -598,7 +766,9 @@ export default function HistoryDetailPage() {
               <SurfaceCard className='overflow-hidden'>
                 {visibleMatches.length === 0 ? (
                   <View className='py-6 text-center'>
-                    <Text className='text-[13px] text-court-muted'>该球友暂无对局记录</Text>
+                    <Text className='text-[13px] text-court-muted'>
+                      {selectedPlayerFilter ? '该球友暂无对局记录' : '本局暂无对局记录'}
+                    </Text>
                   </View>
                 ) : (
                   visibleMatches.map((m, idx) => {
@@ -724,22 +894,32 @@ export default function HistoryDetailPage() {
       >
         <View className='flex flex-col gap-3'>
           <View className='relative rounded-control overflow-hidden'>
-            <ScrollView
-              scrollY
-              showScrollbar={false}
-              className='h-[52vh] rounded-control overflow-hidden no-scrollbar'
-            >
-              <View className='pb-8'>
+            {h5 ? (
+              <View className='max-h-[58vh] overflow-y-auto rounded-control no-scrollbar'>
                 <Image src={posterUrl} mode='widthFix' className='w-full block' />
               </View>
-            </ScrollView>
-            <View
-              className='pointer-events-none absolute left-0 right-0 bottom-0 h-10'
-              style={{
-                background:
-                  'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.92) 100%)'
-              }}
-            />
+            ) : (
+              <ScrollView
+                scrollY
+                enhanced
+                showScrollbar={false}
+                style={{ height: `${posterScrollVh}vh` }}
+                className='rounded-control overflow-hidden no-scrollbar'
+              >
+                <View className={posterNeedsScrollHint ? 'pb-4' : ''}>
+                  <Image src={posterUrl} mode='widthFix' className='w-full block' />
+                </View>
+              </ScrollView>
+            )}
+            {posterNeedsScrollHint && (
+              <View
+                className='pointer-events-none absolute left-0 right-0 bottom-0 h-7'
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.88) 100%)'
+                }}
+              />
+            )}
           </View>
           <View className='flex items-center gap-2'>
             {!h5 && (

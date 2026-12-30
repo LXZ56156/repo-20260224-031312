@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { ChevronLeft } from 'lucide-react-taro';
@@ -14,12 +14,23 @@ interface SafeNavBarProps {
 
 /**
  * Apple HIG 极简毛玻璃导航栏：
- * - 与画布 #F2F2F7 自然融合，无生硬底边，不堆砌解释性副标题
- * - Weapp 端动态读取系统胶囊坐标，H5 端 1:1 模拟胶囊留白
+ * - 与画布 #F3F4F6 自然融合，无生硬底边，不堆砌解释性副标题
+ * - Weapp 端动态读取系统胶囊坐标；桌面 H5 1:1 模拟胶囊留白；真机移动浏览器 H5 启用轻量真机顶栏
  */
 export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: SafeNavBarProps) {
   const h5 = isH5Preview();
-  const metrics = useMemo(() => getSafeWindowMetrics(), []);
+  const [metrics, setMetrics] = useState(() => getSafeWindowMetrics());
+
+  useEffect(() => {
+    if (!h5 || typeof window === 'undefined') return;
+    const handleResize = () => {
+      setMetrics(getSafeWindowMetrics());
+    };
+    window.addEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [h5]);
 
   const handleBack = () => {
     try {
@@ -37,18 +48,35 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
   };
 
   const totalHeight = metrics.totalTopHeight;
+  const showDesktopH5Chrome = h5 && !metrics.isMobileBrowserH5;
+  const isVeryNarrow = metrics.windowWidth <= 340;
+  const isCompactWidth = metrics.windowWidth <= 368;
+
+  const titleSizeCls = showBack
+    ? isVeryNarrow
+      ? 'text-[17px]'
+      : 'text-[18px]'
+    : isVeryNarrow
+    ? 'text-[19px]'
+    : isCompactWidth
+    ? 'text-[22px]'
+    : 'text-[24px]';
+
+  const navPadCls = isVeryNarrow ? 'px-4 gap-2' : 'px-5 gap-2.5';
+  const glassBarFallbackCls = metrics.useSolidGlassFallback ? 'no-glass-fallback-bar' : '';
+  const glassPillFallbackCls = metrics.useSolidGlassFallback ? 'no-glass-fallback' : '';
 
   return (
     <>
       <View
         style={{ height: `${totalHeight}px` }}
-        className='fixed top-0 left-0 right-0 z-40 ios-glass-bar'
+        className={`fixed top-0 left-0 right-0 z-40 ios-glass-bar ${glassBarFallbackCls}`}
       >
         <View
           style={{ height: `${metrics.statusBarHeight}px` }}
           className='flex items-end justify-between px-5 pb-1.5 text-[12px] text-court-muted select-none'
         >
-          {h5 ? (
+          {showDesktopH5Chrome ? (
             <>
               <Text className='font-semibold text-court-ink tabular-nums'>9:41</Text>
               <View className='w-[92px] h-[24px] rounded-full bg-[#0B0D10]' />
@@ -59,25 +87,27 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
 
         <View
           style={{ height: `${metrics.navBarHeight}px` }}
-          className='px-5 flex items-center justify-between gap-2.5 relative'
+          className={`${navPadCls} flex items-center justify-between relative`}
         >
           <View
             style={!h5 ? { paddingRight: `${metrics.rightSafePadding}px` } : undefined}
-            className='flex items-center gap-2.5 min-w-0 flex-1'
+            className='flex items-center gap-2 min-w-0 flex-1'
           >
             {showBack && (
               <View
-                className='w-10 h-10 -ml-1.5 rounded-full ios-glass-pill flex items-center justify-center tap-pill flex-shrink-0'
+                className='w-11 h-11 -ml-1.5 flex items-center justify-center tap-pill flex-shrink-0'
                 onClick={handleBack}
               >
-                <ChevronLeft size={20} color='#111315' strokeWidth={2} />
+                <View
+                  className={`w-9 h-9 rounded-full ios-glass-pill flex items-center justify-center ${glassPillFallbackCls}`}
+                >
+                  <ChevronLeft size={20} color='#111315' strokeWidth={2} />
+                </View>
               </View>
             )}
             <View className='min-w-0 flex-1'>
               <Text
-                className={`block font-extrabold text-court-ink truncate leading-tight tracking-tight ${
-                  showBack ? 'text-[18px]' : 'text-[24px]'
-                }`}
+                className={`block font-extrabold text-court-ink truncate leading-tight tracking-tight ${titleSizeCls}`}
               >
                 {title}
               </Text>
@@ -90,7 +120,7 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
             {rightSlot ? <View className='flex-shrink-0'>{rightSlot}</View> : null}
           </View>
 
-          {h5 && (
+          {showDesktopH5Chrome && (
             <View
               aria-label='WeChat Capsule Placeholder'
               className='w-[87px] h-[32px] rounded-full ios-glass-pill flex items-center justify-around px-2 flex-shrink-0 select-none'

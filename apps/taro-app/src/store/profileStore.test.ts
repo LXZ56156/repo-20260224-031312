@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { profileStore } from './profileStore';
+import { getLastStorageError, profileStore } from './profileStore';
 
 describe('profileStore', () => {
   it('saves valid local profile and rejects invalid inputs', () => {
@@ -89,5 +89,67 @@ describe('profileStore', () => {
       gender: 'male',
       avatar: 'cloud://env/avatars/u1.png'
     });
+  });
+
+  it('resets old account state when hydrateFromCloud detects a different openid', () => {
+    profileStore.setOpenId('openid_user_A');
+    profileStore.saveLocalProfile({
+      nickName: '旧号昵称',
+      gender: 'male',
+      avatar: 'https://cdn.example.com/old_a.png'
+    });
+    expect(profileStore.getState().pendingSync).toBe(true);
+
+    // 切换到新账号 openid_user_B：必须重置旧昵称/旧头像/pendingSync，不串号
+    profileStore.hydrateFromCloud({
+      openid: 'openid_user_B',
+      nickName: '新号球友',
+      gender: 'female'
+    });
+    expect(profileStore.getState()).toMatchObject({
+      openid: 'openid_user_B',
+      nickName: '新号球友',
+      gender: 'female',
+      avatar: '',
+      pendingSync: false
+    });
+
+    // 切换到空资料新号 openid_user_C：清空旧号昵称与头像
+    profileStore.hydrateFromCloud({
+      openid: 'openid_user_C'
+    });
+    expect(profileStore.getState().openid).toBe('openid_user_C');
+    expect(profileStore.getState().nickName).not.toBe('新号球友');
+    expect(profileStore.getState().avatar).toBe('');
+    expect(profileStore.getState().pendingSync).toBe(false);
+  });
+
+  it('records lastStorageError when storage quota throws and clears on recovery', () => {
+    const g = globalThis as unknown as {
+      localStorage?: { getItem?: (k: string) => string | null; setItem?: (k: string, v: string) => void };
+    };
+    const prevStorage = g.localStorage;
+    try {
+      g.localStorage = {
+        getItem: () => null,
+        setItem: () => {
+          throw new Error('QuotaExceededError');
+        }
+      };
+      profileStore.saveLocalProfile({ nickName: '配额测试', gender: 'male' });
+      expect(getLastStorageError()).toContain('QuotaExceededError');
+      expect(profileStore.getLastStorageError()).toContain('QuotaExceededError');
+
+      g.localStorage = {
+        getItem: () => null,
+        setItem: () => {
+          // success
+        }
+      };
+      profileStore.saveLocalProfile({ nickName: '配额恢复', gender: 'male' });
+      expect(getLastStorageError()).toBeNull();
+    } finally {
+      g.localStorage = prevStorage;
+    }
   });
 });

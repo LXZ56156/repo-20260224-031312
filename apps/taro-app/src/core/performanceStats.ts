@@ -72,6 +72,32 @@ function normName(name: string): string {
   return String(name || '').trim().toLowerCase();
 }
 
+function isPlaceholderPlayerId(rawId: unknown): boolean {
+  const id = String(rawId || '').trim();
+  if (!id) return true;
+  const lower = id.toLowerCase();
+  if (lower === 'undefined' || lower === 'null' || lower === 'unknown') return true;
+  if (
+    id.startsWith('__empty_slot') ||
+    id.startsWith('__slot_') ||
+    id.endsWith('__single_pad')
+  ) {
+    return true;
+  }
+  if (/^tp_\d+$/i.test(id)) return true;
+  return false;
+}
+
+function getPlayerAggregateKey(player: RosterPlayer | undefined | null): string {
+  if (!player) return '';
+  const id = String(player.id || '').trim();
+  if (!isPlaceholderPlayerId(id)) {
+    return `id:${id}`;
+  }
+  const normalized = normName(player.name);
+  return normalized ? `name:${normalized}` : '';
+}
+
 export function computePersonalPerformance(
   snapshots: CompletedTournamentSnapshot[],
   playerName: string,
@@ -148,6 +174,20 @@ export function computePersonalPerformance(
       const myTeam = isA ? m.teamA : m.teamB;
       const oppTeam = isA ? m.teamB : m.teamA;
       const myIdx = isA ? inA : inB;
+      const myPlayer = myTeam[myIdx];
+      const myId = String(myPlayer?.id || '').trim();
+      const myNorm = normName(myPlayer?.name || '');
+      const isSelfPlayer = (candidate: RosterPlayer | undefined | null): boolean => {
+        if (!candidate) return false;
+        const cid = String(candidate.id || '').trim();
+        const cNorm = normName(candidate.name);
+        if (targetOpenId && cid && cid === targetOpenId) return true;
+        if (myId && !isPlaceholderPlayerId(myId) && cid && cid === myId) return true;
+        if (target && cNorm && cNorm === target) return true;
+        if (myNorm && cNorm && cNorm === myNorm) return true;
+        return false;
+      };
+
       const partner = myTeam[myIdx === 0 ? 1 : 0];
       const myScore = isA ? m.scoreA : m.scoreB;
       const oppScore = isA ? m.scoreB : m.scoreA;
@@ -165,31 +205,35 @@ export function computePersonalPerformance(
       base.pointsFor += myScore;
       base.pointsAgainst += oppScore;
 
-      const hasPartner = Boolean(partner && String(partner.name || '').trim());
-      if (hasPartner && partner) {
-        const key = normName(partner.name);
-        const cur = partnerMap.get(key) || {
-          partnerName: partner.name,
-          matches: 0,
-          wins: 0,
-          losses: 0,
-          pointDiff: 0
-        };
-        cur.matches += 1;
-        if (win) cur.wins += 1;
-        else cur.losses += 1;
-        cur.pointDiff += myScore - oppScore;
-        partnerMap.set(key, cur);
+      const partnerCleanName = String(partner?.name || '').trim();
+      const hasValidPartner = Boolean(partner && partnerCleanName && !isSelfPlayer(partner));
+      if (hasValidPartner && partner) {
+        const key = getPlayerAggregateKey(partner);
+        if (key) {
+          const cur = partnerMap.get(key) || {
+            partnerName: partnerCleanName,
+            matches: 0,
+            wins: 0,
+            losses: 0,
+            pointDiff: 0
+          };
+          cur.matches += 1;
+          if (win) cur.wins += 1;
+          else cur.losses += 1;
+          cur.pointDiff += myScore - oppScore;
+          partnerMap.set(key, cur);
+        }
       }
 
-      const validOpponents = oppTeam
-        .map((p) => String(p?.name || '').trim())
-        .filter(Boolean);
-
+      const validOpponents: string[] = [];
       const seenOppKeys = new Set<string>();
-      for (const oppName of validOpponents) {
-        const oppKey = normName(oppName);
-        if (!oppKey || (target && oppKey === target) || seenOppKeys.has(oppKey)) continue;
+      for (const opp of oppTeam) {
+        const oppName = String(opp?.name || '').trim();
+        if (!oppName) continue;
+        validOpponents.push(oppName);
+        if (isSelfPlayer(opp)) continue;
+        const oppKey = getPlayerAggregateKey(opp);
+        if (!oppKey || seenOppKeys.has(oppKey)) continue;
         seenOppKeys.add(oppKey);
         const cur = rivalMap.get(oppKey) || { name: oppName, games: 0, wins: 0 };
         cur.games += 1;
@@ -201,7 +245,7 @@ export function computePersonalPerformance(
         tournamentId: snap.id,
         tournamentName: snap.name,
         matchId: m.id,
-        partnerName: hasPartner && partner ? partner.name : '单打',
+        partnerName: hasValidPartner ? partnerCleanName : '单打',
         opponentNames:
           validOpponents.length >= 2
             ? [validOpponents[0], validOpponents[1]]
@@ -302,9 +346,9 @@ export function formatPerformanceShareText(stats: PerformanceStats): string {
   const diff = stats.pointDiff > 0 ? `+${stats.pointDiff}` : `${stats.pointDiff}`;
   const streak =
     stats.currentStreak.type === 'win'
-      ? `${stats.currentStreak.count}连胜`
+      ? `${stats.currentStreak.count} 连胜`
       : stats.currentStreak.type === 'loss'
-      ? `${stats.currentStreak.count}连败`
+      ? `${stats.currentStreak.count} 连败`
       : '暂无连胜';
   const lines = [
     `【${stats.playerName || '我的'}羽球战绩卡 · ${windowLabel}】`,

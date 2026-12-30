@@ -163,6 +163,35 @@ export function formatRelativeTimeLabel(
   return `${mm}-${dd} ${hh}:${mi}`;
 }
 
+function pickNonEmpty(...vals: unknown[]): string {
+  for (const val of vals) {
+    if (val === null || val === undefined) continue;
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      if (trimmed) return trimmed;
+    } else if (typeof val === 'number' && Number.isFinite(val)) {
+      return String(val);
+    }
+  }
+  return '';
+}
+
+function normalizeNameKey(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+function buildLegacyNameId(nameKey: string): string {
+  return `legacy_p_${nameKey}`;
+}
+
+function isPlaceholderPlayerId(id: string): boolean {
+  return (
+    id.startsWith('__empty_slot') ||
+    id.startsWith('__slot_') ||
+    id.endsWith('__single_pad')
+  );
+}
+
 function normalizeGender(raw: unknown): PlayerGender {
   const g = String(raw || '').trim().toLowerCase();
   if (g === 'male' || g === 'm' || g === '男') return 'male';
@@ -178,15 +207,13 @@ function normalizeSquad(raw: unknown, fallbackIdx: number): PlayerSquad {
 }
 
 function safePlayerName(raw: Record<string, unknown>, fallbackIdx: number): string {
-  const candidate = String(
-    raw.name || raw.nickName || raw.nickname || raw.displayName || ''
-  ).trim();
+  const candidate = pickNonEmpty(raw.name, raw.nickName, raw.nickname, raw.displayName);
   if (candidate) return candidate;
   return `球友${fallbackIdx + 1}`;
 }
 
 function safePlayerAvatar(raw: Record<string, unknown>): string | undefined {
-  const candidate = String(raw.avatar || raw.avatarUrl || '').trim();
+  const candidate = pickNonEmpty(raw.avatar, raw.avatarUrl);
   return candidate || undefined;
 }
 
@@ -210,7 +237,8 @@ export function normalizeCloudPlayers(rawPlayers: unknown): NormalizedRosterPlay
     }
     if (!item || typeof item !== 'object') return;
     const rec = item as Record<string, unknown>;
-    const id = String(rec.id || rec.playerId || rec._id || `p_${idx + 1}`).trim();
+    const explicitId = pickNonEmpty(rec.id, rec.playerId, rec._id);
+    const id = explicitId || `p_${idx + 1}`;
     if (!id || seenIds.has(id)) return;
     seenIds.add(id);
     const avatar = safePlayerAvatar(rec);
@@ -231,7 +259,63 @@ export function normalizeCloudPlayers(rawPlayers: unknown): NormalizedRosterPlay
 
 function extractPlayersFromRounds(rawRounds: unknown): NormalizedRosterPlayer[] {
   if (!Array.isArray(rawRounds)) return [];
-  const collected: unknown[] = [];
+  const result: NormalizedRosterPlayer[] = [];
+  const seenIds = new Set<string>();
+  const seenNameToId = new Map<string, string>();
+  let fallbackSeq = 0;
+
+  const consumeEntry = (entry: unknown): void => {
+    if (typeof entry === 'string') {
+      const id = entry.trim();
+      if (!id || isPlaceholderPlayerId(id) || seenIds.has(id)) return;
+      seenIds.add(id);
+      result.push({
+        id,
+        name: `球友${result.length + 1}`,
+        gender: 'unknown',
+        squad: result.length % 2 === 0 ? 'A' : 'B'
+      });
+      return;
+    }
+    if (!entry || typeof entry !== 'object') return;
+    const rec = entry as Record<string, unknown>;
+    const explicitId = pickNonEmpty(rec.id, rec.playerId, rec._id);
+    const rawName = pickNonEmpty(rec.name, rec.nickName, rec.nickname, rec.displayName);
+    const nameKey = rawName ? normalizeNameKey(rawName) : '';
+
+    let id = '';
+    if (explicitId) {
+      if (isPlaceholderPlayerId(explicitId) || seenIds.has(explicitId)) return;
+      id = explicitId;
+    } else if (nameKey) {
+      if (seenNameToId.has(nameKey)) return;
+      id = buildLegacyNameId(nameKey);
+      if (seenIds.has(id)) return;
+    } else {
+      do {
+        fallbackSeq += 1;
+        id = `tp_${fallbackSeq}`;
+      } while (seenIds.has(id));
+    }
+
+    seenIds.add(id);
+    if (nameKey && !seenNameToId.has(nameKey)) {
+      seenNameToId.set(nameKey, id);
+    }
+
+    const avatar = safePlayerAvatar(rec);
+    const player: NormalizedRosterPlayer = {
+      id,
+      name: rawName || `球友${result.length + 1}`,
+      gender: normalizeGender(rec.gender),
+      squad: normalizeSquad(rec.squad, result.length)
+    };
+    if (avatar) {
+      player.avatar = avatar;
+    }
+    result.push(player);
+  };
+
   for (const rawRound of rawRounds) {
     if (!rawRound || typeof rawRound !== 'object') continue;
     const roundMatches = (rawRound as Record<string, unknown>).matches;
@@ -239,16 +323,16 @@ function extractPlayersFromRounds(rawRounds: unknown): NormalizedRosterPlayer[] 
     for (const rawMatch of roundMatches) {
       if (!rawMatch || typeof rawMatch !== 'object') continue;
       const mRec = rawMatch as Record<string, unknown>;
-      if (Array.isArray(mRec.teamA)) collected.push(...mRec.teamA);
-      if (Array.isArray(mRec.teamB)) collected.push(...mRec.teamB);
+      if (Array.isArray(mRec.teamA)) {
+        for (const entry of mRec.teamA) consumeEntry(entry);
+      }
+      if (Array.isArray(mRec.teamB)) {
+        for (const entry of mRec.teamB) consumeEntry(entry);
+      }
     }
   }
-  return normalizeCloudPlayers(collected).filter(
-    (p) =>
-      !p.id.startsWith('__empty_slot') &&
-      !p.id.startsWith('__slot_') &&
-      !p.id.endsWith('__single_pad')
-  );
+
+  return result;
 }
 
 function resolveDocPlayers(
@@ -267,7 +351,10 @@ function resolveDocPlayers(
 
 function resolveTeamPlayers(
   rawTeam: unknown,
-  playerMap: Map<string, RosterPlayer>
+  playerMap: Map<string, RosterPlayer>,
+  playerByNameMap: Map<string, RosterPlayer>,
+  fallbackSeq: { value: number },
+  syntheticByName: Map<string, RosterPlayer>
 ): RosterPlayer[] {
   if (!Array.isArray(rawTeam)) return [];
   const resolved: RosterPlayer[] = [];
@@ -277,30 +364,86 @@ function resolveTeamPlayers(
       const id = entry.trim();
       if (!id) return;
       const found = playerMap.get(id);
-      resolved.push(
-        found || {
+      if (found) {
+        resolved.push(found);
+      } else {
+        const created: RosterPlayer = {
           id,
           name: `球友${idx + 1}`,
           gender: 'unknown',
           squad: 'A'
-        }
-      );
+        };
+        playerMap.set(id, created);
+        resolved.push(created);
+      }
       return;
     }
     if (entry && typeof entry === 'object') {
       const rec = entry as Record<string, unknown>;
-      const id = String(rec.id || rec.playerId || rec._id || `tp_${idx}`).trim();
-      const found = id ? playerMap.get(id) : undefined;
-      if (found) {
-        resolved.push(found);
-      } else {
-        resolved.push({
-          id: id || `tp_${idx}`,
-          name: safePlayerName(rec, idx),
+      const explicitId = pickNonEmpty(rec.id, rec.playerId, rec._id);
+      const rawName = pickNonEmpty(rec.name, rec.nickName, rec.nickname, rec.displayName);
+      const nameKey = rawName ? normalizeNameKey(rawName) : '';
+
+      if (explicitId) {
+        const found = playerMap.get(explicitId);
+        if (found) {
+          resolved.push(found);
+          return;
+        }
+        const created: RosterPlayer = {
+          id: explicitId,
+          name: rawName || `球友${idx + 1}`,
           gender: normalizeGender(rec.gender),
           squad: normalizeSquad(rec.squad, idx)
-        });
+        };
+        playerMap.set(explicitId, created);
+        if (nameKey && !playerByNameMap.has(nameKey)) {
+          playerByNameMap.set(nameKey, created);
+        }
+        resolved.push(created);
+        return;
       }
+
+      if (nameKey) {
+        const byName = playerByNameMap.get(nameKey) || syntheticByName.get(nameKey);
+        if (byName) {
+          resolved.push(byName);
+          return;
+        }
+        let synthId = buildLegacyNameId(nameKey);
+        if (playerMap.has(synthId)) {
+          let suffix = 2;
+          while (playerMap.has(`${synthId}_${suffix}`)) {
+            suffix += 1;
+          }
+          synthId = `${synthId}_${suffix}`;
+        }
+        const created: RosterPlayer = {
+          id: synthId,
+          name: rawName,
+          gender: normalizeGender(rec.gender),
+          squad: normalizeSquad(rec.squad, fallbackSeq.value)
+        };
+        playerMap.set(synthId, created);
+        playerByNameMap.set(nameKey, created);
+        syntheticByName.set(nameKey, created);
+        resolved.push(created);
+        return;
+      }
+
+      let synthId = '';
+      do {
+        fallbackSeq.value += 1;
+        synthId = `tp_${fallbackSeq.value}`;
+      } while (playerMap.has(synthId));
+      const created: RosterPlayer = {
+        id: synthId,
+        name: `球友${fallbackSeq.value}`,
+        gender: normalizeGender(rec.gender),
+        squad: normalizeSquad(rec.squad, fallbackSeq.value - 1)
+      };
+      playerMap.set(synthId, created);
+      resolved.push(created);
     }
   });
 
@@ -365,6 +508,14 @@ function extractMatchScores(match: Record<string, unknown>): { scoreA: number; s
   return { scoreA, scoreB };
 }
 
+function parseExplicitRoundIndex(raw: unknown): number | null {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === 'string' && raw.trim() === '') return null;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0) return null;
+  return n;
+}
+
 export function normalizeCloudRoundsToMatches(
   rawRounds: unknown,
   players: RosterPlayer[],
@@ -372,29 +523,41 @@ export function normalizeCloudRoundsToMatches(
 ): DoublesMatch[] {
   if (!Array.isArray(rawRounds)) return [];
   const playerMap = new Map<string, RosterPlayer>();
+  const playerByNameMap = new Map<string, RosterPlayer>();
   for (const p of players) {
     playerMap.set(p.id, p);
+    const nameKey = normalizeNameKey(p.name);
+    if (nameKey && !playerByNameMap.has(nameKey)) {
+      playerByNameMap.set(nameKey, p);
+    }
   }
+  const fallbackSeq = { value: 0 };
+  const syntheticByName = new Map<string, RosterPlayer>();
+
+  const explicitIndices: number[] = [];
+  for (const rawRound of rawRounds) {
+    if (!rawRound || typeof rawRound !== 'object') continue;
+    const parsed = parseExplicitRoundIndex((rawRound as Record<string, unknown>).roundIndex);
+    if (parsed !== null) explicitIndices.push(parsed);
+  }
+  const isZeroBased = explicitIndices.length === 0 || Math.min(...explicitIndices) === 0;
 
   const matches: DoublesMatch[] = [];
 
   rawRounds.forEach((rawRound, rIdx) => {
     if (!rawRound || typeof rawRound !== 'object') return;
     const roundRec = rawRound as Record<string, unknown>;
+    const explicitRoundIndex = parseExplicitRoundIndex(roundRec.roundIndex);
     const cloudRoundIndex =
-      roundRec.roundIndex !== undefined && Number.isFinite(Number(roundRec.roundIndex))
-        ? Number(roundRec.roundIndex)
-        : rIdx;
-    const displayRound = cloudRoundIndex === 0 ? rIdx + 1 : Math.max(1, rIdx + 1);
+      explicitRoundIndex !== null ? explicitRoundIndex : isZeroBased ? rIdx : rIdx + 1;
+    const displayRound = isZeroBased ? cloudRoundIndex + 1 : Math.max(1, cloudRoundIndex);
     const roundMatches = Array.isArray(roundRec.matches) ? roundRec.matches : [];
 
     roundMatches.forEach((rawMatch, mIdx) => {
       if (!rawMatch || typeof rawMatch !== 'object') return;
       const mRec = rawMatch as Record<string, unknown>;
-      const cloudMatchIndex =
-        mRec.matchIndex !== undefined && Number.isFinite(Number(mRec.matchIndex))
-          ? Number(mRec.matchIndex)
-          : mIdx;
+      const explicitMatchIndex = parseExplicitRoundIndex(mRec.matchIndex);
+      const cloudMatchIndex = explicitMatchIndex !== null ? explicitMatchIndex : mIdx;
       const court = Math.max(1, toSafeNonNegInt(mRec.court ?? mRec.courtNo, mIdx + 1));
       const { scoreA, scoreB } = extractMatchScores(mRec);
       const rawStatus = String(mRec.status || '').trim().toLowerCase();
@@ -407,14 +570,26 @@ export function normalizeCloudRoundsToMatches(
       } else if (rawStatus === 'playing' || rawStatus === 'ongoing') {
         status = 'playing';
       } else if (scoreA > 0 || scoreB > 0) {
-        status = tournamentStatus === 'finished' || scoreA !== scoreB ? 'finished' : 'playing';
+        status = tournamentStatus === 'finished' ? 'finished' : 'playing';
       }
 
-      const teamAList = resolveTeamPlayers(mRec.teamA, playerMap);
-      const teamBList = resolveTeamPlayers(mRec.teamB, playerMap);
+      const teamAList = resolveTeamPlayers(
+        mRec.teamA,
+        playerMap,
+        playerByNameMap,
+        fallbackSeq,
+        syntheticByName
+      );
+      const teamBList = resolveTeamPlayers(
+        mRec.teamB,
+        playerMap,
+        playerByNameMap,
+        fallbackSeq,
+        syntheticByName
+      );
 
       matches.push({
-        id: String(mRec.id || `cloud_r${cloudRoundIndex}_m${cloudMatchIndex}`),
+        id: pickNonEmpty(mRec.id) || `cloud_r${cloudRoundIndex}_m${cloudMatchIndex}`,
         round: displayRound,
         court,
         cloudRoundIndex,
@@ -437,10 +612,10 @@ export function normalizeTournamentSummary(
   nowMs: number = Date.now()
 ): NormalizedTournamentSummary {
   const doc = fullDoc || {};
-  const id = String(rawItem.id || rawItem._id || doc._id || doc.id || '').trim();
+  const id = pickNonEmpty(rawItem.id, rawItem._id, doc._id, doc.id);
   const modeInfo = normalizeMode(doc.mode ?? rawItem.mode);
   const status = normalizeStatus(doc.status ?? rawItem.status);
-  const name = String(doc.name || rawItem.name || modeInfo.modeLabel || '羽球赛事').trim();
+  const name = pickNonEmpty(doc.name, rawItem.name, modeInfo.modeLabel, '羽球赛事');
 
   const players = resolveDocPlayers(doc, rawItem.players);
   const docMatches = normalizeCloudRoundsToMatches(doc.rounds, players, status);
@@ -468,23 +643,22 @@ export function normalizeTournamentSummary(
 
   const updatedAtMs =
     parseTimestampMs(doc.updatedAt) ||
+    parseTimestampMs(doc.updatedAtTs) ||
     parseTimestampMs(rawItem.updatedAt) ||
+    parseTimestampMs(rawItem.updatedAtTs) ||
+    parseTimestampMs(doc.finishedAt) ||
     parseTimestampMs(doc.createdAt) ||
     0;
 
   const updatedAtLabel =
-    typeof rawItem.updatedAtLabel === 'string' && rawItem.updatedAtLabel.trim()
-      ? rawItem.updatedAtLabel.trim()
-      : formatRelativeTimeLabel(updatedAtMs, status, nowMs);
+    pickNonEmpty(rawItem.updatedAtLabel) ||
+    formatRelativeTimeLabel(updatedAtMs, status, nowMs);
 
   return {
     id,
     name,
     mode: modeInfo.mode,
-    modeLabel:
-      typeof rawItem.modeLabel === 'string' && rawItem.modeLabel.trim()
-        ? rawItem.modeLabel.trim()
-        : modeInfo.modeLabel,
+    modeLabel: pickNonEmpty(rawItem.modeLabel) || modeInfo.modeLabel,
     status,
     playerCount,
     finishedMatches,
@@ -500,10 +674,10 @@ export function normalizeCloudDocToActiveState(
   doc: Record<string, unknown>,
   fallback?: Partial<NormalizedTournamentSummary>
 ): NormalizedActiveTournament {
-  const id = String(doc._id || doc.id || fallback?.id || '').trim();
+  const id = pickNonEmpty(doc._id, doc.id, fallback?.id);
   const modeInfo = normalizeMode(doc.mode ?? fallback?.mode);
   const status = normalizeStatus(doc.status ?? fallback?.status);
-  const name = String(doc.name || fallback?.name || modeInfo.modeLabel || '羽球赛事').trim();
+  const name = pickNonEmpty(doc.name, fallback?.name, modeInfo.modeLabel, '羽球赛事');
   const players = resolveDocPlayers(doc);
   const matches = normalizeCloudRoundsToMatches(doc.rounds, players, status);
 
@@ -517,10 +691,14 @@ export function normalizeCloudDocToActiveState(
 
   const maxRound = matches.reduce((mx, m) => Math.max(mx, m.round), 0);
   const roundsCount = Math.max(1, maxRound || (Array.isArray(doc.rounds) ? doc.rounds.length : 4));
-  const updatedAt = parseTimestampMs(doc.updatedAt) || Date.now();
+  const updatedAt =
+    parseTimestampMs(doc.updatedAt) ||
+    parseTimestampMs(doc.updatedAtTs) ||
+    parseTimestampMs(doc.finishedAt) ||
+    parseTimestampMs(doc.createdAt) ||
+    Date.now();
 
-  const creatorIdRaw = String(doc.creatorId ?? doc._openid ?? '').trim();
-  const creatorId = creatorIdRaw || undefined;
+  const creatorId = pickNonEmpty(doc.creatorId, doc._openid) || undefined;
   const coManagers = Array.isArray(doc.coManagers)
     ? doc.coManagers.map((x) => String(x || '').trim()).filter(Boolean)
     : undefined;
@@ -560,7 +738,12 @@ export function normalizeCloudDocToCompletedSnapshot(
 ): CompletedTournamentSnapshot | null {
   const active = normalizeCloudDocToActiveState(doc);
   if (!active.id) return null;
-  const finishedAt = parseTimestampMs(doc.updatedAt) || parseTimestampMs(doc.createdAt) || nowMs;
+  const finishedAt =
+    parseTimestampMs(doc.finishedAt) ||
+    parseTimestampMs(doc.updatedAt) ||
+    parseTimestampMs(doc.updatedAtTs) ||
+    parseTimestampMs(doc.createdAt) ||
+    nowMs;
   return {
     id: active.id,
     name: active.name,

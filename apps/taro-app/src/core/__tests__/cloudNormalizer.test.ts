@@ -331,4 +331,131 @@ describe('cloudNormalizer (production CloudBase contract resilience)', () => {
     expect(active.players[0].avatar).toBe('cloud://env/a1.png');
     expect(active.players[1].avatar).toBe('https://cdn.example.com/a2.png');
   });
+
+  it('assigns non-colliding stable IDs for legacy missing-ID round players across teams and rounds', () => {
+    const legacyDoc = {
+      _id: 'tour_legacy_noid',
+      name: '   ',
+      mode: 'multi_rotate',
+      status: 'finished',
+      updatedAtTs: 1734740800000,
+      rounds: [
+        {
+          roundIndex: 0,
+          matches: [
+            {
+              matchIndex: 0,
+              court: 1,
+              teamA: [{ name: '阿明', gender: 'male' }, { name: '小美', gender: 'female' }],
+              teamB: [{ name: '老张', gender: 'male' }, { name: '小红', gender: 'female' }],
+              scoreA: 21,
+              scoreB: 15
+            }
+          ]
+        },
+        {
+          roundIndex: 1,
+          matches: [
+            {
+              matchIndex: 0,
+              court: 1,
+              teamA: [{ name: '阿明', gender: 'male' }, { name: '老张', gender: 'male' }],
+              teamB: [{ name: '小美', gender: 'female' }, { name: '小红', gender: 'female' }],
+              scoreA: 21,
+              scoreB: 18
+            }
+          ]
+        }
+      ]
+    };
+
+    const active = normalizeCloudDocToActiveState(legacyDoc);
+    expect(active.name).toBe('多人轮转');
+    expect(active.updatedAt).toBe(1734740800000);
+    expect(active.players).toHaveLength(4);
+    const playerIds = new Set(active.players.map((p) => p.id));
+    expect(playerIds.size).toBe(4);
+
+    // teamA and teamB in match 0 must have 4 distinct IDs matching active.players
+    const m0Ids = [...active.matches[0].teamA, ...active.matches[0].teamB].map((p) => p.id);
+    expect(new Set(m0Ids).size).toBe(4);
+    for (const id of m0Ids) expect(playerIds.has(id)).toBe(true);
+
+    // Same player name across rounds gets identical stable ID
+    expect(active.matches[0].teamA[0].id).toBe(active.matches[1].teamA[0].id);
+
+    // Nameless objects without IDs in teamA/teamB still do not collide
+    const namelessMatches = normalizeCloudRoundsToMatches(
+      [
+        {
+          roundIndex: 0,
+          matches: [
+            { matchIndex: 0, teamA: [{}, {}], teamB: [{}, {}], scoreA: 0, scoreB: 0 }
+          ]
+        }
+      ],
+      [],
+      'running'
+    );
+    const namelessIds = [...namelessMatches[0].teamA, ...namelessMatches[0].teamB].map((p) => p.id);
+    expect(new Set(namelessIds).size).toBe(4);
+  });
+
+  it('respects 0-based and 1-based cloudRoundIndex including sparse indices', () => {
+    const players = normalizeCloudPlayers(['p1', 'p2', 'p3', 'p4']);
+    const zeroBasedSparse = normalizeCloudRoundsToMatches(
+      [
+        { roundIndex: 0, matches: [{ matchIndex: 0, teamA: ['p1', 'p2'], teamB: ['p3', 'p4'] }] },
+        { roundIndex: 2, matches: [{ matchIndex: 0, teamA: ['p1', 'p3'], teamB: ['p2', 'p4'] }] }
+      ],
+      players
+    );
+    expect(zeroBasedSparse.map((m) => m.round)).toEqual([1, 3]);
+
+    const oneBasedSparse = normalizeCloudRoundsToMatches(
+      [
+        { roundIndex: 2, matches: [{ matchIndex: 0, teamA: ['p1', 'p2'], teamB: ['p3', 'p4'] }] },
+        { roundIndex: 4, matches: [{ matchIndex: 0, teamA: ['p1', 'p3'], teamB: ['p2', 'p4'] }] }
+      ],
+      players
+    );
+    expect(oneBasedSparse.map((m) => m.round)).toEqual([2, 4]);
+  });
+
+  it('does not misclassify scored matches without status as finished unless tournamentStatus is finished', () => {
+    const players = normalizeCloudPlayers(['p1', 'p2', 'p3', 'p4']);
+    const rounds = [
+      {
+        roundIndex: 0,
+        matches: [
+          { matchIndex: 0, teamA: ['p1', 'p2'], teamB: ['p3', 'p4'], scoreA: 12, scoreB: 8 }
+        ]
+      }
+    ];
+    const runningMatches = normalizeCloudRoundsToMatches(rounds, players, 'running');
+    expect(runningMatches[0].status).toBe('playing');
+
+    const finishedMatches = normalizeCloudRoundsToMatches(rounds, players, 'finished');
+    expect(finishedMatches[0].status).toBe('finished');
+  });
+
+  it('supports updatedAtTs and trims whitespace-only strings in summaries and snapshots', () => {
+    const now = 1734741000000;
+    const summary = normalizeTournamentSummary(
+      { id: '   ', _id: 't_ws_1', name: '   ', updatedAtTs: 1734740900000 },
+      { name: '   ', mode: 'squad_doubles', status: 'finished', updatedAtTs: 1734740900000 },
+      now
+    );
+    expect(summary.id).toBe('t_ws_1');
+    expect(summary.name).toBe('小队双打');
+    expect(summary.updatedAtMs).toBe(1734740900000);
+
+    const snap = normalizeCloudDocToCompletedSnapshot(
+      { _id: 't_ws_1', name: '   ', mode: 'squad_doubles', status: 'finished', updatedAtTs: 1734740900000 },
+      now
+    );
+    expect(snap).not.toBeNull();
+    expect(snap!.name).toBe('小队双打');
+    expect(snap!.finishedAt).toBe(1734740900000);
+  });
 });

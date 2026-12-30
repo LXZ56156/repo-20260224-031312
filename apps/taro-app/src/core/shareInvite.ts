@@ -1,4 +1,4 @@
-const SHARE_SCENE_PATTERN = /^[0-9A-Za-z!#$&'()*+,/:;=?@._~-]{1,32}$/;
+const SHARE_SCENE_PATTERN = /^[0-9A-Za-z!#$&'()*+,/:;=?@._~-]{1,64}$/;
 
 export interface InviteMessageInput {
   tournamentId: string;
@@ -17,10 +17,11 @@ export interface ParsedInviteCode {
 
 export function buildInviteMessage(input: InviteMessageInput): string {
   const cleanId = String(input.tournamentId || '').trim();
-  const title = String(input.name || '羽球双打局').trim();
+  const title = String(input.name || '').trim() || '羽球双打局';
+  const modeLabel = String(input.modeLabel || '').trim() || '多人轮转';
   const lines = [
     `🏸 邀你加入「${title}」`,
-    `${input.modeLabel} · ${input.pointsPerGame}分制 · ${input.courtCount}片场地（已报 ${input.playerCount} 人）`
+    `${modeLabel} · ${input.pointsPerGame}分制 · ${input.courtCount}片场地（已报 ${input.playerCount} 人）`
   ];
   if (cleanId) {
     lines.push('复制整段打开羽球轮转助手即可快速入局：');
@@ -36,17 +37,17 @@ export function parseInviteCode(raw: string): ParsedInviteCode {
   }
 
   // 1. Prefer explicit 【羽球局:#<id>】 marker first
-  const explicitMatch = text.match(/【羽球局:#([0-9A-Za-z!#$&'()*+,/:;=?@._~-]{1,32})】/);
+  const explicitMatch = text.match(/【羽球局:#([0-9A-Za-z!#$&'()*+,/:;=?@._~-]{1,64})】/);
   if (explicitMatch && explicitMatch[1]) {
     return { ok: true, tournamentId: explicitMatch[1] };
   }
 
-  const bracketMatch = text.match(/【[^】]*?#([0-9A-Za-z!#$&'()*+,/:;=?@._~-]{1,32})】/);
+  const bracketMatch = text.match(/【[^】]*?#([0-9A-Za-z!#$&'()*+,/:;=?@._~-]{1,64})】/);
   if (bracketMatch && bracketMatch[1]) {
     return { ok: true, tournamentId: bracketMatch[1] };
   }
 
-  const hashMatch = text.match(/#([0-9A-Za-z!#$&'()*+,/:;=?@._~-]{1,32})/);
+  const hashMatch = text.match(/#([0-9A-Za-z!#$&'()*+,/:;=?@._~-]{1,64})/);
   if (hashMatch && hashMatch[1]) {
     return { ok: true, tournamentId: hashMatch[1] };
   }

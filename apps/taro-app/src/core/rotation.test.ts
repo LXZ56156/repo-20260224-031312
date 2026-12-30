@@ -5,7 +5,9 @@ import {
   evaluateLobbyReadiness,
   generateDoublesSchedule,
   generateFixedPairSchedule,
+  generateModeSchedule,
   generateSquadDoublesSchedule,
+  getFixedPairPartition,
   getRoundBenchPlayers,
   type RosterPlayer
 } from './rotation';
@@ -164,8 +166,8 @@ describe('evaluateLobbyReadiness', () => {
     expect(res.ready).toBe(true);
     expect(res.activeCourts).toBe(1);
     expect(res.benchPerRound).toBe(2);
-    expect(res.summary).toBe('已就绪 · 6人 · 1片场 · 每轮轮空2人');
-    expect(res.warning).toBe('6人开1片场 · 满2片需8人');
+    expect(res.summary).toBe('已就绪 · 6人 · 1片场地 · 每轮轮空2人');
+    expect(res.warning).toBe('6人开1片场地 · 满2片需8人');
   });
 
   it('returns clean summary without warning when all courts are full', () => {
@@ -173,14 +175,116 @@ describe('evaluateLobbyReadiness', () => {
     expect(full.ready).toBe(true);
     expect(full.activeCourts).toBe(2);
     expect(full.benchPerRound).toBe(0);
-    expect(full.summary).toBe('已就绪 · 8人 · 2片场');
+    expect(full.summary).toBe('已就绪 · 8人 · 2片场地');
     expect(full.warning).toBeUndefined();
 
     const withBench = evaluateLobbyReadiness(10, 2, 4, 'squad_doubles');
     expect(withBench.ready).toBe(true);
     expect(withBench.activeCourts).toBe(2);
     expect(withBench.benchPerRound).toBe(2);
-    expect(withBench.summary).toBe('已就绪 · 10人 · 2片场 · 每轮轮空2人');
+    expect(withBench.summary).toBe('已就绪 · 10人 · 2片场地 · 每轮轮空2人');
     expect(withBench.warning).toBeUndefined();
+  });
+
+  it('validates squad_doubles team balance and fixed_pair_rr odd player bye', () => {
+    const imbalancedNotReady: RosterPlayer[] = [
+      { id: 's1', name: '甲', gender: 'male', squad: 'A' },
+      { id: 's2', name: '乙', gender: 'male', squad: 'A' },
+      { id: 's3', name: '丙', gender: 'male', squad: 'A' },
+      { id: 's4', name: '丁', gender: 'female', squad: 'B' }
+    ];
+    const blocked = evaluateLobbyReadiness(4, 1, 4, 'squad_doubles', imbalancedNotReady);
+    expect(blocked.ready).toBe(false);
+    expect(blocked.warning).toContain('每队至少需 2 人');
+
+    const unevenSquad: RosterPlayer[] = [
+      { id: 's1', name: '甲', gender: 'male', squad: 'A' },
+      { id: 's2', name: '乙', gender: 'male', squad: 'A' },
+      { id: 's3', name: '丙', gender: 'male', squad: 'A' },
+      { id: 's4', name: '丁', gender: 'male', squad: 'A' },
+      { id: 's5', name: '戊', gender: 'female', squad: 'A' },
+      { id: 's6', name: '己', gender: 'female', squad: 'B' },
+      { id: 's7', name: '庚', gender: 'female', squad: 'B' },
+      { id: 's8', name: '辛', gender: 'female', squad: 'B' }
+    ];
+    const unevenRes = evaluateLobbyReadiness(8, 2, 4, 'squad_doubles', unevenSquad);
+    expect(unevenRes.ready).toBe(true);
+    expect(unevenRes.activeCourts).toBe(1);
+    expect(unevenRes.warning).toContain('人数不均');
+
+    const oddPlayers = SAMPLE_PLAYERS.slice(0, 7);
+    const oddFixed = evaluateLobbyReadiness(7, 2, 4, 'fixed_pair_rr', oddPlayers);
+    expect(oddFixed.ready).toBe(true);
+    expect(oddFixed.warning).toContain('大飞');
+    expect(oddFixed.warning).toContain('轮空');
+
+    const partition = getFixedPairPartition(oddPlayers);
+    expect(partition.pairs).toHaveLength(3);
+    expect(partition.unpairedPlayer?.id).toBe('p7');
+  });
+
+  it('ignores non-finite scores in computeSquadTotals', () => {
+    const matches = generateSquadDoublesSchedule(SAMPLE_PLAYERS, 2, 1);
+    matches[0].scoreA = Number.NaN;
+    matches[0].scoreB = 15;
+    matches[0].status = 'finished';
+    matches[1].scoreA = 21;
+    matches[1].scoreB = 17;
+    matches[1].status = 'finished';
+    expect(computeSquadTotals(matches)).toEqual({
+      winsA: 1,
+      winsB: 0,
+      pointsA: 21,
+      pointsB: 17,
+      finishedMatches: 1
+    });
+  });
+
+  it('optimizes 8-player 2-court mixed doubles and avoids mechanical round 8 repeat of round 1', () => {
+    const mixed7 = generateDoublesSchedule(SAMPLE_PLAYERS, 2, 7, { preferMixedDoubles: true });
+    expect(mixed7).toHaveLength(14);
+    // Rounds 1..4 should be 100% pure mixed doubles (1M1F vs 1M1F)
+    const first4Rounds = mixed7.filter((m) => m.round <= 4);
+    for (const m of first4Rounds) {
+      expect(m.teamA.filter((p) => p.gender === 'male')).toHaveLength(1);
+      expect(m.teamB.filter((p) => p.gender === 'male')).toHaveLength(1);
+    }
+    // Zero duplicate partners across all 7 rounds
+    const pairs7 = new Set<string>();
+    for (const m of mixed7) {
+      pairs7.add([m.teamA[0].id, m.teamA[1].id].sort().join('::'));
+      pairs7.add([m.teamB[0].id, m.teamB[1].id].sort().join('::'));
+    }
+    expect(pairs7.size).toBe(28);
+
+    // Round 8 must not mechanically repeat round 1 (both with and without preferMixedDoubles)
+    const roundSig = (ms: typeof mixed7, round: number) =>
+      ms
+        .filter((m) => m.round === round)
+        .map((m) => {
+          const a = [m.teamA[0].id, m.teamA[1].id].sort().join('+');
+          const b = [m.teamB[0].id, m.teamB[1].id].sort().join('+');
+          return [a, b].sort().join('v');
+        })
+        .sort()
+        .join('|');
+
+    const eightPlain = generateDoublesSchedule(SAMPLE_PLAYERS, 2, 8);
+    expect(roundSig(eightPlain, 8)).not.toBe(roundSig(eightPlain, 1));
+
+    const eightMixed = generateDoublesSchedule(SAMPLE_PLAYERS, 2, 8, { preferMixedDoubles: true });
+    expect(roundSig(eightMixed, 8)).not.toBe(roundSig(eightMixed, 1));
+  });
+
+  it('offsets round numbers and guarantees collision-free IDs when existingMatches is provided', () => {
+    for (const mode of ['multi_rotate', 'fixed_pair_rr', 'squad_doubles'] as const) {
+      const first2 = generateModeSchedule(mode, SAMPLE_PLAYERS, 2, 2);
+      const next2 = generateModeSchedule(mode, SAMPLE_PLAYERS, 2, 2, {
+        existingMatches: first2
+      });
+      expect(next2.map((m) => m.round)).toEqual([3, 3, 4, 4]);
+      const allIds = new Set([...first2, ...next2].map((m) => m.id));
+      expect(allIds.size).toBe(first2.length + next2.length);
+    }
   });
 });

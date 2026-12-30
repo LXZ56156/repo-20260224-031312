@@ -10,7 +10,11 @@ import {
   type RosterPlayer
 } from '@/core/rotation';
 import type { CompletedTournamentSnapshot } from '@/core/performanceStats';
-import { normalizeCloudDocToCompletedSnapshot } from '@/core/cloudNormalizer';
+import {
+  formatRelativeTimeLabel,
+  normalizeCloudDocToCompletedSnapshot,
+  parseTimestampMs
+} from '@/core/cloudNormalizer';
 import {
   substitutePlayerInMatches,
   swapMatchPartners,
@@ -51,8 +55,14 @@ export interface ActiveTournamentState {
 
 const STORAGE_KEY = 'badminton_v7_active_tournament_v1';
 const HISTORY_STORAGE_KEY = 'badminton_v7_completed_history_v1';
+const HISTORY_MIGRATION_MARKER_KEY = 'badminton_v7_legacy_history_migrated_v1';
 const LEGACY_HISTORY_MAP_KEY = 'local_completed_tournament_map_v2';
+const LEGACY_COMPLETED_IDS_KEY = 'local_completed_tournament_ids_v1';
+const LEGACY_SNAPSHOT_PREFIX = 'local_tournament_snapshot_';
+const MAX_HISTORY_ITEMS = 100;
 const SCORE_PERSIST_DEBOUNCE_MS = 250;
+
+let lastStorageError: string | null = null;
 
 const DEFAULT_PLAYERS: RosterPlayer[] = [
   { id: 'p1', name: '林子轩', gender: 'male', squad: 'A' },
@@ -188,18 +198,42 @@ function loadInitialState(): ActiveTournamentState {
   return createDefaultState();
 }
 
+function formatStorageError(err: unknown): string {
+  return err instanceof Error && err.message ? err.message : String(err || 'storage_write_failed');
+}
+
+function writeStorageRaw(key: string, value: unknown): boolean {
+  try {
+    const wxApi = getWx();
+    if (wxApi && typeof wxApi.setStorageSync === 'function') {
+      wxApi.setStorageSync(key, value);
+      return true;
+    }
+    if (typeof globalThis.localStorage !== 'undefined') {
+      globalThis.localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    }
+    return true;
+  } catch (err) {
+    lastStorageError = formatStorageError(err);
+    return false;
+  }
+}
+
 function persistState(next: ActiveTournamentState): void {
   try {
     const wxApi = getWx();
     if (wxApi && typeof wxApi.setStorageSync === 'function') {
       wxApi.setStorageSync(STORAGE_KEY, next);
+      lastStorageError = null;
       return;
     }
     if (typeof globalThis.localStorage !== 'undefined') {
       globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      lastStorageError = null;
     }
-  } catch {
-    // ignore in test runtime
+  } catch (err) {
+    lastStorageError = formatStorageError(err);
   }
 }
 
@@ -219,117 +253,188 @@ function readStorageRaw(key: string): unknown {
   return null;
 }
 
-function migrateLegacyCompletedHistory(): CompletedTournamentSnapshot[] {
-  try {
-    const raw = readStorageRaw(LEGACY_HISTORY_MAP_KEY);
-    if (!raw) return [];
-    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    if (!parsed || typeof parsed !== 'object') return [];
+function normalizeLegacyRecordToSnapshot(
+  entry: Record<string, unknown>,
+  fallbackId?: string
+): CompletedTournamentSnapshot | null {
+  const id = String(entry.id || entry._id || fallbackId || '').trim();
+  if (!id) return null;
 
-    const entries: Array<Record<string, unknown>> = [];
-    if (Array.isArray(parsed)) {
-      for (const item of parsed) {
-        if (item && typeof item === 'object') {
-          entries.push(item as Record<string, unknown>);
-        }
-      }
-    } else {
-      for (const [key, val] of Object.entries(parsed as Record<string, unknown>)) {
-        if (val && typeof val === 'object') {
-          const rec = val as Record<string, unknown>;
-          entries.push(rec.id || rec._id ? rec : { ...rec, id: key });
-        }
-      }
-    }
-
-    const migrated: CompletedTournamentSnapshot[] = [];
-    const seen = new Set<string>();
-    for (const entry of entries) {
-      let snap: CompletedTournamentSnapshot | null = null;
-      if (Array.isArray(entry.matches) && Array.isArray(entry.players) && typeof entry.id === 'string') {
-        const modeRaw = String(entry.mode || 'multi_rotate');
-        const mode: MatchMode =
-          modeRaw === 'fixed_pair_rr' || modeRaw === 'squad_doubles' ? modeRaw : 'multi_rotate';
-        const finishedAt =
-          typeof entry.finishedAt === 'number' && Number.isFinite(entry.finishedAt)
-            ? entry.finishedAt
-            : Date.now();
-        snap = {
-          id: entry.id,
-          name: String(entry.name || MODE_LABELS[mode]),
-          mode,
-          modeLabel: String(entry.modeLabel || MODE_LABELS[mode]),
-          courtCount:
-            typeof entry.courtCount === 'number' && entry.courtCount > 0 ? entry.courtCount : 1,
-          pointsPerGame:
-            entry.pointsPerGame === 11 || entry.pointsPerGame === 15 ? entry.pointsPerGame : 21,
-          finishedAt,
-          updatedAtLabel: String(entry.updatedAtLabel || '已完赛'),
-          players: entry.players as RosterPlayer[],
-          matches: entry.matches as DoublesMatch[]
-        };
-      } else {
-        snap = normalizeCloudDocToCompletedSnapshot(entry);
-      }
-
-      if (snap && snap.id && !seen.has(snap.id)) {
-        seen.add(snap.id);
-        migrated.push(snap);
-      }
-    }
-
-    if (migrated.length > 0) {
-      migrated.sort((a, b) => b.finishedAt - a.finishedAt);
-      persistCompletedHistory(migrated);
-    }
-    return migrated;
-  } catch {
-    return [];
+  if (Array.isArray(entry.matches) && Array.isArray(entry.players)) {
+    const modeRaw = String(entry.mode || 'multi_rotate').trim();
+    const mode: MatchMode =
+      modeRaw === 'fixed_pair_rr' || modeRaw === 'squad_doubles' ? modeRaw : 'multi_rotate';
+    const finishedAt =
+      parseTimestampMs(entry.finishedAt) ||
+      parseTimestampMs(entry.updatedAt) ||
+      parseTimestampMs(entry.updatedAtTs) ||
+      parseTimestampMs(entry.createdAt) ||
+      Date.now();
+    const name = String(entry.name || '').trim() || MODE_LABELS[mode];
+    const modeLabel = String(entry.modeLabel || '').trim() || MODE_LABELS[mode];
+    const updatedAtLabel =
+      String(entry.updatedAtLabel || '').trim() || formatRelativeTimeLabel(finishedAt, 'finished');
+    return {
+      id,
+      name,
+      mode,
+      modeLabel,
+      courtCount:
+        typeof entry.courtCount === 'number' && Number.isFinite(entry.courtCount) && entry.courtCount > 0
+          ? Math.floor(entry.courtCount)
+          : 1,
+      pointsPerGame:
+        entry.pointsPerGame === 11 || entry.pointsPerGame === 15 ? entry.pointsPerGame : 21,
+      finishedAt,
+      updatedAtLabel,
+      players: entry.players as RosterPlayer[],
+      matches: entry.matches as DoublesMatch[]
+    };
   }
+
+  return normalizeCloudDocToCompletedSnapshot(entry.id || entry._id ? entry : { ...entry, id });
 }
 
-let legacyHistoryMigrated = false;
+function collectLegacyCompletedHistory(): CompletedTournamentSnapshot[] {
+  const entries: Array<{ rec: Record<string, unknown>; fallbackId?: string }> = [];
 
-function loadCompletedHistory(): CompletedTournamentSnapshot[] {
+  try {
+    const rawMap = readStorageRaw(LEGACY_HISTORY_MAP_KEY);
+    if (rawMap) {
+      const parsed = typeof rawMap === 'string' ? JSON.parse(rawMap) : rawMap;
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (item && typeof item === 'object') {
+            entries.push({ rec: item as Record<string, unknown> });
+          }
+        }
+      } else if (parsed && typeof parsed === 'object') {
+        for (const [key, val] of Object.entries(parsed as Record<string, unknown>)) {
+          if (val && typeof val === 'object') {
+            entries.push({ rec: val as Record<string, unknown>, fallbackId: key });
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore corrupted legacy map
+  }
+
+  try {
+    const rawIds = readStorageRaw(LEGACY_COMPLETED_IDS_KEY);
+    const parsedIds = typeof rawIds === 'string' ? JSON.parse(rawIds) : rawIds;
+    if (Array.isArray(parsedIds)) {
+      for (const rawId of parsedIds) {
+        const id = String(rawId || '').trim();
+        if (!id) continue;
+        const rawSnap = readStorageRaw(`${LEGACY_SNAPSHOT_PREFIX}${id}`);
+        if (!rawSnap) continue;
+        const parsedSnap = typeof rawSnap === 'string' ? JSON.parse(rawSnap) : rawSnap;
+        if (parsedSnap && typeof parsedSnap === 'object') {
+          entries.push({ rec: parsedSnap as Record<string, unknown>, fallbackId: id });
+        }
+      }
+    }
+  } catch {
+    // ignore corrupted legacy ids/snapshots
+  }
+
+  const migrated: CompletedTournamentSnapshot[] = [];
+  const seen = new Set<string>();
+  for (const { rec, fallbackId } of entries) {
+    const snap = normalizeLegacyRecordToSnapshot(rec, fallbackId);
+    if (snap && snap.id && !seen.has(snap.id)) {
+      seen.add(snap.id);
+      migrated.push(snap);
+    }
+  }
+  return migrated;
+}
+
+function readPersistedHistoryArray(): CompletedTournamentSnapshot[] {
   try {
     const wxApi = getWx();
     if (wxApi && typeof wxApi.getStorageSync === 'function') {
       const raw = wxApi.getStorageSync(HISTORY_STORAGE_KEY);
-      if (Array.isArray(raw) && raw.length > 0) return raw as CompletedTournamentSnapshot[];
+      if (Array.isArray(raw)) return raw as CompletedTournamentSnapshot[];
     }
     if (typeof globalThis.localStorage !== 'undefined') {
       const text = globalThis.localStorage.getItem(HISTORY_STORAGE_KEY);
       if (text) {
         const parsed = JSON.parse(text);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed as CompletedTournamentSnapshot[];
-        }
+        if (Array.isArray(parsed)) return parsed as CompletedTournamentSnapshot[];
       }
     }
   } catch {
     // ignore in non-browser/test runtime
   }
-  if (!legacyHistoryMigrated) {
-    legacyHistoryMigrated = true;
-    const migrated = migrateLegacyCompletedHistory();
-    if (migrated.length > 0) return migrated;
-  }
   return [];
 }
 
-function persistCompletedHistory(items: CompletedTournamentSnapshot[]): void {
-  try {
-    const trimmed = items.slice(0, 30);
-    const wxApi = getWx();
-    if (wxApi && typeof wxApi.setStorageSync === 'function') {
-      wxApi.setStorageSync(HISTORY_STORAGE_KEY, trimmed);
+function loadCompletedHistory(): CompletedTournamentSnapshot[] {
+  const current = readPersistedHistoryArray();
+  const marker = readStorageRaw(HISTORY_MIGRATION_MARKER_KEY);
+  if (marker === '1' || marker === true) {
+    return current;
+  }
+
+  const legacyItems = collectLegacyCompletedHistory();
+  if (legacyItems.length === 0) {
+    if (current.length > 0) {
+      writeStorageRaw(HISTORY_MIGRATION_MARKER_KEY, '1');
+    }
+    return current;
+  }
+
+  const byId = new Map<string, CompletedTournamentSnapshot>();
+  for (const item of current) {
+    if (item && item.id) byId.set(item.id, item);
+  }
+  for (const item of legacyItems) {
+    if (item && item.id && !byId.has(item.id)) {
+      byId.set(item.id, item);
+    }
+  }
+  const merged = Array.from(byId.values()).sort((a, b) => b.finishedAt - a.finishedAt);
+  const saved = persistCompletedHistory(merged);
+  if (saved) {
+    writeStorageRaw(HISTORY_MIGRATION_MARKER_KEY, '1');
+  }
+  return merged.slice(0, MAX_HISTORY_ITEMS);
+}
+
+function persistCompletedHistory(items: CompletedTournamentSnapshot[]): boolean {
+  const wxApi = getWx();
+  const hasWx = Boolean(wxApi && typeof wxApi.setStorageSync === 'function');
+  const hasLocal = typeof globalThis.localStorage !== 'undefined';
+  if (!hasWx && !hasLocal) {
+    return true;
+  }
+
+  const writeAttempt = (payload: CompletedTournamentSnapshot[]): void => {
+    if (hasWx && wxApi && typeof wxApi.setStorageSync === 'function') {
+      wxApi.setStorageSync(HISTORY_STORAGE_KEY, payload);
       return;
     }
-    if (typeof globalThis.localStorage !== 'undefined') {
-      globalThis.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(trimmed));
+    if (hasLocal) {
+      globalThis.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(payload));
     }
-  } catch {
-    // ignore in test runtime
+  };
+
+  let candidate = items.slice(0, MAX_HISTORY_ITEMS);
+  while (true) {
+    try {
+      writeAttempt(candidate);
+      lastStorageError = null;
+      return true;
+    } catch (err) {
+      lastStorageError = formatStorageError(err);
+      if (candidate.length <= 1) {
+        return false;
+      }
+      const dropCount = Math.max(1, Math.min(10, Math.ceil(candidate.length * 0.2)));
+      candidate = candidate.slice(0, Math.max(1, candidate.length - dropCount));
+    }
   }
 }
 
@@ -411,6 +516,14 @@ export const tournamentStore = {
     return () => listeners.delete(listener);
   },
 
+  flushPersist(): void {
+    flushPersistState(state);
+  },
+
+  getLastStorageError(): string | null {
+    return lastStorageError;
+  },
+
   resetToDefault(): void {
     setState(() => createDefaultState());
   },
@@ -459,10 +572,11 @@ export const tournamentStore = {
   },
 
   cloneTournamentAsDraft(snapshot: CompletedTournamentSnapshot): void {
+    const baseName = String(snapshot.name || '').trim() || MODE_LABELS[snapshot.mode];
     setState(() => ({
       id: `t_${Date.now()}`,
       cloudId: undefined,
-      name: `${snapshot.name}（再来一局）`,
+      name: `${baseName}（再来一局）`,
       mode: snapshot.mode,
       modeLabel: MODE_LABELS[snapshot.mode],
       courtCount: Math.max(1, Math.min(4, snapshot.courtCount)),
@@ -545,12 +659,14 @@ export const tournamentStore = {
         matches[1].scoreB = 12;
         matches[1].status = 'playing';
       }
+      const cleanModeLabel = String(summary.modeLabel || '').trim() || MODE_LABELS[summary.mode];
+      const cleanName = String(summary.name || '').trim() || cleanModeLabel;
       return {
         id: summary.id,
         cloudId: isMock ? undefined : summary.id,
-        name: summary.name,
+        name: cleanName,
         mode: summary.mode,
-        modeLabel: summary.modeLabel || MODE_LABELS[summary.mode],
+        modeLabel: cleanModeLabel,
         courtCount,
         roundsCount: 4,
         pointsPerGame: 21,
@@ -590,7 +706,7 @@ export const tournamentStore = {
     const roundsCount = Math.max(1, Math.min(12, input.roundsCount ?? 4));
     const pointsPerGame = input.pointsPerGame ?? 21;
     const preferMixedDoubles = input.preferMixedDoubles ?? true;
-    const defaultName = `${MODE_LABELS[mode]} · ${courtCount}片场`;
+    const defaultName = `${MODE_LABELS[mode]} · ${courtCount}片场地`;
 
     setState((prev) => {
       const seedPlayers = Array.isArray(input.seedPlayers)
@@ -603,7 +719,7 @@ export const tournamentStore = {
       return {
         id: input.cloudId || `t_${Date.now()}`,
         cloudId: input.cloudId,
-        name: (input.name || '').trim() || defaultName,
+        name: String(input.name || '').trim() || defaultName,
         mode,
         modeLabel: MODE_LABELS[mode],
         courtCount,
@@ -833,24 +949,31 @@ export const tournamentStore = {
     }
     let added = 0;
     setState((prev) => {
-      const nextRoundNum =
-        prev.matches.reduce((maxR, m) => Math.max(maxR, m.round), 0) + 1;
+      const existingIds = new Set(prev.matches.map((m) => m.id));
       const fresh = generateModeSchedule(
         prev.mode,
         prev.players,
         prev.courtCount,
         1,
         { preferMixedDoubles: prev.preferMixedDoubles, existingMatches: prev.matches }
-      ).map((m, idx) => ({
-        ...m,
-        id: `m_r${nextRoundNum}_c${idx + 1}_${Date.now()}`,
-        round: nextRoundNum
-      }));
+      ).map((m, idx) => {
+        let id = m.id;
+        if (!id || existingIds.has(id)) {
+          let seq = 1;
+          do {
+            id = `m_r${m.round}_c${idx + 1}_${seq}`;
+            seq += 1;
+          } while (existingIds.has(id));
+        }
+        existingIds.add(id);
+        return { ...m, id };
+      });
       added = fresh.length;
       if (fresh.length === 0) return prev;
+      const maxRound = fresh.reduce((mx, m) => Math.max(mx, m.round), prev.roundsCount);
       return {
         ...prev,
-        roundsCount: Math.max(prev.roundsCount, nextRoundNum),
+        roundsCount: Math.max(prev.roundsCount, maxRound),
         status: 'running',
         matches: [...prev.matches, ...fresh],
         updatedAt: Date.now()
@@ -912,6 +1035,14 @@ export const tournamentStore = {
   }
 };
 
+export function flushPersist(): void {
+  tournamentStore.flushPersist();
+}
+
+export function getLastStorageError(): string | null {
+  return tournamentStore.getLastStorageError();
+}
+
 export function useActiveTournament(): ActiveTournamentState {
   return useSyncExternalStore(tournamentStore.subscribe, tournamentStore.getState);
 }
@@ -922,8 +1053,10 @@ export function buildShareReportText(
 ): string {
   const rows = standings || computeStandings(tournament.players, tournament.matches);
   const finished = tournament.matches.filter((m) => m.status === 'finished').length;
+  const cleanTitle =
+    String(tournament.name || '').trim() || tournament.modeLabel || '羽球赛事';
   const lines = [
-    `【${tournament.name}】战报`,
+    `【${cleanTitle}】战报`,
     `赛制：${tournament.modeLabel}（${tournament.pointsPerGame}分制）· ${tournament.players.length}人 · 已完赛 ${finished}/${tournament.matches.length} 场`
   ];
   if (tournament.mode === 'squad_doubles') {

@@ -41,7 +41,7 @@ const BTN_VARIANT: Record<ButtonVariant, string> = {
 };
 
 const BTN_SIZE: Record<ButtonSize, string> = {
-  sm: 'h-[36px] px-4 text-[13px] rounded-full',
+  sm: 'h-[40px] px-4 text-[13px] rounded-full',
   md: 'h-[46px] px-5 text-[15px] rounded-full',
   lg: 'h-[52px] px-6 text-[16px] rounded-full'
 };
@@ -194,7 +194,32 @@ export interface ModalSheetProps {
   subtitle?: string;
   showClose?: boolean;
   maxWidthClass?: string;
+  position?: 'center' | 'top';
+  bodyClassName?: string;
   children: ReactNode;
+}
+
+let h5BodyLockCount = 0;
+let h5PreviousBodyOverflow = '';
+
+function acquireH5BodyScrollLock(): () => void {
+  if (process.env.TARO_ENV !== 'h5' || typeof document === 'undefined' || !document.body) {
+    return () => {};
+  }
+  if (h5BodyLockCount === 0) {
+    h5PreviousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+  }
+  h5BodyLockCount += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    h5BodyLockCount = Math.max(0, h5BodyLockCount - 1);
+    if (h5BodyLockCount === 0 && typeof document !== 'undefined' && document.body) {
+      document.body.style.overflow = h5PreviousBodyOverflow;
+    }
+  };
 }
 
 export function ModalSheet({
@@ -204,45 +229,66 @@ export function ModalSheet({
   subtitle,
   showClose = true,
   maxWidthClass = 'max-w-[350px]',
+  position = 'center',
+  bodyClassName = '',
   children
 }: ModalSheetProps) {
+  useEffect(() => {
+    if (!open) return;
+    return acquireH5BodyScrollLock();
+  }, [open]);
+
   if (!open) return null;
 
+  const isTopPosition = position === 'top';
+
   return (
-    <View
-      catchMove
-      onClick={onClose}
-      className='fixed inset-0 z-[100] bg-black/40 backdrop-blur-[8px] flex items-center justify-center px-5'
-    >
+    <View className='fixed inset-0 z-[100]'>
+      {/* 独立遮罩防穿透层：与弹窗卡片为兄弟节点，避免外层 catchMove 吞掉 WeApp 内部 ScrollView 手势 */}
       <View
-        onClick={(e) => e.stopPropagation()}
-        className={`w-full ${maxWidthClass} bg-white rounded-hero shadow-elevated p-5 modal-fade-in flex flex-col gap-4`}
+        catchMove
+        onClick={onClose}
+        className='fixed inset-0 bg-black/[0.32] backdrop-blur-[8px]'
+      />
+      <View
+        className={`relative z-10 w-full h-full flex justify-center px-5 pointer-events-none ${
+          isTopPosition ? 'items-start pt-[84px]' : 'items-center'
+        }`}
       >
-        {(title || showClose) && (
-          <View className='flex items-start justify-between gap-3'>
-            <View className='min-w-0 flex-1'>
-              {title && (
-                <Text className='block text-[17px] font-bold text-court-ink tracking-tight'>
-                  {title}
-                </Text>
-              )}
-              {subtitle && (
-                <Text className='block mt-0.5 text-[12px] text-court-muted'>
-                  {subtitle}
-                </Text>
+        <View
+          onClick={(e) => e.stopPropagation()}
+          className={`pointer-events-auto w-full ${maxWidthClass} ${
+            isTopPosition ? 'max-h-[78vh]' : 'max-h-[82vh]'
+          } bg-white rounded-hero shadow-elevated p-5 modal-fade-in flex flex-col gap-4 overflow-y-auto no-scrollbar ${bodyClassName}`}
+        >
+          {(title || showClose) && (
+            <View className='flex items-start justify-between gap-3 flex-shrink-0'>
+              <View className='min-w-0 flex-1'>
+                {title && (
+                  <Text className='block text-[17px] font-bold text-court-ink tracking-tight'>
+                    {title}
+                  </Text>
+                )}
+                {subtitle && (
+                  <Text className='block mt-0.5 text-[12px] text-court-muted'>
+                    {subtitle}
+                  </Text>
+                )}
+              </View>
+              {showClose && (
+                <View
+                  onClick={onClose}
+                  className='w-11 h-11 -mr-2 -my-2 flex items-center justify-center flex-shrink-0 tap-pill'
+                >
+                  <View className='w-8 h-8 rounded-full bg-court-soft flex items-center justify-center'>
+                    <X size={16} color='#6B7280' strokeWidth={2.2} />
+                  </View>
+                </View>
               )}
             </View>
-            {showClose && (
-              <View
-                onClick={onClose}
-                className='w-8 h-8 -mr-1 -mt-0.5 rounded-full bg-court-soft flex items-center justify-center flex-shrink-0 tap-pill'
-              >
-                <X size={16} color='#6B7280' strokeWidth={2.2} />
-              </View>
-            )}
-          </View>
-        )}
-        {children}
+          )}
+          {children}
+        </View>
       </View>
     </View>
   );
@@ -392,8 +438,8 @@ interface StickyActionBarProps {
 
 export function StickyActionBar({ children }: StickyActionBarProps) {
   return (
-    <View className='fixed left-0 right-0 bottom-0 z-20 px-3 pt-2 safe-bottom-bar sticky-bottom-fade'>
-      <View className='rounded-[28px] ios-glass-bottom px-3.5 py-2.5'>
+    <View className='fixed left-0 right-0 bottom-0 z-20 px-3 pt-5 safe-bottom-bar sticky-bottom-fade pointer-events-none'>
+      <View className='pointer-events-auto rounded-[28px] ios-glass-bottom px-3.5 py-2.5'>
         {children}
       </View>
     </View>
@@ -439,6 +485,53 @@ interface PlayerAvatarProps {
   avatarUrl?: string;
 }
 
+interface IntlSegmenterLike {
+  new (
+    locales?: string | string[],
+    options?: { granularity?: 'grapheme' | 'word' | 'sentence' }
+  ): {
+    segment(input: string): Iterable<{ segment: string }>;
+  };
+}
+
+function extractAvatarInitial(rawName: string): string {
+  const cleaned = String(rawName || '')
+    .replace(/^[\s\u200B-\u200D\uFEFF]+|[\s\u200B-\u200D\uFEFF]+$/g, '');
+  if (!cleaned) return '球';
+
+  const intlObj =
+    typeof Intl !== 'undefined'
+      ? (Intl as unknown as { Segmenter?: IntlSegmenterLike })
+      : undefined;
+  if (intlObj && typeof intlObj.Segmenter === 'function') {
+    try {
+      const segmenter = new intlObj.Segmenter('zh-CN', { granularity: 'grapheme' });
+      for (const item of segmenter.segment(cleaned)) {
+        const seg = item.segment.trim();
+        if (seg) return seg;
+      }
+    } catch {
+      // fall through to code-point fallback
+    }
+  }
+
+  const chars = Array.from(cleaned);
+  if (chars.length === 0) return '球';
+  const first = chars[0];
+  const second = chars[1];
+  // 兼容带变体选择符 (U+FE0F) 或肤色修饰符 (U+1F3FB-U+1F3FF) 的 Emoji
+  if (
+    second &&
+    (second === '\uFE0F' ||
+      (second.codePointAt(0) !== undefined &&
+        (second.codePointAt(0) as number) >= 0x1f3fb &&
+        (second.codePointAt(0) as number) <= 0x1f3ff))
+  ) {
+    return `${first}${second}`;
+  }
+  return first || '球';
+}
+
 export function PlayerAvatar({
   name,
   gender = 'unknown',
@@ -446,9 +539,10 @@ export function PlayerAvatar({
   avatarUrl
 }: PlayerAvatarProps) {
   const [imgFailed, setImgFailed] = useState(false);
-  const initial = Array.from((name || '球').trim())[0] || '球';
+  const initial = extractAvatarInitial(name);
   const cleanAvatarUrl = String(avatarUrl || '').trim();
-  const hasHttpAvatar = /^https?:\/\//i.test(cleanAvatarUrl) && !imgFailed;
+  const hasHttpAvatar =
+    /^(https?:\/\/|wxfile:\/\/|data:image\/)/i.test(cleanAvatarUrl) && !imgFailed;
   useEffect(() => {
     setImgFailed(false);
   }, [cleanAvatarUrl]);
@@ -477,7 +571,7 @@ export function PlayerAvatar({
           className='w-full h-full rounded-full'
         />
       ) : (
-        <Text>{initial}</Text>
+        <Text className='leading-none'>{initial}</Text>
       )}
     </View>
   );

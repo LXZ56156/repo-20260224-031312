@@ -48,9 +48,19 @@ describe('userProfile core', () => {
     ).toEqual({ ok: true });
   });
 
-  it('computes profile initials safely', () => {
+  it('computes profile initials safely and strips zero-width characters', () => {
     expect(getProfileInitials('林子轩')).toBe('林');
     expect(getProfileInitials('alex')).toBe('A');
     expect(getProfileInitials('   ')).toBe('球');
+    expect(getProfileInitials('\u200b\ufeff阿杰')).toBe('阿');
+    expect(getProfileInitials('\u200b\u200d\ufeff')).toBe('球');
+  });
+
+  it('counts Unicode code points rather than UTF-16 code units in validateUserProfile', () => {
+    const twentyEmojis = '🏸'.repeat(20);
+    const twentyOneEmojis = '🏸'.repeat(21);
+    expect(twentyEmojis.length).toBe(40);
+    expect(validateUserProfile({ nickName: twentyEmojis, gender: 'male' })).toEqual({ ok: true });
+    expect(validateUserProfile({ nickName: twentyOneEmojis, gender: 'male' }).ok).toBe(false);
   });
 });

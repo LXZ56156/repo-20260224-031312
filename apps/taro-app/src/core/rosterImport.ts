@@ -15,14 +15,90 @@ export interface GenderSummary {
   unknown: number;
 }
 
+const ZERO_WIDTH_RE = /[\u200b-\u200f\ufeff]/g;
 const MALE_TAIL_RE =
-  /(?:[\s（(【\[\/\-·,:：]+)(?:男|男生|帅哥|小哥|boy|male|m|♂|🚹)(?:[）)】\]]*)$/i;
+  /(?:[\s（(【\[\/\-·,:：]+)(?:男|男生|帅哥|小哥|boy|male|m|♂|🚹)(?:[）)】\]]*)$/iu;
 const FEMALE_TAIL_RE =
-  /(?:[\s（(【\[\/\-·,:：]+)(?:女|女生|美女|小姐姐|妹子|girl|female|f|♀|🚺)(?:[）)】\]]*)$/i;
-const MALE_SYMBOL_RE = /[♂🚹]/;
-const FEMALE_SYMBOL_RE = /[♀🚺]/;
+  /(?:[\s（(【\[\/\-·,:：]+)(?:女|女生|美女|小姐姐|妹子|girl|female|f|♀|🚺)(?:[）)】\]]*)$/iu;
+const MALE_SYMBOL_RE = /[♂🚹]/u;
+const FEMALE_SYMBOL_RE = /[♀🚺]/u;
 const LEADING_INDEX_RE = /^\s*(?:\d{1,3}[\.、\)）\s\-:：]+|[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳][\.\s、]*|[\-\*•·]\s+)/;
-const NOISE_SUFFIX_RE = /(?:\s*(?:\+1|已交|已付|已报|待定|鸽|替补|到场|请假|\(\s*\)|（\s*）))+$/gi;
+const NOISE_SUFFIX_RE = /(?:\s*(?:\+1|已交|已付|已报|待定|替补|到场|\(\s*\)|（\s*）))+$/gi;
+const ANNOUNCEMENT_LINE_RE =
+  /^(?:#?接龙|例[:：]|时间[:：]|日期[:：]|地点[:：]|地址[:：]|场馆[:：]|场地[:：]|球馆[:：]|费用[:：]|收费[:：]|人均[:：]|AA[:：]|人数[:：]|备注[:：]|说明[:：]|规则[:：]|领队[:：]|组织者[:：]|群主[:：]|联系人[:：]|电话[:：]|微信[:：]|注意[:：]|温馨提示[:：]?|活动[:：])/i;
+const ABSENT_OR_CANCEL_RE =
+  /(?:请假|鸽了|鸽掉|放鸽子|取消|不来了|不去了|来不了|去不了|退坑|退报|有事不来|退出报名)|(?:[\s（(【\[\/\-·,:：])(?:鸽|不来|不去)(?=$|[\s）)】\]，,。.!！~～])/;
+const PURE_PHONE_RE = /^(?:\+?86[\s\-]?)?1[3-9]\d[\s\-]?\d{4}[\s\-]?\d{4}$/;
+const PURE_DIGITS_OR_PUNCT_RE = /^[\d\s\-.:：/\\~～+]+$/;
+const PURE_TIME_RANGE_RE =
+  /^\d{1,2}(?:[:：]\d{2}|[点时]半?)(?:\s*[-~～至到]\s*\d{1,2}(?:[:：]\d{2}|[点时]半?))?$/;
+const PURE_DATE_TIME_RE =
+  /^(?:(?:20\d{2}[年\-/.])?\d{1,2}[月\-/.]\d{1,2}[日号]?|(?:周|星期)[一二三四五六日天]|今晚|明晚|明天|今天|后天|本周末?)(?:\s*(?:上午|下午|晚上|晚|早|中))?(?:\s*\d{1,2}(?:[:：点时]\d{0,2})?(?:\s*[-~～至到]\s*\d{1,2}(?:[:：点时]\d{0,2})?)?)*$/;
+
+function stripZeroWidth(raw: string): string {
+  return String(raw || '').replace(ZERO_WIDTH_RE, '');
+}
+
+function splitOutsideBrackets(text: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === '(' || ch === '（' || ch === '[' || ch === '【') {
+      depth += 1;
+    } else if (ch === ')' || ch === '）' || ch === ']' || ch === '】') {
+      depth = Math.max(0, depth - 1);
+    } else if (depth === 0 && (ch === '，' || ch === ',' || ch === ';' || ch === '；')) {
+      const seg = text.slice(start, i).trim();
+      if (seg) parts.push(seg);
+      start = i + 1;
+    }
+  }
+  const tail = text.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts;
+}
+
+function isNonPlayerEntry(text: string): boolean {
+  const clean = text.trim();
+  if (!clean) return true;
+  if (ANNOUNCEMENT_LINE_RE.test(clean)) return true;
+  if (ABSENT_OR_CANCEL_RE.test(clean)) return true;
+  if (PURE_PHONE_RE.test(clean)) return true;
+  if (PURE_DIGITS_OR_PUNCT_RE.test(clean)) return true;
+  if (PURE_TIME_RANGE_RE.test(clean)) return true;
+  if (PURE_DATE_TIME_RE.test(clean)) return true;
+  return false;
+}
+
+function extractGenderInsideBrackets(text: string): { text: string; gender: PlayerGender } {
+  let detected: PlayerGender = 'unknown';
+  const replaced = text.replace(/([（(【\[])([^）)】\]]+)([）)】\]])/g, (full, open: string, inner: string, close: string) => {
+    const tokens = inner
+      .split(/[，,、\s\/]+/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+    if (tokens.length === 0) return '';
+    const kept: string[] = [];
+    for (const token of tokens) {
+      const lower = token.toLowerCase();
+      if (detected === 'unknown' && /^(?:女|女生|female|f)$/.test(lower)) {
+        detected = 'female';
+        continue;
+      }
+      if (detected === 'unknown' && /^(?:男|男生|male|m)$/.test(lower)) {
+        detected = 'male';
+        continue;
+      }
+      kept.push(token);
+    }
+    if (kept.length === tokens.length) return full;
+    if (kept.length === 0) return '';
+    return `${open}${kept.join('，')}${close}`;
+  });
+  return { text: replaced.trim(), gender: detected };
+}
 
 function detectGender(raw: string): { name: string; gender: PlayerGender } {
   let text = raw.trim();
@@ -44,14 +120,12 @@ function detectGender(raw: string): { name: string; gender: PlayerGender } {
     text = text.replace(MALE_TAIL_RE, '');
   }
 
-  // Handle inline parenthesized gender anywhere e.g. "陈思琪(女) +1"
+  // Handle inline parenthesized gender anywhere e.g. "陈思琪(女) +1" or "张三（男，晚到）"
   if (gender === 'unknown') {
-    if (/[（(【\[]\s*(?:女|女生|female|f)\s*[）)】\]]/i.test(text)) {
-      gender = 'female';
-      text = text.replace(/[（(【\[]\s*(?:女|女生|female|f)\s*[）)】\]]/gi, '');
-    } else if (/[（(【\[]\s*(?:男|男生|male|m)\s*[）)】\]]/i.test(text)) {
-      gender = 'male';
-      text = text.replace(/[（(【\[]\s*(?:男|男生|male|m)\s*[）)】\]]/gi, '');
+    const bracketRes = extractGenderInsideBrackets(text);
+    if (bracketRes.gender !== 'unknown') {
+      gender = bracketRes.gender;
+      text = bracketRes.text;
     }
   }
 
@@ -75,14 +149,17 @@ export function parseRosterText(
   input: string,
   existingNames: string[] = []
 ): ParsedRosterEntry[] {
-  if (!input || !input.trim()) return [];
+  const cleanedInput = stripZeroWidth(input);
+  if (!cleanedInput || !cleanedInput.trim()) return [];
 
-  const existingSet = new Set(existingNames.map((n) => n.trim().toLowerCase()).filter(Boolean));
+  const existingSet = new Set(
+    existingNames.map((n) => stripZeroWidth(n).trim().toLowerCase()).filter(Boolean)
+  );
   const seen = new Set<string>();
 
   // Split by newlines first; if this looks like a WeChat #接龙 block with numbered items,
   // skip preamble description lines before the first numbered line.
-  const lines = input
+  const lines = cleanedInput
     .split(/\r?\n/)
     .map((s) => s.trim())
     .filter(Boolean);
@@ -94,9 +171,10 @@ export function parseRosterText(
 
   const rawLines = effectiveLines
     .flatMap((trimmed) => {
-      if (/^#?接龙|^例[:：]|^时间[:：]|^地点[:：]|^费用[:：]/.test(trimmed)) return [];
-      if (/[，,;；]/.test(trimmed) && !LEADING_INDEX_RE.test(trimmed)) {
-        return trimmed.split(/[，,;；]+/);
+      if (ANNOUNCEMENT_LINE_RE.test(trimmed)) return [];
+      if (!LEADING_INDEX_RE.test(trimmed)) {
+        const parts = splitOutsideBrackets(trimmed);
+        if (parts.length > 1) return parts;
       }
       return [trimmed];
     })
@@ -106,16 +184,17 @@ export function parseRosterText(
   const entries: ParsedRosterEntry[] = [];
   rawLines.forEach((rawLine, idx) => {
     const withoutIndex = rawLine.replace(LEADING_INDEX_RE, '').trim();
-    if (!withoutIndex) return;
+    if (!withoutIndex || isNonPlayerEntry(withoutIndex)) return;
     const { name, gender } = detectGender(withoutIndex);
-    if (!name) return;
+    if (!name || isNonPlayerEntry(name)) return;
 
-    const key = name.toLowerCase();
+    const key = stripZeroWidth(name).trim().toLowerCase();
     const isDup = existingSet.has(key) || seen.has(key);
     seen.add(key);
 
+    const idSlug = Array.from(name).slice(0, 6).join('');
     entries.push({
-      id: `imp_${idx + 1}_${name.slice(0, 6)}`,
+      id: `imp_${idx + 1}_${idSlug}`,
       name,
       gender,
       rawLine,

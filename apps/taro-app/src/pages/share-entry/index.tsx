@@ -15,12 +15,22 @@ import { extractShareTournamentId } from '@/core/routeFallback';
 import { validateUserProfile } from '@/core/userProfile';
 import {
   cloudJoinTournament,
+  cloudResolveAvatarUrls,
   cloudSaveUserProfile,
   fetchTournamentDetail,
   isH5Preview
 } from '@/platform/cloud';
 import { profileStore, useUserProfile } from '@/store/profileStore';
 import { tournamentStore, type ActiveTournamentState } from '@/store/tournamentStore';
+
+type SharePlayerWithAvatar = ActiveTournamentState['players'][number] & {
+  avatar?: string;
+  avatarUrl?: string;
+};
+
+function getRawPlayerAvatar(player: SharePlayerWithAvatar): string {
+  return String(player.avatarUrl || player.avatar || '').trim();
+}
 
 function isUserAlreadyInRoster(
   detail: ActiveTournamentState,
@@ -64,12 +74,17 @@ export default function ShareEntryPage() {
     profile.gender === 'female' ? 'female' : 'male'
   );
   const [quickNickError, setQuickNickError] = useState('');
+  const [avatarUrlMap, setAvatarUrlMap] = useState<Record<string, string>>({});
 
   const currentOpenId = String(profile.openid || profileStore.getOpenId() || '').trim();
+  const currentOpenIdRef = useRef(currentOpenId);
+  currentOpenIdRef.current = currentOpenId;
   const needsQuickProfile = !String(profile.nickName || '').trim();
   const profileNickRef = useRef(String(profile.nickName || '').trim());
   profileNickRef.current = String(profile.nickName || '').trim();
   const joiningRef = useRef(false);
+  const detailRef = useRef<ActiveTournamentState | null>(null);
+  const loadedTidRef = useRef('');
   const canGoBack = (() => {
     try {
       return Taro.getCurrentPages().length > 1;
@@ -78,68 +93,117 @@ export default function ShareEntryPage() {
     }
   })();
 
-  const loadTournament = useCallback(async () => {
-    if (joiningRef.current) return;
-    if (!tid) {
-      Taro.reLaunch({ url: '/pages/home/index' });
-      return;
-    }
-
-    setLoading(true);
-    setErrorText('');
-
-    try {
-      let fetched = await fetchTournamentDetail(tid);
+  const loadTournament = useCallback(
+    async (silent = false) => {
       if (joiningRef.current) return;
-      if (!fetched && isH5Preview()) {
-        const local = tournamentStore.getState();
-        fetched = {
-          ...local,
-          id: tid,
-          cloudId: tid,
-          status: 'draft',
-          players: local.players.slice(0, 6)
-        };
+      if (!tid) {
+        Taro.reLaunch({ url: '/pages/home/index' });
+        return;
       }
-      if (!fetched) {
-        setDetail(null);
-        setErrorText('未找到该球局，可能已解散或网络连接异常');
+
+      const hasLoadedCurrent = Boolean(detailRef.current && loadedTidRef.current === tid);
+      if (!silent || !hasLoadedCurrent) {
+        setLoading(true);
+      }
+      if (!silent) {
+        setErrorText('');
+      }
+
+      try {
+        let fetched = await fetchTournamentDetail(tid);
+        if (joiningRef.current) return;
+        if (!fetched && isH5Preview()) {
+          const local = tournamentStore.getState();
+          fetched = {
+            ...local,
+            id: tid,
+            cloudId: tid,
+            status: 'draft',
+            players: local.players.slice(0, 6)
+          };
+        }
+        if (!fetched) {
+          if (!silent || !hasLoadedCurrent) {
+            detailRef.current = null;
+            loadedTidRef.current = '';
+            setDetail(null);
+            setErrorText('未找到该球局，可能已解散或网络连接异常');
+            setLoading(false);
+          }
+          return;
+        }
+
+        const encodedId = encodeURIComponent(fetched.id);
+
+        if (fetched.status === 'finished') {
+          Taro.redirectTo({ url: `/pages/history-detail/index?id=${encodedId}` });
+          return;
+        }
+
+        if (fetched.status === 'running') {
+          tournamentStore.hydrateFromCloudDoc(fetched);
+          Taro.redirectTo({ url: `/pages/match/index?id=${encodedId}` });
+          return;
+        }
+
+        if (isUserAlreadyInRoster(fetched, currentOpenIdRef.current, profileNickRef.current)) {
+          tournamentStore.hydrateFromCloudDoc(fetched);
+          Taro.redirectTo({ url: `/pages/lobby/index?id=${encodedId}` });
+          return;
+        }
+
+        detailRef.current = fetched;
+        loadedTidRef.current = tid;
+        setDetail(fetched);
+        setErrorText('');
         setLoading(false);
-        return;
+      } catch {
+        if (joiningRef.current) return;
+        if (!silent || !hasLoadedCurrent) {
+          detailRef.current = null;
+          loadedTidRef.current = '';
+          setDetail(null);
+          setErrorText('加载球局信息失败，请检查网络后重试');
+          setLoading(false);
+        }
       }
-
-      const encodedId = encodeURIComponent(fetched.id);
-
-      if (fetched.status === 'finished') {
-        Taro.redirectTo({ url: `/pages/history-detail/index?id=${encodedId}` });
-        return;
-      }
-
-      if (fetched.status === 'running') {
-        tournamentStore.hydrateFromCloudDoc(fetched);
-        Taro.redirectTo({ url: `/pages/match/index?id=${encodedId}` });
-        return;
-      }
-
-      if (isUserAlreadyInRoster(fetched, currentOpenId, profileNickRef.current)) {
-        tournamentStore.hydrateFromCloudDoc(fetched);
-        Taro.redirectTo({ url: `/pages/lobby/index?id=${encodedId}` });
-        return;
-      }
-
-      setDetail(fetched);
-      setLoading(false);
-    } catch {
-      if (joiningRef.current) return;
-      setDetail(null);
-      setErrorText('加载球局信息失败，请检查网络后重试');
-      setLoading(false);
-    }
-  }, [tid, currentOpenId]);
+    },
+    [tid]
+  );
 
   useEffect(() => {
-    loadTournament();
+    void loadTournament(false);
   }, [loadTournament]);
+
+  useEffect(() => {
+    if (!currentOpenId || joiningRef.current) return;
+    const loaded = detailRef.current;
+    if (!loaded || loadedTidRef.current !== tid) return;
+    if (isUserAlreadyInRoster(loaded, currentOpenId, profileNickRef.current)) {
+      tournamentStore.hydrateFromCloudDoc(loaded);
+      const lobbyUrl = `/pages/lobby/index?id=${encodeURIComponent(loaded.id)}`;
+      void Taro.redirectTo({ url: lobbyUrl }).catch(() => {
+        void Taro.navigateTo({ url: lobbyUrl });
+      });
+      return;
+    }
+    void loadTournament(true);
+  }, [currentOpenId, tid, loadTournament]);
+
+  useEffect(() => {
+    const players = (detail?.players || []) as SharePlayerWithAvatar[];
+    const rawAvatars = players.map(getRawPlayerAvatar).filter(Boolean);
+    if (rawAvatars.length === 0) return;
+    let cancelled = false;
+    void cloudResolveAvatarUrls(rawAvatars).then((resolved) => {
+      if (!cancelled && Object.keys(resolved).length > 0) {
+        setAvatarUrlMap((prev) => ({ ...prev, ...resolved }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [detail?.players]);
 
   useShareAppMessage(() => ({
     title: detail ? `邀你加入「${detail.name}」` : '邀你加入羽球双打局',
@@ -183,7 +247,7 @@ export default function ShareEntryPage() {
 
     joiningRef.current = true;
     setJoining(true);
-    let joined = false;
+    let navigated = false;
     try {
       let cloudProfileSynced = false;
       if (needsQuickProfile && !isH5Preview()) {
@@ -206,7 +270,6 @@ export default function ShareEntryPage() {
       });
 
       if (res.ok) {
-        joined = true;
         if (needsQuickProfile) {
           profileStore.updateProfile({
             nickName: effectiveNick,
@@ -218,9 +281,18 @@ export default function ShareEntryPage() {
           }
         }
         Taro.showToast({ title: '已加入球局', icon: 'success' });
-        Taro.redirectTo({
-          url: `/pages/lobby/index?id=${encodeURIComponent(detail.id)}`
-        });
+        const lobbyUrl = `/pages/lobby/index?id=${encodeURIComponent(detail.id)}`;
+        try {
+          await Taro.redirectTo({ url: lobbyUrl });
+          navigated = true;
+        } catch {
+          try {
+            await Taro.navigateTo({ url: lobbyUrl });
+            navigated = true;
+          } catch {
+            Taro.showToast({ title: '已加入，请点击重试进入大厅', icon: 'none' });
+          }
+        }
         return;
       }
 
@@ -236,7 +308,7 @@ export default function ShareEntryPage() {
     } catch {
       Taro.showToast({ title: '网络异常，请重试', icon: 'none' });
     } finally {
-      if (!joined) {
+      if (!navigated) {
         joiningRef.current = false;
         setJoining(false);
       }
@@ -267,7 +339,13 @@ export default function ShareEntryPage() {
               </Text>
             </View>
             <View className='w-full flex flex-col gap-2.5 pt-1'>
-              <AppButton variant='primary' block size='lg' primaryCta onClick={loadTournament}>
+              <AppButton
+                variant='primary'
+                block
+                size='lg'
+                primaryCta
+                onClick={() => void loadTournament(false)}
+              >
                 重新加载
               </AppButton>
               <AppButton variant='secondary' block size='md' onClick={handleGoHome}>
@@ -303,7 +381,7 @@ export default function ShareEntryPage() {
                 <View className='flex items-center gap-1.5'>
                   <MapPin size={14} color='#6B7280' strokeWidth={1.85} />
                   <Text className='text-[13px] text-court-muted tabular-nums'>
-                    {detail.courtCount} 片场地 · {detail.pointsPerGame} 分制
+                    {`${detail.courtCount}片场地 · ${detail.pointsPerGame}分制`}
                   </Text>
                 </View>
               </View>
@@ -321,7 +399,10 @@ export default function ShareEntryPage() {
                 </View>
                 <View className='flex flex-wrap gap-1.5'>
                   {detail.players.slice(0, 12).map((player) => {
-                    const avatarUrl = (player as { avatar?: string }).avatar;
+                    const rawAvatar = getRawPlayerAvatar(player as SharePlayerWithAvatar);
+                    const resolvedAvatar = rawAvatar
+                      ? avatarUrlMap[rawAvatar] || rawAvatar
+                      : undefined;
                     return (
                       <View
                         key={player.id}
@@ -331,7 +412,7 @@ export default function ShareEntryPage() {
                           name={player.name}
                           gender={player.gender}
                           size='xs'
-                          avatarUrl={avatarUrl}
+                          avatarUrl={resolvedAvatar}
                         />
                         <Text className='text-[12px] font-semibold text-court-ink leading-none whitespace-nowrap truncate min-w-0'>
                           {player.name}

@@ -60,12 +60,25 @@ import { tournamentStore, useActiveTournament } from '@/store/tournamentStore';
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const FEEDBACK_CATEGORIES = ['功能建议', '问题反馈', '其他'] as const;
 const STATS_HISTORY_CACHE_KEY = 'badminton_v7_stats_history_cache_v1';
+const ACTIVE_TOURNAMENT_CACHE_KEY = 'badminton_v7_active_tournament_v1';
 const NON_CRITICAL_CACHE_KEYS = [
-  'badminton_v7_active_tournament_v1',
   'badminton_v7_completed_history_v1',
   'local_completed_tournament_map_v2',
+  'badminton_v7_launch_prefs_v1',
   STATS_HISTORY_CACHE_KEY
 ] as const;
+const NON_CRITICAL_CACHE_PREFIXES = [
+  'badminton_v7_home_cloud_cache_v1',
+  'badminton_v7_stats_history_cache_v1',
+  'badminton_v7_water_'
+] as const;
+const PROTECTED_CORE_KEYS = new Set<string>([
+  'badminton_v7_user_profile_v1',
+  'userProfile',
+  'openid',
+  'BADMINTON_CACHED_OPENID_V1',
+  ACTIVE_TOURNAMENT_CACHE_KEY
+]);
 
 interface StatsHistoryCachePayload {
   openid: string;
@@ -73,12 +86,18 @@ interface StatsHistoryCachePayload {
   history: CompletedTournamentSnapshot[];
 }
 
+function resolveStatsHistoryCacheKey(openid: string): string {
+  return `${STATS_HISTORY_CACHE_KEY}:${openid}`;
+}
+
 function readStatsHistoryCache(openid: string): CompletedTournamentSnapshot[] | null {
+  const cleanOpenId = String(openid || '').trim();
+  if (!cleanOpenId) return null;
   try {
-    const raw = Taro.getStorageSync(STATS_HISTORY_CACHE_KEY);
+    const raw = Taro.getStorageSync(resolveStatsHistoryCacheKey(cleanOpenId));
     if (!raw || typeof raw !== 'object') return null;
     const parsed = raw as Partial<StatsHistoryCachePayload>;
-    if (parsed.openid !== openid || !Array.isArray(parsed.history)) return null;
+    if (parsed.openid !== cleanOpenId || !Array.isArray(parsed.history)) return null;
     return parsed.history;
   } catch {
     return null;
@@ -89,13 +108,15 @@ function writeStatsHistoryCache(
   openid: string,
   list: CompletedTournamentSnapshot[]
 ): void {
+  const cleanOpenId = String(openid || '').trim();
+  if (!cleanOpenId) return;
   try {
     const payload: StatsHistoryCachePayload = {
-      openid,
+      openid: cleanOpenId,
       savedAt: Date.now(),
       history: list
     };
-    Taro.setStorageSync(STATS_HISTORY_CACHE_KEY, payload);
+    Taro.setStorageSync(resolveStatsHistoryCacheKey(cleanOpenId), payload);
   } catch {
     // ignore storage write error
   }
@@ -107,32 +128,85 @@ type ChooseAvatarEvent = {
   };
 };
 
-function clearNonCriticalLocalCache(): void {
-  for (const key of NON_CRITICAL_CACHE_KEYS) {
-    try {
-      Taro.removeStorageSync(key);
-    } catch {
-      // ignore individual storage key failure
-    }
-    try {
-      if (typeof globalThis.localStorage !== 'undefined') {
-        globalThis.localStorage.removeItem(key);
-      }
-    } catch {
-      // ignore localStorage failure
-    }
+function matchesNonCriticalPrefix(key: string): boolean {
+  return NON_CRITICAL_CACHE_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
+function removeStorageKeySafe(key: string): void {
+  try {
+    Taro.removeStorageSync(key);
+  } catch {
+    // ignore individual storage key failure
   }
-  tournamentStore.resetToDefault();
+  try {
+    if (typeof globalThis.localStorage !== 'undefined') {
+      globalThis.localStorage.removeItem(key);
+    }
+  } catch {
+    // ignore localStorage failure
+  }
+}
+
+function clearNonCriticalLocalCache(): void {
+  const keysToClear = new Set<string>(NON_CRITICAL_CACHE_KEYS);
+  const activeState = tournamentStore.getState();
+  const hasActiveRunningTournament = activeState.status === 'running';
+
+  // 非进行中的本地草稿允许清理；进行中球局与用户核心档案严格保留
+  if (!hasActiveRunningTournament) {
+    keysToClear.add(ACTIVE_TOURNAMENT_CACHE_KEY);
+  }
+
+  try {
+    const info = Taro.getStorageInfoSync();
+    if (Array.isArray(info?.keys)) {
+      for (const key of info.keys) {
+        if (typeof key === 'string' && matchesNonCriticalPrefix(key)) {
+          keysToClear.add(key);
+        }
+      }
+    }
+  } catch {
+    // ignore getStorageInfoSync failure
+  }
+
+  try {
+    if (typeof globalThis.localStorage !== 'undefined') {
+      for (let i = 0; i < globalThis.localStorage.length; i += 1) {
+        const key = globalThis.localStorage.key(i);
+        if (key && matchesNonCriticalPrefix(key)) {
+          keysToClear.add(key);
+        }
+      }
+    }
+  } catch {
+    // ignore localStorage enumeration failure
+  }
+
+  for (const key of keysToClear) {
+    if (PROTECTED_CORE_KEYS.has(key)) {
+      if (key !== ACTIVE_TOURNAMENT_CACHE_KEY || hasActiveRunningTournament) {
+        continue;
+      }
+    }
+    removeStorageKeySafe(key);
+  }
+
+  if (!hasActiveRunningTournament) {
+    tournamentStore.resetToDefault();
+  }
 }
 
 export function StatsTabView({
   embedded = false,
   active = true,
-  refreshNonce = 0
+  refreshNonce = 0,
+  refreshSignal = 0
 }: {
   embedded?: boolean;
   active?: boolean;
   refreshNonce?: number;
+  refreshSignal?: number;
 }) {
   const router = useRouter();
   const userProfile = useUserProfile();
@@ -140,7 +214,8 @@ export function StatsTabView({
   const h5 = isH5Preview();
   const initialCachedHistory = useMemo(() => {
     if (h5) return null;
-    const initialOpenId = profileStore.getOpenId() || 'anonymous';
+    const initialOpenId = profileStore.getOpenId();
+    if (!initialOpenId) return null;
     return readStatsHistoryCache(initialOpenId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -174,11 +249,15 @@ export function StatsTabView({
   const [feedbackContact, setFeedbackContact] = useState('');
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
 
+  const combinedRefreshToken = refreshNonce + refreshSignal;
   const mountedRef = useRef(false);
   const prevActiveRef = useRef(active);
-  const prevNonceRef = useRef(refreshNonce);
+  const prevRefreshRef = useRef(combinedRefreshToken);
   const autoOpenedEditRef = useRef(false);
   const manualPickedRef = useRef(false);
+  const uploadingAvatarRef = useRef(false);
+  const savingProfileRef = useRef(false);
+  const submittingFeedbackRef = useRef(false);
 
   const loadData = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -188,9 +267,6 @@ export function StatsTabView({
         cloudGetUserProfile()
       ]);
       setHistory(list);
-      if (!h5) {
-        writeStatsHistoryCache(profileStore.getOpenId() || 'anonymous', list);
-      }
       if (remoteRes.ok && remoteRes.data?.profile?.nickName) {
         profileStore.hydrateFromCloud(remoteRes.data.profile);
         if (!manualPickedRef.current) {
@@ -199,6 +275,12 @@ export function StatsTabView({
       } else {
         const firstPlayer = list[0]?.players[0]?.name;
         if (firstPlayer) setSelectedPlayer((prev) => prev || firstPlayer);
+      }
+      if (!h5) {
+        const currentOpenId = profileStore.getOpenId();
+        if (currentOpenId) {
+          writeStatsHistoryCache(currentOpenId, list);
+        }
       }
     } finally {
       if (!silent) setLoading(false);
@@ -213,13 +295,13 @@ export function StatsTabView({
 
   useEffect(() => {
     const becameActive = !prevActiveRef.current && active;
-    const nonceChanged = mountedRef.current && prevNonceRef.current !== refreshNonce;
+    const refreshChanged = mountedRef.current && prevRefreshRef.current !== combinedRefreshToken;
     prevActiveRef.current = active;
-    prevNonceRef.current = refreshNonce;
-    if (becameActive || nonceChanged) {
+    prevRefreshRef.current = combinedRefreshToken;
+    if (becameActive || refreshChanged) {
       void loadData(true);
     }
-  }, [active, refreshNonce, loadData]);
+  }, [active, combinedRefreshToken, loadData]);
 
   useEffect(() => {
     if (embedded || autoOpenedEditRef.current) return;
@@ -271,7 +353,8 @@ export function StatsTabView({
 
   const handleChooseAvatar = async (e: ChooseAvatarEvent) => {
     const tempUrl = String(e?.detail?.avatarUrl || '').trim();
-    if (!tempUrl || uploadingAvatar) return;
+    if (!tempUrl || uploadingAvatarRef.current || uploadingAvatar) return;
+    uploadingAvatarRef.current = true;
     setUploadingAvatar(true);
     Taro.showLoading({ title: '上传头像中...' });
     try {
@@ -284,12 +367,15 @@ export function StatsTabView({
       Taro.showToast({ title: '头像已选择，点击保存生效', icon: 'none' });
     } finally {
       Taro.hideLoading();
+      uploadingAvatarRef.current = false;
       setUploadingAvatar(false);
     }
   };
 
   const handleSaveProfile = async () => {
-    if (savingProfile || uploadingAvatar) return;
+    if (savingProfileRef.current || savingProfile || uploadingAvatarRef.current || uploadingAvatar) {
+      return;
+    }
     const finalAvatar = String(draftAvatar || userProfile.avatar || '').trim();
     const localRes = profileStore.saveLocalProfile({
       nickName: draftName,
@@ -300,6 +386,8 @@ export function StatsTabView({
       Taro.showToast({ title: localRes.error || '请检查昵称与性别', icon: 'none' });
       return;
     }
+    const initialStorageError = profileStore.getLastStorageError();
+    savingProfileRef.current = true;
     setSavingProfile(true);
     try {
       const cloudRes = await cloudSaveUserProfile({
@@ -310,18 +398,31 @@ export function StatsTabView({
       if (cloudRes.ok && !cloudRes.offlineFallback) {
         profileStore.markCloudSynced();
       }
+      const storageError = profileStore.getLastStorageError() || initialStorageError;
       manualPickedRef.current = false;
       setSelectedPlayer(localRes.profile.nickName);
       setEditingProfile(false);
-      Taro.showToast({
-        title: cloudRes.offlineFallback
-          ? '名片已保存（本地）'
-          : cloudRes.ok
-          ? '名片已同步至云端'
-          : '已存本地，云端同步稍后重试',
-        icon: 'none'
-      });
+      if (storageError) {
+        Taro.showToast({
+          title:
+            cloudRes.ok && !cloudRes.offlineFallback
+              ? '已同步云端，但本地存储已满请清理缓存'
+              : '本地存储空间已满，请先清理本地缓存',
+          icon: 'none',
+          duration: 2400
+        });
+      } else {
+        Taro.showToast({
+          title: cloudRes.offlineFallback
+            ? '名片已保存（本地）'
+            : cloudRes.ok
+            ? '名片已同步至云端'
+            : '已存本地，云端同步稍后重试',
+          icon: 'none'
+        });
+      }
     } finally {
+      savingProfileRef.current = false;
       setSavingProfile(false);
     }
   };
@@ -332,7 +433,8 @@ export function StatsTabView({
       Taro.showToast({ title: '请输入反馈内容', icon: 'none' });
       return;
     }
-    if (submittingFeedback) return;
+    if (submittingFeedbackRef.current || submittingFeedback) return;
+    submittingFeedbackRef.current = true;
     setSubmittingFeedback(true);
     try {
       const res = await cloudFeedbackSubmit({
@@ -349,6 +451,7 @@ export function StatsTabView({
       setFeedbackContact('');
       Taro.showToast({ title: '感谢反馈，我们已收到', icon: 'success' });
     } finally {
+      submittingFeedbackRef.current = false;
       setSubmittingFeedback(false);
     }
   };
@@ -356,7 +459,7 @@ export function StatsTabView({
   const handleClearCache = () => {
     Taro.showModal({
       title: '清理本地缓存',
-      content: '将清理本地草稿与历史缓存数据，保留您的登录态与个人名片，确认清理吗？',
+      content: '将清理本地历史与偏好缓存，保留您的登录态、个人名片及进行中球局，确认清理吗？',
       confirmText: '确认清理',
       success: (modalRes) => {
         if (!modalRes.confirm) return;
@@ -480,6 +583,7 @@ export function StatsTabView({
 
   const hasInsights = Boolean(stats.topRival || stats.clutchWins > 0);
   const recentTop10 = useMemo(() => stats.recentMatches.slice(0, 10), [stats.recentMatches]);
+  const showCandidateFade = playerCandidates.length > 4;
 
   return (
     <View className='min-h-screen bg-court-bg pb-32'>
@@ -498,11 +602,18 @@ export function StatsTabView({
         {playerCandidates.length > 1 && (
           <ScrollView
             scrollX
+            enhanced
             enableFlex
             showScrollbar={false}
-            className='w-full whitespace-nowrap no-scrollbar scroll-fade-right'
+            className={`w-full whitespace-nowrap no-scrollbar ${
+              showCandidateFade ? 'scroll-fade-right' : ''
+            }`}
           >
-            <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5 flex-shrink-0 w-max'>
+            <View
+              className={`inline-flex items-center gap-1.5 pb-0.5 flex-shrink-0 w-max ${
+                showCandidateFade ? 'pr-8' : 'pr-1'
+              }`}
+            >
               {playerCandidates.map((name) => (
                 <PillTag
                   key={name}
@@ -547,7 +658,7 @@ export function StatsTabView({
                     {stats.currentStreak.type === 'win'
                       ? `${stats.currentStreak.count} 连胜`
                       : stats.currentStreak.type === 'loss'
-                      ? `连败 ${stats.currentStreak.count} 场`
+                      ? `${stats.currentStreak.count} 连败`
                       : '等待首胜'}
                   </Text>
                 </View>
@@ -598,9 +709,9 @@ export function StatsTabView({
                     onClick={() =>
                       Taro.showToast({ title: '请在微信端选择头像', icon: 'none' })
                     }
-                    className='h-[36px] px-3.5 rounded-full bg-white border border-black/[0.06] inline-flex items-center justify-center tap-pill'
+                    className='h-[42px] px-4 rounded-full bg-white border border-black/[0.06] inline-flex items-center justify-center tap-pill'
                   >
-                    <Text className='text-[12px] font-semibold text-court-ink whitespace-nowrap'>
+                    <Text className='text-[12px] font-semibold text-court-ink leading-none whitespace-nowrap'>
                       选择头像
                     </Text>
                   </View>
@@ -611,8 +722,8 @@ export function StatsTabView({
                     className='!m-0 !p-0 !w-auto !bg-transparent !border-0 after:!border-none'
                     style={{ background: 'transparent', lineHeight: 'normal' }}
                   >
-                    <View className='h-[36px] px-3.5 rounded-full bg-white border border-black/[0.06] inline-flex items-center justify-center'>
-                      <Text className='text-[12px] font-semibold text-court-ink whitespace-nowrap'>
+                    <View className='h-[42px] px-4 rounded-full bg-white border border-black/[0.06] inline-flex items-center justify-center'>
+                      <Text className='text-[12px] font-semibold text-court-ink leading-none whitespace-nowrap'>
                         {uploadingAvatar ? '上传中...' : '选择微信头像'}
                       </Text>
                     </View>
@@ -719,7 +830,7 @@ export function StatsTabView({
               }}
               className='flex items-center justify-between mb-2.5'
             >
-              <Text className='text-[12px] font-medium text-court-muted'>近 10 场</Text>
+              <Text className='text-[12px] font-medium text-court-muted'>近 10 局</Text>
               <View className='flex items-center gap-1'>
                 <Text className='text-[12px] tabular-nums text-court-ink font-semibold'>
                   {stats.last10.wins}胜 {stats.last10.losses}负
@@ -1050,11 +1161,15 @@ export function StatsTabView({
                     <Text className='block text-[15px] font-semibold text-court-ink truncate'>
                       {snap.name}
                     </Text>
-                    <View className='mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-court-muted tabular-nums'>
-                      <Text className='whitespace-nowrap'>{snap.modeLabel}</Text>
-                      <Text className='whitespace-nowrap'>{snap.pointsPerGame}分制</Text>
-                      <Text className='whitespace-nowrap'>{snap.matches.length}局</Text>
-                      <Text className='whitespace-nowrap'>{snap.updatedAtLabel}</Text>
+                    <View className='mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-court-muted tabular-nums'>
+                      <Text className='whitespace-nowrap'>
+                        {`${snap.modeLabel} · ${snap.pointsPerGame}分制 · ${snap.matches.length}局`}
+                      </Text>
+                      {snap.updatedAtLabel && (
+                        <Text className='whitespace-nowrap'>
+                          {`· ${snap.updatedAtLabel}`}
+                        </Text>
+                      )}
                     </View>
                   </View>
                   <ChevronRight size={15} color='#9CA3AF' strokeWidth={2} />
@@ -1099,9 +1214,10 @@ export function StatsTabView({
         open={feedbackOpen}
         onClose={() => setFeedbackOpen(false)}
         title='意见反馈'
+        position='top'
         maxWidthClass='max-w-[340px]'
       >
-        <View className='flex flex-col gap-3.5'>
+        <View className='flex flex-col gap-3'>
           <View className='flex items-center gap-2'>
             {FEEDBACK_CATEGORIES.map((cat) => (
               <PillTag
@@ -1115,12 +1231,11 @@ export function StatsTabView({
               </PillTag>
             ))}
           </View>
-          <View className='input-shell p-3 h-[104px]'>
+          <View className='input-shell p-3 h-[88px]'>
             <Textarea
               value={feedbackContent}
               maxlength={300}
-              cursorSpacing={96}
-              fixed
+              cursorSpacing={64}
               disableDefaultPadding
               showConfirmBar={false}
               onInput={(e) => setFeedbackContent(e.detail.value)}
@@ -1133,14 +1248,14 @@ export function StatsTabView({
             <Input
               value={feedbackContact}
               maxlength={60}
-              cursorSpacing={96}
+              cursorSpacing={64}
               onInput={(e) => setFeedbackContact(e.detail.value)}
               placeholder='微信号或邮箱（选填，便于回访）'
               placeholderStyle='color:#9CA3AF;font-weight:400;'
               className='w-full h-full text-[13px] text-court-ink'
             />
           </View>
-          <View className='flex items-center gap-2.5 pt-1'>
+          <View className='flex items-center gap-2.5 pt-0.5'>
             <AppButton
               variant='ghost'
               size='md'
@@ -1167,8 +1282,16 @@ export function StatsTabView({
 }
 
 export default function StatsPage() {
+  const [refreshSignal, setRefreshSignal] = useState(0);
+  const shownOnceRef = useRef(false);
+
   useDidShow(() => {
     tabBarStore.setSelected(2);
+    if (shownOnceRef.current) {
+      setRefreshSignal((n) => n + 1);
+    } else {
+      shownOnceRef.current = true;
+    }
   });
 
   useShareAppMessage(() => {
@@ -1189,7 +1312,7 @@ export default function StatsPage() {
 
   return (
     <ErrorBoundary name='StatsPage'>
-      <StatsTabView />
+      <StatsTabView refreshSignal={refreshSignal} />
     </ErrorBoundary>
   );
 }

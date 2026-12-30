@@ -147,6 +147,8 @@ export default function HomePage() {
   const [inviteError, setInviteError] = useState('');
   const mountedRef = useRef(false);
   const handledShareRef = useRef('');
+  const deletingDraftRef = useRef(false);
+  const prevTabRef = useRef(activeTab);
 
   const loadTournaments = useCallback(
     async (silent = false) => {
@@ -176,6 +178,14 @@ export default function HomePage() {
     void loadTournaments(hasWarmCache);
     mountedRef.current = true;
   }, [loadTournaments]);
+
+  useEffect(() => {
+    const prevTab = prevTabRef.current;
+    prevTabRef.current = activeTab;
+    if (prevTab !== 0 && activeTab === 0 && mountedRef.current) {
+      void loadTournaments(true);
+    }
+  }, [activeTab, loadTournaments]);
 
   useDidShow(() => {
     if (!mountedRef.current) return;
@@ -293,40 +303,51 @@ export default function HomePage() {
   };
 
   const handleDeleteDraft = (t: TournamentSummary) => {
-    if (t.status !== 'draft') return;
+    if (t.status !== 'draft' || deletingDraftRef.current) return;
+    deletingDraftRef.current = true;
     Taro.showModal({
       title: '移除草稿球局',
       content: `确定移除「${t.name}」吗？`,
       confirmText: '移除',
       confirmColor: '#DC2626',
       success: (modalRes) => {
-        if (!modalRes.confirm) return;
+        if (!modalRes.confirm) {
+          deletingDraftRef.current = false;
+          return;
+        }
         void (async () => {
-          if (!h5 && isShareableCloudId(t.id)) {
-            Taro.showLoading({ title: '正在移除...', mask: true });
-            try {
-              const res = await cloudDeleteTournament({ tournamentId: t.id });
-              if (!res.ok) {
-                Taro.showToast({ title: res.error || '移除失败', icon: 'none' });
-                return;
+          try {
+            if (!h5 && isShareableCloudId(t.id)) {
+              Taro.showLoading({ title: '正在移除...', mask: true });
+              try {
+                const res = await cloudDeleteTournament({ tournamentId: t.id });
+                if (!res.ok) {
+                  Taro.showToast({ title: res.error || '移除失败', icon: 'none' });
+                  return;
+                }
+              } finally {
+                Taro.hideLoading();
               }
-            } finally {
-              Taro.hideLoading();
             }
-          }
-          tournamentStore.removeTournamentFromLocalCache(t.id);
-          setItems((prev) => {
-            const next = prev.filter((item) => item.id !== t.id);
+            tournamentStore.removeTournamentFromLocalCache(t.id);
+            setItems((prev) => {
+              const next = prev.filter((item) => item.id !== t.id);
+              if (!h5) {
+                writeHomeCloudCache(profileStore.getOpenId(), next);
+              }
+              return next;
+            });
             if (!h5) {
-              writeHomeCloudCache(profileStore.getOpenId(), next);
+              void loadTournaments(true);
             }
-            return next;
-          });
-          if (!h5) {
-            void loadTournaments(true);
+            Taro.showToast({ title: '已移除', icon: 'none' });
+          } finally {
+            deletingDraftRef.current = false;
           }
-          Taro.showToast({ title: '已移除', icon: 'none' });
         })();
+      },
+      fail: () => {
+        deletingDraftRef.current = false;
       }
     });
   };
@@ -440,7 +461,7 @@ export default function HomePage() {
             </View>
           ) : activeMatch ? (
             statusFilter === 'all' ? (
-              <SurfaceCard variant='hero-dark' className='p-6 relative overflow-hidden'>
+              <SurfaceCard variant='hero-dark' className='p-5 relative overflow-hidden'>
                 <View className='flex items-center justify-between gap-2'>
                   <View className='flex items-center gap-2'>
                     <View
@@ -471,7 +492,7 @@ export default function HomePage() {
                 </View>
 
                 <Text
-                  className={`block mt-3 text-[23px] font-extrabold text-court-ink leading-snug tracking-tight ${
+                  className={`block mt-3 text-[20px] font-extrabold text-court-ink leading-snug tracking-tight break-words ${
                     /^[【（]/.test(activeMatch.name) ? '-indent-[0.35em]' : ''
                   }`}
                 >
@@ -481,8 +502,8 @@ export default function HomePage() {
                 <Text className='block mt-1.5 text-[13px] font-medium text-court-muted tabular-nums'>
                   {[
                     activeMatch.modeLabel,
-                    activeMatch.playerCount > 0 ? `${activeMatch.playerCount} 人` : '',
-                    activeMatch.courtCount > 0 ? `${activeMatch.courtCount} 片场地` : ''
+                    activeMatch.playerCount > 0 ? `${activeMatch.playerCount}人` : '',
+                    activeMatch.courtCount > 0 ? `${activeMatch.courtCount}片场地` : ''
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -494,7 +515,7 @@ export default function HomePage() {
                     <View className='flex items-baseline gap-2'>
                       <Text className='text-[12px] font-semibold text-court-body tabular-nums'>
                         {activeMatch.totalMatches > 0
-                          ? `${activeMatch.finishedMatches} / ${activeMatch.totalMatches} 场`
+                          ? `${activeMatch.finishedMatches}/${activeMatch.totalMatches}局`
                           : '待开赛'}
                       </Text>
                       {activeMatch.totalMatches > 0 && (
@@ -512,12 +533,12 @@ export default function HomePage() {
                   </View>
                 </View>
 
-                <View className='mt-6 flex items-center gap-2.5'>
+                <View className='mt-5 flex items-center gap-2'>
                   <AppButton
                     variant='primary'
                     size='md'
                     primaryCta
-                    className='flex-1'
+                    className='flex-[1.25] min-w-0 !px-3.5'
                     onClick={() => void goTournament(activeMatch)}
                   >
                     {activeMatch.status === 'draft'
@@ -529,7 +550,7 @@ export default function HomePage() {
                   <AppButton
                     variant='secondary'
                     size='md'
-                    className='w-[108px] flex-shrink-0'
+                    className='flex-1 min-w-0 !px-3.5'
                     onClick={() =>
                       activeMatch.status === 'finished'
                         ? goLaunch()
@@ -613,15 +634,41 @@ export default function HomePage() {
                 }
               />
 
+              {fetchError && (
+                <View className='px-3.5 py-2.5 rounded-control bg-amber-50/90 border border-amber-200/80 flex items-center justify-between gap-2.5'>
+                  <View className='flex items-center gap-2 min-w-0 flex-1'>
+                    <WifiOff size={14} color='#D97706' strokeWidth={2} />
+                    <Text className='text-[12px] font-medium text-amber-800 truncate'>
+                      同步失败，当前展示本地缓存
+                    </Text>
+                  </View>
+                  <View
+                    onClick={() => void loadTournaments(false)}
+                    className='h-[28px] px-2.5 rounded-full bg-white/95 border border-amber-200/90 flex items-center justify-center flex-shrink-0 tap-pill'
+                  >
+                    <Text className='text-[11px] font-semibold text-amber-800 leading-none whitespace-nowrap'>
+                      重试
+                    </Text>
+                  </View>
+                </View>
+              )}
+
               {items.length > 1 && (
                 <View className='flex flex-col gap-2'>
                   <ScrollView
                     scrollX
+                    enhanced
                     enableFlex
                     showScrollbar={false}
-                    className='w-full whitespace-nowrap no-scrollbar scroll-fade-right'
+                    className={`w-full whitespace-nowrap no-scrollbar ${
+                      FILTER_OPTIONS.length > 4 ? 'scroll-fade-right' : ''
+                    }`}
                   >
-                    <View className='inline-flex items-center gap-1.5 pr-8 pb-0.5 flex-shrink-0 w-max'>
+                    <View
+                      className={`inline-flex items-center gap-1.5 pb-0.5 flex-shrink-0 w-max ${
+                        FILTER_OPTIONS.length > 4 ? 'pr-8' : ''
+                      }`}
+                    >
                       {FILTER_OPTIONS.map((opt) => {
                         const active = statusFilter === opt.key;
                         const count = statusCounts[opt.key];
@@ -631,6 +678,7 @@ export default function HomePage() {
                             size='sm'
                             active={active}
                             tone={active ? 'brand' : 'default'}
+                            className='!px-2.5'
                             onClick={() => setStatusFilter(opt.key)}
                           >
                             {`${opt.label} ${count}`}
@@ -680,9 +728,8 @@ export default function HomePage() {
                       t.modeLabel,
                       t.playerCount > 0 ? `${t.playerCount}人` : '',
                       t.status === 'running' && t.totalMatches > 0
-                        ? `${t.finishedMatches}/${t.totalMatches}场`
-                        : '',
-                      compactTime
+                        ? `${t.finishedMatches}/${t.totalMatches}局`
+                        : ''
                     ].filter(Boolean);
                     return (
                       <View
@@ -711,21 +758,32 @@ export default function HomePage() {
                             >
                               {t.name}
                             </Text>
-                            <Text className='block mt-1 text-[12px] text-court-muted tabular-nums truncate'>
-                              {metaParts.join(' · ')}
-                            </Text>
+                            <View className='mt-1 flex items-center gap-1 min-w-0'>
+                              {metaParts.length > 0 && (
+                                <Text className='text-[12px] text-court-muted tabular-nums truncate min-w-0'>
+                                  {metaParts.join(' · ')}
+                                </Text>
+                              )}
+                              {compactTime ? (
+                                <Text className='text-[12px] text-court-muted/85 tabular-nums flex-shrink-0 whitespace-nowrap'>
+                                  {metaParts.length > 0 ? `· ${compactTime}` : compactTime}
+                                </Text>
+                              ) : null}
+                            </View>
                           </View>
                         </View>
-                        <View className='flex items-center gap-1.5 flex-shrink-0'>
+                        <View className='flex items-center gap-2 flex-shrink-0'>
                           {t.status === 'draft' && (
                             <View
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleDeleteDraft(t);
                               }}
-                              className='p-1.5 rounded-full active:bg-court-soft'
+                              className='w-11 h-11 -mr-2 -my-2 flex items-center justify-center flex-shrink-0'
                             >
-                              <Trash2 size={14} color='#9CA3AF' strokeWidth={1.85} />
+                              <View className='w-7 h-7 rounded-full flex items-center justify-center active:bg-court-soft'>
+                                <Trash2 size={14} color='#9CA3AF' strokeWidth={1.85} />
+                              </View>
                             </View>
                           )}
                           <Text

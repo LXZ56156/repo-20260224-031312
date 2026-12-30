@@ -29,8 +29,30 @@ describe('shareInvite core', () => {
     expect(parseInviteCode('今晚八点不见不散').ok).toBe(false);
   });
 
-  it('rejects overlong tokens exceeding WeChat scene 32-char limit', () => {
-    const tooLong = 'a'.repeat(40);
+  it('supports 36-char UUIDs and rejects overlong tokens exceeding 64 chars', () => {
+    const uuid = '550e8400-e29b-41d4-a716-446655440000';
+    expect(parseInviteCode(uuid)).toEqual({ ok: true, tournamentId: uuid });
+    expect(parseInviteCode(`【羽球局:#${uuid}】`)).toEqual({ ok: true, tournamentId: uuid });
+    expect(parseInviteCode(`来打球 #${uuid}`)).toEqual({ ok: true, tournamentId: uuid });
+
+    const tooLong = 'a'.repeat(65);
     expect(parseInviteCode(tooLong).ok).toBe(false);
+  });
+
+  it('falls back whitespace-only titles and uses unified court/points units', () => {
+    const msg = buildInviteMessage({
+      tournamentId: '550e8400-e29b-41d4-a716-446655440000',
+      name: '    ',
+      modeLabel: '多人轮转',
+      pointsPerGame: 15,
+      playerCount: 6,
+      courtCount: 2
+    });
+    expect(msg).toContain('「羽球双打局」');
+    expect(msg).toContain('15分制 · 2片场地');
+    expect(parseInviteCode(msg)).toEqual({
+      ok: true,
+      tournamentId: '550e8400-e29b-41d4-a716-446655440000'
+    });
   });
 });

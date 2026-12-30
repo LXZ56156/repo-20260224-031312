@@ -2,7 +2,11 @@
 
 - **活跃分支**：`v7/taro4`（工作树 `D:\projects\badminton-miniapp\worktrees\v7-taro4`）
 - **线上基线**：`main` 严格锁定 `702625a`（`6.1.2-702625a`，2026-09-14 发布），禁止触碰
-- **当前阶段**：**Milestone 30 已封板 + 生产云函数 `Nodejs20.19` 全量升级、性能优化与 5 分钟告警/烟测门禁落地（`f789f12`）**
+- **当前阶段**：**Milestone 31 全量渲染审计 Backlog 闭环（P0/P1/P2 逻辑、跨端基建、窄屏审美与触控手感全面精修）**
+  - **M31（全量 `RENDER_AUDIT_BACKLOG.md` 闭环，2026-12-30）**：
+    1. **核心纯逻辑与存储层加固（111/111 Vitest 通过）**：修复 `cloudNormalizer` 旧版 `tp_0` 冲突、`cloudRoundIndex` 尊重与未完赛比分误判；`shareInvite` 放宽至 64 位支持 36 位 UUID；`routeFallback` 拦截无效 `scene` 查询串；`waterCalc` 按 `id` 归并防同名自转账与有效笔数统计；`performanceStats` 双向排除本人并优先按稳定 `id` 聚合；`aaCalc` 整数权重基消除 `0.03` 元尾差、垫付人唯一索引与排除免单人；`rosterImport` 过滤请假/手机号/群公告、括号感知切分与 Emoji 安全截断；`rotation` 补全小队失衡/固搭奇数轮空评估、8 人 2 场混双/超 7 轮寻优与续排自动偏移；`posterModel` 0 局不颁奖与并列名次；`scheduleFairness` 0 场返「待排阵」并纳入连打/固搭维度；`profileStore` `hydrateFromCloud` 切号重置；`tournamentStore` 幂等合并 v6 全部历史 key、100 条容量自适应裁剪、`flushPersist()` 刷盘与 `getLastStorageError()` 存储配额反馈。
+    2. **跨端桥接与公共 UI 原语升级**：`ModalSheet` 遮罩 `catchMove` 与内容卡片分离解耦（解除 WeApp 吞滚动）+ H5 body 锁滚 + `position='top'` 软键盘避让；`FloatingTabBar` 3-Tab 保活各自保留并恢复滚动位置；`SafeNavBar` 320px 标题防截断 + 真机 H5 轻量顶栏 + `44px` 返回热区；`GenderBadge` 交互态透明外扩热区；`ErrorBoundary` 包裹根组件并提供「重试加载 / 返回首页」恢复操作；`posterCanvas` 新增 WeApp 隐藏 `<Canvas type="2d">` 兜底、iOS/微信 H5 长按保存提示、空 `rows` 占位与 1–2 人/并列领奖台；`clipboard` 改进 iOS Safari `setSelectionRange` 与非安全上下文降级；`cloud` 历史拉取扩至 10 页并导出分页接口；`app.css`/`index.html` 新增低端安卓实底兜底、消除 H5 `.taro_page` fixed 偏移并清零 `dist/weapp/app-origin.wxss` 中 H5 垃圾选择器。
+    3. **9 页极端视口（320/360/393/430）审美与交互手感精修**：`home` SWR 失败轻提示、360px 筛选条零吞字、320px 双按钮防截断、列表时间独立不截断、Tab 0 切回刷新与 44px 删除热区；`launch` 360px 预设单行不遮挡主按钮、展开「更多设置」一屏露全、320px `SegmentTabs` 自适应与建局重置草稿；`share-entry` `cloud://` 头像换链、防冷启动骨架闪烁与跳转失败复位锁；`lobby` 路由直达骨架/防闪旧局、非 `draft` 全面锁定、删人/改性别/换队串行入队防“诈尸”、副标题单行无寡字；`match` 完赛/速结云端失败回滚、`finishingRef` 前置、`finished` 禁用加赛、「换搭档」预览确认+一键撤销、切局状态重置与防 `useDidShow` 覆写本地分；`water` 请求序号 `requestSeqRef` + `PendingWaterOp` 离线队列合并重试、防重锁、窄屏换行与 24 人定高内滚；`aa-calc` 320px 与 `99999.99` 大额零截断、名单行双层布局 + 44px 删除热区、`historyId` 骨架；`stats` 反馈贴顶避让键盘、全量缓存清理、独立路由刷新与 `useRef` 锁；`history-detail` 隐藏 Canvas 兜底、自适应战报弹窗高度、`<3` 人/并列/空榜单领奖台与全站单位文案统一。
   - **生产云函数事故根治、提速与防复发闭环（`7076420` → `f1ce4d5` → `f789f12`，2026-12-30）**：
     1. **全量 `Nodejs16.13` 443 崩溃根治**：通过 CLS 生产日志定位线上 `Nodejs16.13` 运行时框架在容器冷启动阶段报错（`writeRuntimeFile` `145 code exit unexpected` / `443`），将全部 21 个旧运行时云函数及 `getMyTournaments` 重建升级至 **`Nodejs20.19`**（生产 0 残留 `Nodejs16`），并在 `cloudbaserc.json` 全量锁定 `runtime: "Nodejs20.19"` 与 `5s/10s` 超时。
     2. **响应速度定向优化**：在 `scripts/cloud-common.template.js` 为 `ensureCollection` 增加 `WeakMap<db, Set>` 容器级缓存并同步全量 26 个云函数（消除每次请求空打 `db.createCollection` RPC）；`scoreLock` 新增 `status` 零事务 `Promise.all` 并行读快速路径（5 次串行 RPC → 1 次并行往返）及事务内并行读；核心 8 个高频函数（`login` / `getUserProfile` / `getMyTournaments` / `createTournament` / `startTournament` / `scoreLock` / `submitScore` / `addPlayers`）升配至 **`512MB`**（2 倍 vCPU）。
@@ -24,16 +28,15 @@
     4. **防假绿 7 步硬门禁升级**：`arch-check.mjs` 扩至 Rules A-K（新增 `es6:false`、`@media` 后零规则、禁 `space-y-*`、禁 `getSystemInfoSync`、全页分享配置 5 条铁律）；`verify.mjs` 串联 `build:h5` + `build:weapp` 与动态指标解析；`e2e-smoke.mjs` 扩至 10 步（含 3-Tab 保活切换与 `share-entry` 防 404）；根目录新增纯 Node `scripts/check-cloud-common.mjs`（234 文件秒级校验）并兼容无 `rg` 环境的 `check-deprecated-wx-api.sh`。
     5. **生产云函数全量部署与真机排雷**：已通过微信开发者工具 CLI 将全量 **26/26 云函数**部署至生产环境 `cloud1-1ghmqjyt6428702b`（全部 `Active`，含新建 `finishTournament`/`manageCoManagers`、`inc-deploy` 修复 `getMyTournaments`、`startTournament` 10s 超时）；排雷解决常驻 DevTools 窗口内存缓存旧 `pages/home/index.js` 与新 `vendors.js` 错配引发的 React #130 骨架屏卡死问题，经 `close + cache --clean all` 后 DevTools 自动化实测 **`errCount: 0`** 且 20 条真实云端球局秒出，并已直推 iOS 真机预览。
   - **M27（`a2df060` → `f3c307b`，消除按钮毛刺 + 常驻保活 3-Tab 零闪烁壳 + 根治 iOS 真机 TabBar 消失与无响应）**：纯 `<View>` `AppButton` 消除 iOS 3x 边角毛刺；常驻保活 3-Tab 壳 + `FloatingTabBar` 液态玻璃 Dock；移除外层 `pointer-events-none`、锁定 `es6: false, enhance: false` 根治 iOS 真机 TabBar 崩溃。
-- **最新自动化门禁结果（M30 微信开发者工具真渲染排雷与全量门禁全绿）**：
-  - 微信开发者工具原生真渲染实拍：**14/14 态全页面实拍通过，`exceptions=0, consoleErrors=0`**，多模态复审 0 瑕疵
-  - `arch:check`：66 个 TS/TSX 文件、9 个注册页面、34 条路由链接、**Rules A-K 全部 11 条硬门禁 0 违规**
+- **最新自动化门禁结果（M31 全量 Backlog 闭环全绿）**：
+  - `arch:check`：66 个 TS/TSX 文件、9 个注册页面、39 条路由链接、**Rules A-K 全部 11 条硬门禁 0 违规**
   - `typecheck`：`tsc --noEmit` **0 错误**
-  - `test`：18 个测试文件、**88/88 通过**
-  - 双端生产构建：`build:h5` 与 `build:weapp` 均 0 错误通过（`app-origin.wxss` 实测保留 `-webkit-backdrop-filter` 且零 `@media`/`@supports`）
+  - `test`：18 个测试文件、**111/111 通过**
+  - 双端生产构建：`build:h5` 与 `build:weapp` 均 0 错误通过（`app-origin.wxss` 实测保留 `-webkit-backdrop-filter`、零 `@media`/`@supports`、零 `taro-*-core` H5 残留选择器）
   - `e2e:smoke`：**10/10 端到端链路通过，0 运行时错误**
-  - `visual:audit`：**14/14 视口状态全部通过**（iPhone 16 `393×852` & Pro Max `430×932`，0px 横向溢出、0 胶囊重叠，已同步更新视觉基线）
+  - `visual:audit`：**14/14 常规视口全通过**（`393×852` & `430×932`，0px 横向溢出、0 胶囊重叠），叠加 **13 态极端视口/深度交互专项实拍**（`320×568` / `360×800` / `393×852` 大额、展开设置、战报弹窗、换搭档确认）多模态审图 0 瑕疵
   - 根目录 `npm run check`：**3/3 全通过**（`water-v2-cloud-bootstrap` + `deprecated-wx-api` + `check-cloud-common` 234 文件 0 差异）
-  - 生产云函数实测 `npm run check:cloud:live`：**26/26 Active（0 个 `Nodejs16`）、26/26 真实云端只读烟测通过、近 10m CLS 0 个 `443/433` 平台异常**；云函数单测（`scoreLock`/`submitScore`/`createTournament`/`deleteTournament`/`feedbackSubmit`/`cloud-common`）**81/81 通过**
+  - 待补验项：WeApp 开发者工具 9420 实时截屏复核（本轮未连 DevTools，遵循未显式授权不推送真机预览原则）
 
 ## 历史里程碑摘要
 - **M21–M26** (`f8234b4` → `0d43946`)：Apple 瓷釉玉光浅色体系 + iOS 26 Crystal Clear 液态玻璃、`lucide-react-taro@1.5.2` 全矢量图标、iPhone 16/Pro Max 基线、`SkeletonCard` 骨架屏、Rule F `<Text>` 居中静态门禁与全站 `flex flex-col gap-*` 呼吸留白。

@@ -67,7 +67,7 @@ export function validateUserProfile(input: {
   if (!nickName) {
     return { ok: false, error: '请输入球友昵称' };
   }
-  if (nickName.length > MAX_NICKNAME_LEN) {
+  if (Array.from(nickName).length > MAX_NICKNAME_LEN) {
     return { ok: false, error: `昵称最多 ${MAX_NICKNAME_LEN} 个字` };
   }
   const gender = normalizeProfileGender(input.gender);
@@ -82,7 +82,7 @@ export function validateUserProfile(input: {
 }
 
 export function getProfileInitials(nickName: string): string {
-  const clean = String(nickName || '').trim();
+  const clean = String(nickName || '').replace(/[\u200b-\u200f\ufeff]/g, '').trim();
   if (!clean) return '球';
   return (Array.from(clean)[0] || '球').toUpperCase();
 }

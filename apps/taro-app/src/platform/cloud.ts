@@ -455,11 +455,28 @@ export async function fetchTournamentDetail(
   }
 }
 
+export interface PagedTournamentsResult {
+  ok: boolean;
+  items: TournamentSummary[];
+  hasMore: boolean;
+  nextCursor?: unknown;
+  error?: string;
+}
+
+const DEFAULT_TOURNAMENT_MAX_PAGES = 10;
+
 async function fetchAllMyTournamentSummariesRaw(
-  maxPages = 3
-): Promise<{ ok: boolean; items: Array<Record<string, unknown>>; error?: string }> {
+  maxPages = DEFAULT_TOURNAMENT_MAX_PAGES
+): Promise<{
+  ok: boolean;
+  items: Array<Record<string, unknown>>;
+  hasMore: boolean;
+  nextCursor?: unknown;
+  error?: string;
+}> {
   const all: Array<Record<string, unknown>> = [];
   let cursor: unknown = undefined;
+  let hasMore = false;
   for (let page = 0; page < maxPages; page += 1) {
     const res = await callCloudFunction<{
       items?: Array<Record<string, unknown>>;
@@ -470,15 +487,94 @@ async function fetchAllMyTournamentSummariesRaw(
       return {
         ok: page > 0,
         items: all,
+        hasMore: Boolean(cursor),
+        nextCursor: cursor,
         error: res.error || '加载赛事列表失败，请检查网络后重试'
       };
     }
     const items = Array.isArray(res.data?.items) ? res.data.items : [];
     all.push(...items);
-    if (!res.data?.hasMore || !res.data?.nextCursor) break;
-    cursor = res.data.nextCursor;
+    hasMore = Boolean(res.data?.hasMore && res.data?.nextCursor);
+    if (!hasMore) {
+      cursor = undefined;
+      break;
+    }
+    cursor = res.data?.nextCursor;
   }
-  return { ok: true, items: all };
+  return { ok: true, items: all, hasMore, nextCursor: cursor };
+}
+
+export async function fetchMyTournamentsPaged(
+  pageCursor?: unknown,
+  pageSize?: number
+): Promise<PagedTournamentsResult> {
+  lastCloudFetchError = null;
+  if (isH5Preview()) {
+    const all = MOCK_SCENARIOS.active;
+    const offset =
+      typeof pageCursor === 'number' && Number.isFinite(pageCursor) && pageCursor >= 0
+        ? Math.floor(pageCursor)
+        : 0;
+    const limit =
+      typeof pageSize === 'number' && Number.isFinite(pageSize) && pageSize > 0
+        ? Math.floor(pageSize)
+        : all.length;
+    const slice = all.slice(offset, offset + limit);
+    const nextOffset = offset + slice.length;
+    const hasMore = nextOffset < all.length;
+    return {
+      ok: true,
+      items: slice,
+      hasMore,
+      nextCursor: hasMore ? nextOffset : undefined
+    };
+  }
+
+  const reqPayload: Record<string, unknown> = {};
+  if (pageCursor !== undefined && pageCursor !== null && pageCursor !== '') {
+    reqPayload.cursor = pageCursor;
+  }
+  if (typeof pageSize === 'number' && Number.isFinite(pageSize) && pageSize > 0) {
+    reqPayload.pageSize = Math.floor(pageSize);
+  }
+
+  const res = await callCloudFunction<{
+    items?: Array<Record<string, unknown>>;
+    hasMore?: boolean;
+    nextCursor?: unknown;
+  }>('getMyTournaments', reqPayload, { retryOnNetworkError: true });
+
+  if (!res.ok) {
+    const errMsg = res.error || '加载赛事列表失败，请检查网络后重试';
+    lastCloudFetchError = errMsg;
+    return {
+      ok: false,
+      items: [],
+      hasMore: false,
+      error: errMsg
+    };
+  }
+
+  const rawItems = Array.isArray(res.data?.items) ? res.data.items : [];
+  const ids = rawItems
+    .map((item) => String(item.id || item._id || '').trim())
+    .filter(Boolean);
+  const docMap = await fetchCloudTournamentDocsByIds(ids);
+
+  const items = rawItems
+    .map((item) => {
+      const id = String(item.id || item._id || '').trim();
+      return normalizeTournamentSummary(item, id ? docMap.get(id) : null);
+    })
+    .filter((item) => Boolean(item.id));
+
+  const hasMore = Boolean(res.data?.hasMore && res.data?.nextCursor);
+  return {
+    ok: true,
+    items,
+    hasMore,
+    nextCursor: hasMore ? res.data?.nextCursor : undefined
+  };
 }
 
 export async function fetchMyTournaments(
@@ -488,7 +584,7 @@ export async function fetchMyTournaments(
   if (isH5Preview()) {
     return MOCK_SCENARIOS[scenario] || MOCK_SCENARIOS.active;
   }
-  const fetched = await fetchAllMyTournamentSummariesRaw(3);
+  const fetched = await fetchAllMyTournamentSummariesRaw();
   if (!fetched.ok) {
     lastCloudFetchError = fetched.error || '加载赛事列表失败，请检查网络后重试';
     return [];
@@ -843,7 +939,7 @@ export async function fetchCompletedHistory(): Promise<CompletedTournamentSnapsh
     return [...local, ...mocks.filter((item) => !seen.has(item.id))];
   }
   try {
-    const fetched = await fetchAllMyTournamentSummariesRaw(3);
+    const fetched = await fetchAllMyTournamentSummariesRaw();
     if (!fetched.ok) {
       lastCloudFetchError = fetched.error || '获取历史战绩失败，请检查网络后重试';
       return local;

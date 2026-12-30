@@ -62,4 +62,47 @@ describe('v7 waterCalc (zero-sum beverage ledger)', () => {
     const zeroText = buildWaterSettlementText('平局', '瓶水', zeroRows, 0);
     expect(zeroText).not.toContain('结清建议：');
   });
+
+  it('merges duplicate id rows and disambiguates same-name distinct ids to prevent self-looking transfers', () => {
+    const planSameId = computeWaterSettlementPlan([
+      { id: 'p1', name: '张三', netBottles: 3, wins: 2, losses: 0 },
+      { id: 'p1', name: '张三', netBottles: -3, wins: 0, losses: 2 }
+    ]);
+    expect(planSameId).toEqual([]);
+
+    const rowsSameName = [
+      { id: 'p1', name: '张三', netBottles: 3, wins: 2, losses: 0 },
+      { id: 'p2', name: '张三', netBottles: -3, wins: 0, losses: 2 }
+    ];
+    const planSameName = computeWaterSettlementPlan(rowsSameName);
+    expect(planSameName).toEqual([{ from: '张三(2)', to: '张三', bottles: 3 }]);
+
+    const text = buildWaterSettlementText('同名局', '瓶水', rowsSameName, 1);
+    expect(text).toContain('张三(2) → 张三：3瓶');
+    expect(text).not.toContain('张三 → 张三');
+  });
+
+  it('tracks valid and skipped entry counts accurately in summary and settlement text', () => {
+    const players = [
+      { id: 'p1', name: '林子轩' },
+      { id: 'p2', name: '陈思琪' },
+      { id: 'p3', name: '阿杰' }
+    ];
+    const entries = [
+      { id: 'e1', winners: ['p1'], losers: ['p2'], stake: 2, createdAt: 1 },
+      { id: 'e2', winners: ['p1', 'p2'], losers: ['p3'], stake: 1, createdAt: 2 }, // unequal count -> skipped
+      { id: 'e3', winners: ['p1'], losers: ['p1'], stake: 1, createdAt: 3 } // self overlap -> skipped
+    ];
+    const rows = computeWaterBalances(players, entries);
+    const textFromEntries = buildWaterSettlementText('过滤局', '瓶水', rows, entries.length, {
+      entries
+    });
+    expect(textFromEntries).toContain('共记 1 笔（已跳过 2 笔无效） · 单位：瓶水');
+
+    const textFromCounts = buildWaterSettlementText('过滤局', '瓶水', rows, entries.length, {
+      validEntryCount: 1,
+      skippedEntryCount: 2
+    });
+    expect(textFromCounts).toContain('共记 1 笔（已跳过 2 笔无效） · 单位：瓶水');
+  });
 });

@@ -124,4 +124,47 @@ describe('posterModel', () => {
     expect(data.totalPlayers).toBe(16);
     expect(data.omittedCount).toBe(4);
   });
+
+  it('returns empty podium when finishedMatches is 0 and computes tied competition ranks accurately', () => {
+    const zeroDone = buildTournamentPosterData({
+      name: '   ',
+      modeLabel: '多人轮转',
+      pointsPerGame: 21,
+      courtCount: 2,
+      finishedMatches: 0,
+      totalMatches: 8,
+      standings: MOCK_STANDINGS
+    });
+    expect(zeroDone.title).toBe('羽球双打战报');
+    expect(zeroDone.subtitle).toBe('多人轮转 · 21分制 · 2片场地');
+    expect(zeroDone.statsLine).toContain('0/8 局');
+    expect(zeroDone.podium).toEqual([]);
+
+    const tiedStandings: PlayerStanding[] = [
+      { ...MOCK_STANDINGS[0], wins: 2, losses: 1, pointsFor: 60, pointsAgainst: 50, pointDiff: 10 },
+      { ...MOCK_STANDINGS[1], wins: 2, losses: 1, pointsFor: 60, pointsAgainst: 50, pointDiff: 10 },
+      { ...MOCK_STANDINGS[2], wins: 1, losses: 2, pointsFor: 50, pointsAgainst: 56, pointDiff: -6 },
+      { ...MOCK_STANDINGS[3], wins: 0, losses: 3, pointsFor: 45, pointsAgainst: 60, pointDiff: -15 }
+    ];
+    const tiedPoster = buildTournamentPosterData({
+      name: '并列榜测试',
+      modeLabel: '多人轮转',
+      pointsPerGame: 21,
+      courtCount: 2,
+      finishedMatches: 4,
+      totalMatches: 4,
+      standings: tiedStandings
+    });
+    expect(tiedPoster.rows.map((r) => [r.rank, Boolean(r.tied)])).toEqual([
+      [1, true],
+      [1, true],
+      [3, false],
+      [4, false]
+    ]);
+    expect(tiedPoster.podium.map((p) => [p.rank, Boolean(p.tied), p.badge])).toEqual([
+      [1, true, '并列冠军 #1'],
+      [1, true, '并列冠军 #1'],
+      [3, false, '季军 #3']
+    ]);
+  });
 });

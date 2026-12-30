@@ -1,5 +1,13 @@
 import Taro from '@tarojs/taro';
-import type { PosterPodiumEntry, TournamentPosterData } from '@/core/posterModel';
+import type {
+  PosterPodiumEntry,
+  PosterRowEntry,
+  TournamentPosterData
+} from '@/core/posterModel';
+
+export interface PosterRenderOptions {
+  fallbackCanvasId?: string;
+}
 
 export interface PosterRenderResult {
   ok: boolean;
@@ -10,9 +18,14 @@ export interface PosterRenderResult {
 
 export interface PosterSaveResult {
   ok: boolean;
+  longPressHint?: boolean;
+  message?: string;
   reason?: string;
   code?: 'PRIVACY_DENIED' | 'AUTH_DENIED' | 'CANCELLED' | 'FAILED';
 }
+
+type ExtendedPodiumEntry = PosterPodiumEntry & { rankLabel?: string };
+type ExtendedRowEntry = PosterRowEntry & { rankLabel?: string };
 
 interface PosterGradient {
   addColorStop(offset: number, color: string): void;
@@ -30,6 +43,8 @@ interface PosterCanvasContext {
   shadowOffsetY?: number;
   save(): void;
   restore(): void;
+  scale?(x: number, y: number): void;
+  clearRect?(x: number, y: number, w: number, h: number): void;
   fillRect(x: number, y: number, w: number, h: number): void;
   beginPath(): void;
   moveTo(x: number, y: number): void;
@@ -53,11 +68,25 @@ interface PosterCanvasContext {
   ): PosterGradient;
 }
 
+interface WeappCanvasNodeLike {
+  width: number;
+  height: number;
+  getContext(type: '2d'): PosterCanvasContext | null;
+}
+
+interface WeappCanvasFieldResult {
+  node?: WeappCanvasNodeLike;
+  width?: number;
+  height?: number;
+}
+
 interface WeappErrorLike {
   errMsg?: string;
   errno?: number;
   message?: string;
 }
+
+const EMPTY_ROWS_BODY_HEIGHT = 96;
 
 function extractWeappError(err: unknown): { errMsg: string; errno?: number } {
   if (!err || typeof err !== 'object') {
@@ -125,6 +154,25 @@ function truncateText(ctx: PosterCanvasContext, text: string, maxWidth: number):
     chars.pop();
   }
   return `${chars.join('')}…`;
+}
+
+function computePosterDimensions(data: TournamentPosterData): {
+  width: number;
+  height: number;
+  tableH: number;
+  podiumHeight: number;
+} {
+  const width = 750;
+  const hasSquad = Boolean(data.squadBanner);
+  const podiumCount = Math.min(3, data.podium.length);
+  const podiumHeight = podiumCount === 0 ? 0 : podiumCount >= 3 ? 222 : 208;
+  const omittedCount = Math.max(0, data.omittedCount || 0);
+  const extraOmittedH = data.rows.length > 0 && omittedCount > 0 ? 56 : 0;
+  const rowsBodyH =
+    data.rows.length === 0 ? EMPTY_ROWS_BODY_HEIGHT : data.rows.length * 64;
+  const tableH = 74 + rowsBodyH + extraOmittedH + 16;
+  const height = 36 + 192 + 22 + (hasSquad ? 80 : 0) + podiumHeight + tableH + 92;
+  return { width, height, tableH, podiumHeight };
 }
 
 function drawPosterToContext(
@@ -197,23 +245,24 @@ function drawPosterToContext(
     cursorY += 80;
   }
 
-  // 领奖台：>=3 人采用 2-1-3 阶梯式，<3 人水平居中
-  const podiumEntries = data.podium.slice(0, 3);
+  // 领奖台：>=3 人采用 2-1-3 阶梯式，1~2 人对称居中，0 人直接跳过紧凑衔接战绩表
+  const podiumEntries = data.podium.slice(0, 3) as ExtendedPodiumEntry[];
   if (podiumEntries.length > 0) {
     const isThreeStep = podiumEntries.length >= 3;
-    const ordered: PosterPodiumEntry[] = isThreeStep
+    const ordered: ExtendedPodiumEntry[] = isThreeStep
       ? [podiumEntries[1], podiumEntries[0], podiumEntries[2]]
       : podiumEntries;
-    const cardW = 214;
-    const cardGap = 18;
+    const cardW = isThreeStep ? 214 : 260;
+    const cardGap = isThreeStep ? 18 : 24;
     const totalPodiumW = ordered.length * cardW + (ordered.length - 1) * cardGap;
     const startX = Math.round((width - totalPodiumW) / 2);
     const podiumBaseY = cursorY;
 
     ordered.forEach((entry, slotIdx) => {
       const isChampion = entry.rank === 1;
-      const topOffset = isThreeStep ? (isChampion ? 0 : 20) : 0;
-      const cardH = isThreeStep ? (isChampion ? 198 : 178) : 184;
+      const isCenterLift = isThreeStep && slotIdx === 1;
+      const topOffset = isThreeStep ? (isCenterLift ? 0 : 20) : 0;
+      const cardH = isThreeStep ? (isCenterLift ? 198 : 178) : 184;
       const x = startX + slotIdx * (cardW + cardGap);
       const y = podiumBaseY + topOffset;
 
@@ -251,16 +300,17 @@ function drawPosterToContext(
       const cx = x + cardW / 2;
       ctx.textAlign = 'center';
 
-      // 名次徽章
+      // 名次徽章（兼容并列名次 rankLabel）
+      const badgeLabel = entry.badge || entry.rankLabel || `#${entry.rank}`;
       ctx.fillStyle =
         entry.rank === 1 ? '#10B96B' : entry.rank === 2 ? '#6B7280' : '#B45309';
       ctx.font = `700 22px ${fontSans}`;
-      ctx.fillText(entry.badge, cx, y + 46);
+      ctx.fillText(truncateText(ctx, badgeLabel, cardW - 24), cx, y + 46);
 
       // 选手名称
       ctx.fillStyle = '#111315';
       ctx.font = `800 ${isChampion ? 30 : 28}px ${fontSans}`;
-      ctx.fillText(truncateText(ctx, entry.name, cardW - 26), cx, y + (isChampion ? 104 : 96));
+      ctx.fillText(truncateText(ctx, entry.name, cardW - 26), cx, y + (isCenterLift ? 104 : 96));
 
       // 战绩与净胜分
       ctx.fillStyle = '#6B7280';
@@ -268,7 +318,7 @@ function drawPosterToContext(
       ctx.fillText(
         truncateText(ctx, `${entry.recordLabel} (${entry.diffLabel})`, cardW - 22),
         cx,
-        y + (isChampion ? 152 : 142)
+        y + (isCenterLift ? 152 : 142)
       );
       ctx.textAlign = 'left';
     });
@@ -279,14 +329,13 @@ function drawPosterToContext(
   // 排行实白圆角卡片
   const omittedCount = Math.max(0, data.omittedCount || 0);
   const totalPlayers = data.totalPlayers || data.rows.length;
-  const extraOmittedH = omittedCount > 0 ? 56 : 0;
-  const tableH = 74 + Math.max(1, data.rows.length) * 64 + extraOmittedH + 16;
+  const { tableH } = computePosterDimensions(data);
   drawElevatedCard(ctx, 36, cursorY, heroW, tableH, 26, '#E5E7EB', 1.5);
 
   ctx.fillStyle = '#6B7280';
   ctx.font = `700 22px ${fontSans}`;
   ctx.fillText('排名', 68, cursorY + 48);
-  ctx.fillText('球友', 158, cursorY + 48);
+  ctx.fillText('球友', 162, cursorY + 48);
   ctx.textAlign = 'right';
   ctx.fillText('胜-负', 546, cursorY + 48);
   ctx.fillText('净胜分', 682, cursorY + 48);
@@ -299,57 +348,66 @@ function drawPosterToContext(
   ctx.lineTo(686, cursorY + 66);
   ctx.stroke();
 
-  data.rows.forEach((row, idx) => {
-    const ry = cursorY + 114 + idx * 64;
-    if (idx > 0) {
+  if (data.rows.length === 0) {
+    ctx.fillStyle = '#9CA3AF';
+    ctx.font = `600 24px ${fontSans}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('暂无完赛排名数据', width / 2, cursorY + 124);
+    ctx.textAlign = 'left';
+  } else {
+    (data.rows as ExtendedRowEntry[]).forEach((row, idx) => {
+      const ry = cursorY + 114 + idx * 64;
+      if (idx > 0) {
+        ctx.strokeStyle = '#F3F4F6';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(64, ry - 42);
+        ctx.lineTo(686, ry - 42);
+        ctx.stroke();
+      }
+
+      const rankText = row.rankLabel || `#${row.rank}`;
+      ctx.fillStyle = row.rank === 1 ? '#10B96B' : row.rank <= 3 ? '#D97706' : '#6B7280';
+      ctx.font = `800 ${rankText.length > 3 ? 21 : 24}px ${fontSans}`;
+      ctx.fillText(truncateText(ctx, rankText, 86), 68, ry);
+
+      // 性别圆点
+      ctx.beginPath();
+      ctx.arc(170, ry - 8, 6.5, 0, Math.PI * 2);
+      ctx.fillStyle =
+        row.gender === 'male' ? '#0EA5E9' : row.gender === 'female' ? '#F43F5E' : '#9CA3AF';
+      ctx.fill();
+
+      ctx.fillStyle = '#111315';
+      ctx.font = `700 25px ${fontSans}`;
+      ctx.fillText(truncateText(ctx, row.name, 264), 190, ry);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#111315';
+      ctx.font = `700 24px ${fontSans}`;
+      ctx.fillText(row.recordLabel, 546, ry);
+
+      ctx.fillStyle = row.positive ? '#10B96B' : '#E11D48';
+      ctx.font = `800 24px ${fontSans}`;
+      ctx.fillText(row.diffLabel, 682, ry);
+      ctx.textAlign = 'left';
+    });
+
+    if (omittedCount > 0) {
+      const noteY = cursorY + 74 + data.rows.length * 64 + 34;
       ctx.strokeStyle = '#F3F4F6';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(64, ry - 42);
-      ctx.lineTo(686, ry - 42);
+      ctx.moveTo(64, noteY - 34);
+      ctx.lineTo(686, noteY - 34);
       ctx.stroke();
+
+      ctx.fillStyle = '#6B7280';
+      ctx.font = `600 22px ${fontSans}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(`...等共 ${totalPlayers} 位球友参赛`, width / 2, noteY);
+      ctx.textAlign = 'left';
     }
-
-    ctx.fillStyle = row.rank === 1 ? '#10B96B' : row.rank <= 3 ? '#D97706' : '#6B7280';
-    ctx.font = `800 24px ${fontSans}`;
-    ctx.fillText(`#${row.rank}`, 68, ry);
-
-    // 性别圆点
-    ctx.beginPath();
-    ctx.arc(168, ry - 8, 6.5, 0, Math.PI * 2);
-    ctx.fillStyle =
-      row.gender === 'male' ? '#0EA5E9' : row.gender === 'female' ? '#F43F5E' : '#9CA3AF';
-    ctx.fill();
-
-    ctx.fillStyle = '#111315';
-    ctx.font = `700 25px ${fontSans}`;
-    ctx.fillText(truncateText(ctx, row.name, 268), 188, ry);
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#111315';
-    ctx.font = `700 24px ${fontSans}`;
-    ctx.fillText(row.recordLabel, 546, ry);
-
-    ctx.fillStyle = row.positive ? '#10B96B' : '#E11D48';
-    ctx.font = `800 24px ${fontSans}`;
-    ctx.fillText(row.diffLabel, 682, ry);
-    ctx.textAlign = 'left';
-  });
-
-  if (omittedCount > 0) {
-    const noteY = cursorY + 74 + Math.max(1, data.rows.length) * 64 + 34;
-    ctx.strokeStyle = '#F3F4F6';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(64, noteY - 34);
-    ctx.lineTo(686, noteY - 34);
-    ctx.stroke();
-
-    ctx.fillStyle = '#6B7280';
-    ctx.font = `600 22px ${fontSans}`;
-    ctx.textAlign = 'center';
-    ctx.fillText(`...等共 ${totalPlayers} 位球友参赛`, width / 2, noteY);
-    ctx.textAlign = 'left';
   }
 
   // 页脚
@@ -360,17 +418,90 @@ function drawPosterToContext(
   ctx.textAlign = 'left';
 }
 
-export async function renderTournamentPosterPng(
+function queryFallbackCanvasNode(canvasId: string): Promise<WeappCanvasNodeLike | null> {
+  const cleanId = canvasId.replace(/^#/, '').trim();
+  if (!cleanId) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (node: WeappCanvasNodeLike | null) => {
+      if (settled) return;
+      settled = true;
+      resolve(node);
+    };
+    const timer = setTimeout(() => finish(null), 1500);
+    try {
+      const query = Taro.createSelectorQuery();
+      query
+        .select(`#${cleanId}`)
+        .fields({ node: true, size: true }, (res) => {
+          clearTimeout(timer);
+          const item = res as WeappCanvasFieldResult | null;
+          finish(item?.node || null);
+        })
+        .exec();
+    } catch {
+      clearTimeout(timer);
+      finish(null);
+    }
+  });
+}
+
+async function renderViaWeappFallbackCanvas(
+  fallbackCanvasId: string,
+  width: number,
+  height: number,
   data: TournamentPosterData
 ): Promise<PosterRenderResult> {
-  const width = 750;
-  const rowCount = Math.max(1, data.rows.length);
-  const hasSquad = Boolean(data.squadBanner);
-  const hasPodium = data.podium.length > 0;
-  const podiumHeight = hasPodium ? (data.podium.length >= 3 ? 222 : 208) : 0;
-  const extraOmittedH = (data.omittedCount || 0) > 0 ? 56 : 0;
-  const height =
-    36 + 192 + 22 + (hasSquad ? 80 : 0) + podiumHeight + (74 + rowCount * 64 + extraOmittedH + 16) + 92;
+  try {
+    const node = await queryFallbackCanvasNode(fallbackCanvasId);
+    if (!node || typeof node.getContext !== 'function') {
+      return { ok: false, reason: '未找到兜底画布节点，请稍后重试' };
+    }
+    const winInfo = typeof Taro.getWindowInfo === 'function' ? Taro.getWindowInfo() : null;
+    const rawDpr =
+      typeof winInfo?.pixelRatio === 'number' && Number.isFinite(winInfo.pixelRatio)
+        ? winInfo.pixelRatio
+        : 2;
+    const dpr = Math.min(2, Math.max(1, rawDpr));
+
+    node.width = Math.round(width * dpr);
+    node.height = Math.round(height * dpr);
+    const ctx = node.getContext('2d');
+    if (!ctx) {
+      return { ok: false, reason: '兜底画布上下文初始化失败，请稍后重试' };
+    }
+    if (typeof ctx.clearRect === 'function') {
+      ctx.clearRect(0, 0, node.width, node.height);
+    }
+    ctx.save();
+    if (typeof ctx.scale === 'function') {
+      ctx.scale(dpr, dpr);
+    }
+    drawPosterToContext(ctx, width, height, data);
+    ctx.restore();
+
+    const exported = await Taro.canvasToTempFilePath({
+      canvas: node as unknown as Taro.Canvas,
+      width,
+      height,
+      destWidth: width,
+      destHeight: height,
+      fileType: 'png'
+    });
+    if (!exported?.tempFilePath) {
+      return { ok: false, reason: '生成战报图片失败，请稍后重试' };
+    }
+    return { ok: true, dataUrl: exported.tempFilePath, isTempFile: true };
+  } catch {
+    return { ok: false, reason: '生成战报图片失败，请稍后重试' };
+  }
+}
+
+export async function renderTournamentPosterPng(
+  data: TournamentPosterData,
+  options?: PosterRenderOptions
+): Promise<PosterRenderResult> {
+  const { width, height } = computePosterDimensions(data);
 
   if (process.env.TARO_ENV === 'h5') {
     if (typeof document === 'undefined') {
@@ -391,35 +522,54 @@ export async function renderTournamentPosterPng(
     }
   }
 
+  // WeApp 端优先离屏画布，不支持或异常时自动降级页面 2D Canvas 节点
   try {
-    const offscreen = Taro.createOffscreenCanvas({
-      type: '2d',
-      width,
-      height
-    });
-    const ctx = offscreen.getContext('2d') as unknown as PosterCanvasContext | null;
-    if (!ctx) {
-      return { ok: false, reason: '离屏画布初始化失败，请稍后重试' };
+    if (typeof Taro.createOffscreenCanvas === 'function') {
+      const offscreen = Taro.createOffscreenCanvas({
+        type: '2d',
+        width,
+        height
+      });
+      const ctx = offscreen.getContext('2d') as unknown as PosterCanvasContext | null;
+      if (ctx) {
+        drawPosterToContext(ctx, width, height, data);
+        const exported = await Taro.canvasToTempFilePath({
+          canvas: offscreen as unknown as Taro.Canvas,
+          width,
+          height,
+          destWidth: width,
+          destHeight: height,
+          fileType: 'png'
+        });
+        if (exported?.tempFilePath) {
+          return { ok: true, dataUrl: exported.tempFilePath, isTempFile: true };
+        }
+      }
     }
-    drawPosterToContext(ctx, width, height, data);
-    const exported = await Taro.canvasToTempFilePath({
-      canvas: offscreen as unknown as Taro.Canvas,
-      width,
-      height,
-      destWidth: width,
-      destHeight: height,
-      fileType: 'png'
-    });
-    if (!exported?.tempFilePath) {
-      return { ok: false, reason: '生成战报图片失败，请稍后重试' };
-    }
-    return { ok: true, dataUrl: exported.tempFilePath, isTempFile: true };
   } catch {
-    return {
-      ok: false,
-      reason: '生成战报图片失败，请稍后重试'
-    };
+    // fall through to fallback 2D canvas
   }
+
+  if (options?.fallbackCanvasId) {
+    return renderViaWeappFallbackCanvas(options.fallbackCanvasId, width, height, data);
+  }
+
+  return {
+    ok: false,
+    reason: '生成战报图片失败，请稍后重试'
+  };
+}
+
+export const generatePosterImage = renderTournamentPosterPng;
+
+function shouldUseLongPressSaveInH5(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = String(navigator.userAgent || '');
+  const isWeChatBrowser = /MicroMessenger/i.test(ua);
+  const isIosDevice =
+    /iPhone|iPad|iPod/i.test(ua) ||
+    (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  return isWeChatBrowser || isIosDevice;
 }
 
 export async function savePosterImage(
@@ -432,6 +582,13 @@ export async function savePosterImage(
   if (process.env.TARO_ENV === 'h5') {
     if (typeof document === 'undefined') {
       return { ok: false, reason: '当前环境不支持下载', code: 'FAILED' };
+    }
+    if (shouldUseLongPressSaveInH5()) {
+      return {
+        ok: true,
+        longPressHint: true,
+        message: '请长按上方战报图保存至相册'
+      };
     }
     const link = document.createElement('a');
     link.href = posterUrl;

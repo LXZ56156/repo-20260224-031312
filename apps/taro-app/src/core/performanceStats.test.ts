@@ -234,4 +234,79 @@ describe('performanceStats', () => {
       winRate: 0
     });
   });
+
+  it('aggregates partners and rivals by stable id, excludes self strictly, and formats streak spacing', () => {
+    const snap1: CompletedTournamentSnapshot = {
+      id: 't_id_agg_1',
+      name: '场次一',
+      mode: 'multi_rotate',
+      modeLabel: '多人轮转',
+      courtCount: 1,
+      pointsPerGame: 21,
+      finishedAt: NOW - 2 * DAY,
+      updatedAtLabel: '12-10 已完赛',
+      players: [],
+      matches: [
+        {
+          id: 'm1',
+          round: 1,
+          court: 1,
+          teamA: [
+            { id: 'openid_me', name: '我旧昵称', gender: 'male' },
+            { id: 'uid_partner', name: '搭档旧名', gender: 'female' }
+          ],
+          teamB: [
+            { id: 'uid_rival', name: '对手旧名', gender: 'male' },
+            { id: 'openid_me', name: '我旧昵称', gender: 'male' } // corrupted self in opponent slot
+          ],
+          scoreA: 15,
+          scoreB: 21,
+          status: 'finished'
+        }
+      ]
+    };
+    const snap2: CompletedTournamentSnapshot = {
+      id: 't_id_agg_2',
+      name: '场次二',
+      mode: 'multi_rotate',
+      modeLabel: '多人轮转',
+      courtCount: 1,
+      pointsPerGame: 21,
+      finishedAt: NOW - DAY,
+      updatedAtLabel: '12-11 已完赛',
+      players: [],
+      matches: [
+        {
+          id: 'm2',
+          round: 1,
+          court: 1,
+          teamA: [
+            { id: 'openid_me', name: '我新昵称', gender: 'male' },
+            { id: 'uid_partner', name: '搭档新名', gender: 'female' }
+          ],
+          teamB: [
+            { id: 'uid_rival', name: '对手新名', gender: 'male' },
+            { id: 'tp_0', name: '路人甲', gender: 'female' }
+          ],
+          scoreA: 18,
+          scoreB: 21,
+          status: 'finished'
+        }
+      ]
+    };
+
+    const stats = computePersonalPerformance([snap1, snap2], '我新昵称', 'all', NOW, 'openid_me');
+    expect(stats.partnerSynergy).toHaveLength(1);
+    expect(stats.partnerSynergy[0].matches).toBe(2);
+    expect(stats.topRival).toMatchObject({ games: 2, wins: 0 });
+    expect(stats.currentStreak).toEqual({ type: 'loss', count: 2 });
+
+    const text = formatPerformanceShareText(stats);
+    expect(text).toContain('2 连败');
+
+    const winText = formatPerformanceShareText(
+      computePersonalPerformance(SNAPSHOTS, '林子轩', 'last_30_days', NOW)
+    );
+    expect(winText).toContain('2 连胜');
+  });
 });

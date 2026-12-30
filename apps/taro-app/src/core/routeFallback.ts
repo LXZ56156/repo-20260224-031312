@@ -77,6 +77,7 @@ export function extractShareTournamentId(params?: Record<string, unknown>): stri
         if (val) return val;
       }
     }
+    return '';
   }
 
   return decodedScene;

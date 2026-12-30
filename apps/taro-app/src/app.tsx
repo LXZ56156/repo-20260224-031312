@@ -6,6 +6,7 @@ import {
   initPlatformCloud,
   isH5Preview
 } from './platform/cloud';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { resolveLegacyPageRedirect } from './core/routeFallback';
 import { profileStore } from './store/profileStore';
 import './app.css';
@@ -43,5 +44,5 @@ export default function App({ children }: PropsWithChildren) {
     Taro.reLaunch({ url: redirect.url });
   });
 
-  return children;
+  return <ErrorBoundary name='AppRoot'>{children}</ErrorBoundary>;
 }

@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { tournamentStore, buildShareReportText } from './tournamentStore';
+import {
+  tournamentStore,
+  buildShareReportText,
+  flushPersist,
+  getLastStorageError
+} from './tournamentStore';
 
 describe('v7 tournamentStore (cross-page state & share report)', () => {
   beforeEach(() => {
@@ -181,5 +186,155 @@ describe('v7 tournamentStore (cross-page state & share report)', () => {
     });
     expect(tournamentStore.getState().roundsCount).toBe(12);
     expect(tournamentStore.getState().preferMixedDoubles).toBe(true);
+  });
+
+  it('修复纯空格名称回退与统一「片场地」文案，并支持 flushPersist 立即刷盘', () => {
+    const storeMap = new Map<string, string>();
+    const g = globalThis as unknown as {
+      localStorage?: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
+    };
+    const prevStorage = g.localStorage;
+    try {
+      g.localStorage = {
+        getItem: (k: string) => storeMap.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          storeMap.set(k, v);
+        }
+      };
+
+      tournamentStore.createDraftTournament({
+        name: '    ',
+        mode: 'multi_rotate',
+        courtCount: 2,
+        roundsCount: 1
+      });
+      expect(tournamentStore.getState().name).toBe('多人轮转 · 2片场地');
+      tournamentStore.startTournament();
+
+      const matchId = tournamentStore.getState().matches[0].id;
+      storeMap.clear();
+      // updateMatchScore uses debouncePersist; flushPersist must immediately persist
+      tournamentStore.updateMatchScore(matchId, 1, 0);
+      expect(storeMap.has('badminton_v7_active_tournament_v1')).toBe(false);
+      flushPersist();
+      expect(storeMap.has('badminton_v7_active_tournament_v1')).toBe(true);
+      const saved = JSON.parse(storeMap.get('badminton_v7_active_tournament_v1') || '{}');
+      expect(saved.matches[0].scoreA).toBe(1);
+    } finally {
+      g.localStorage = prevStorage;
+    }
+  });
+
+  it('v6 历史迁移使用独立标记合并 ids/snapshot 与 map_v2，支持 100 条上限与配额满裁剪', () => {
+    const storeMap = new Map<string, string>();
+    const g = globalThis as unknown as {
+      localStorage?: { getItem: (k: string) => string | null; setItem: (k: string, v: string) => void };
+    };
+    const prevStorage = g.localStorage;
+    try {
+      let maxAllowedLen = Infinity;
+      let forceFail = false;
+      g.localStorage = {
+        getItem: (k: string) => storeMap.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          if (forceFail || v.length > maxAllowedLen) {
+            throw new Error('QuotaExceededError');
+          }
+          storeMap.set(k, v);
+        }
+      };
+
+      // Pre-populate 1 new v7 completed item BEFORE legacy migration runs
+      const v7Item = {
+        id: 'v7_new_1',
+        name: 'v7 新局',
+        mode: 'multi_rotate',
+        modeLabel: '多人轮转',
+        courtCount: 1,
+        pointsPerGame: 21,
+        finishedAt: 1735000000000,
+        updatedAtLabel: '12-24 已完赛',
+        players: [],
+        matches: []
+      };
+      storeMap.set('badminton_v7_completed_history_v1', JSON.stringify([v7Item]));
+
+      // Legacy source 1: local_completed_tournament_ids_v1 + local_tournament_snapshot_<id> (with updatedAtTs)
+      storeMap.set('local_completed_tournament_ids_v1', JSON.stringify(['v6_snap_1', 'v7_new_1']));
+      storeMap.set(
+        'local_tournament_snapshot_v6_snap_1',
+        JSON.stringify({
+          _id: 'v6_snap_1',
+          name: '   ',
+          mode: 'fixed_pair_rr',
+          status: 'finished',
+          updatedAtTs: 1734900000000,
+          players: [],
+          rounds: []
+        })
+      );
+
+      // Legacy source 2: local_completed_tournament_map_v2
+      storeMap.set(
+        'local_completed_tournament_map_v2',
+        JSON.stringify({
+          v6_map_2: {
+            id: 'v6_map_2',
+            name: '旧版 map 局',
+            mode: 'squad_doubles',
+            updatedAtTs: 1734800000000,
+            players: [],
+            matches: []
+          }
+        })
+      );
+
+      const history = tournamentStore.getCompletedHistory();
+      expect(history.map((h) => h.id)).toEqual(['v7_new_1', 'v6_snap_1', 'v6_map_2']);
+      expect(history[1].name).toBe('固搭循环');
+      expect(history[1].finishedAt).toBe(1734900000000);
+      expect(history[2].finishedAt).toBe(1734800000000);
+      expect(storeMap.get('badminton_v7_legacy_history_migrated_v1')).toBe('"1"');
+
+      // Verify > 30 history items retained up to 100
+      const forty = Array.from({ length: 45 }, (_, idx) => ({
+        ...v7Item,
+        id: `hist_${idx}`,
+        finishedAt: 1735000000000 - idx * 1000
+      }));
+      storeMap.set('badminton_v7_completed_history_v1', JSON.stringify(forty));
+      tournamentStore.createDraftTournament({
+        name: '第46局',
+        mode: 'multi_rotate',
+        courtCount: 1,
+        roundsCount: 1
+      });
+      tournamentStore.startTournament();
+      tournamentStore.finishTournamentNow();
+      expect(tournamentStore.getCompletedHistory().length).toBe(46);
+
+      // Simulate storage quota failure -> progressive trimming recovers
+      maxAllowedLen = 3000;
+      tournamentStore.createDraftTournament({
+        name: '配额裁剪恢复局',
+        mode: 'multi_rotate',
+        courtCount: 1,
+        roundsCount: 1
+      });
+      tournamentStore.startTournament();
+      tournamentStore.finishTournamentNow();
+      const afterTrim = tournamentStore.getCompletedHistory();
+      expect(afterTrim.length).toBeGreaterThan(0);
+      expect(afterTrim.length).toBeLessThan(46);
+      expect(getLastStorageError()).toBeNull();
+
+      // Permanent quota failure records lastStorageError
+      forceFail = true;
+      tournamentStore.flushPersist();
+      expect(getLastStorageError()).toContain('QuotaExceededError');
+      expect(tournamentStore.getLastStorageError()).toContain('QuotaExceededError');
+    } finally {
+      g.localStorage = prevStorage;
+    }
   });
 });
