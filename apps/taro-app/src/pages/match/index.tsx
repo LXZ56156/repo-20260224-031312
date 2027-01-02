@@ -136,7 +136,6 @@ const ScheduleMatchRow = memo(function ScheduleMatchRow({
   return (
     <CustomWrapper>
       <View
-        id={isFocus ? 'current-match-focus' : undefined}
         onClick={() => onOpen(match.id)}
         className={`rounded-card p-3.5 tap-card ${
           isFocus || hasStartedScore
@@ -401,29 +400,62 @@ export default function MatchPage() {
     return standings.map((row, idx) => ({ row, rank: (idx + 1) as 1 | 2 | 3 }));
   }, [tab, hasStandingsRecord, standings]);
 
-  const scrollToCurrentMatch = useCallback(() => {
-    if (!focusMatch) return;
-    if (process.env.TARO_ENV === 'h5' && typeof document !== 'undefined') {
-      const target = document.getElementById('current-match-focus');
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const scrollToCurrentMatch = useCallback(
+    (attempt = 0) => {
+      if (!focusMatch) return;
+      if (process.env.TARO_ENV === 'h5' && typeof document !== 'undefined') {
+        const target =
+          document.getElementById('current-match-focus') ||
+          document.getElementById('current-round-focus');
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        return;
       }
-      return;
-    }
-    try {
-      Taro.pageScrollTo({
-        selector: '#current-match-focus',
-        duration: 240
-      });
-    } catch {
-      // ignore selector unsupported edge cases
-    }
-  }, [focusMatch]);
+      try {
+        const query = Taro.createSelectorQuery();
+        query.select('#current-match-focus').boundingClientRect();
+        query.select('#current-round-focus').boundingClientRect();
+        query.selectViewport().scrollOffset();
+        query.exec((res) => {
+          const matchRect = res?.[0] as { top?: number } | null;
+          const roundRect = res?.[1] as { top?: number } | null;
+          const vp = res?.[2] as { scrollTop?: number } | null;
+          const rect = roundRect || matchRect;
+          if (!rect || typeof rect.top !== 'number') {
+            if (attempt < 2) {
+              setTimeout(() => scrollToCurrentMatch(attempt + 1), 180);
+            }
+            return;
+          }
+          const currentTop = typeof vp?.scrollTop === 'number' ? vp.scrollTop : 0;
+          // 预留 SafeNavBar + 吸顶 SegmentTabs（约 104px），避免滚到顶栏遮挡后方
+          const targetTop = Math.max(0, Math.round(rect.top + currentTop - navTop - 104));
+          Taro.pageScrollTo({
+            scrollTop: targetTop,
+            duration: 240
+          });
+        });
+      } catch {
+        try {
+          Taro.pageScrollTo({
+            selector: '#current-round-focus',
+            duration: 240
+          });
+        } catch {
+          // ignore
+        }
+      }
+    },
+    [focusMatch, navTop]
+  );
 
-  // 对齐线上版：首次进入赛程且存在未完赛焦点场次时，自动定位到当前场次（仅触发一次，不抢用户滚动）
+  // 对齐线上版：首次进入赛程且数据就绪后，自动定位到当前轮次/场次（仅触发一次，不抢用户滚动）
   useEffect(() => {
     if (
       tab !== 'schedule' ||
+      needsRouteHydration ||
+      routeLoadState !== 'idle' ||
       !focusMatch ||
       !tournament.id ||
       roundFilter !== 'all' ||
@@ -436,10 +468,24 @@ export default function MatchPage() {
     autoScrolledTournamentRef.current = tournament.id;
     if (isFirstMatch) return;
     const timer = setTimeout(() => {
-      scrollToCurrentMatch();
-    }, 180);
+      if (typeof Taro.nextTick === 'function') {
+        Taro.nextTick(() => scrollToCurrentMatch(0));
+      } else {
+        scrollToCurrentMatch(0);
+      }
+    }, 200);
     return () => clearTimeout(timer);
-  }, [tab, focusMatch, tournament.id, tournament.matches, roundFilter, courtFilter, scrollToCurrentMatch]);
+  }, [
+    tab,
+    needsRouteHydration,
+    routeLoadState,
+    focusMatch,
+    tournament.id,
+    tournament.matches,
+    roundFilter,
+    courtFilter,
+    scrollToCurrentMatch
+  ]);
 
   const handleOpenScorePage = useCallback(
     (matchId: string) => {
@@ -873,7 +919,11 @@ export default function MatchPage() {
                   roundNum
                 );
                 return (
-                  <View key={roundNum} className='flex flex-col gap-2.5'>
+                  <View
+                    key={roundNum}
+                    id={isCurrentRound ? 'current-round-focus' : undefined}
+                    className='flex flex-col gap-2.5'
+                  >
                     <View className='flex items-center justify-between px-1 pt-1'>
                       <View className='flex items-center gap-2'>
                         <Text className='text-[14px] font-extrabold text-court-ink tabular-nums'>
@@ -893,12 +943,16 @@ export default function MatchPage() {
                     </View>
 
                     {matchesInRound.map((m) => (
-                      <ScheduleMatchRow
+                      <View
                         key={`${tournament.id}_${m.id}`}
-                        match={m}
-                        isFocus={focusMatch?.id === m.id}
-                        onOpen={handleOpenScorePage}
-                      />
+                        id={focusMatch?.id === m.id ? 'current-match-focus' : undefined}
+                      >
+                        <ScheduleMatchRow
+                          match={m}
+                          isFocus={focusMatch?.id === m.id}
+                          onOpen={handleOpenScorePage}
+                        />
+                      </View>
                     ))}
 
                     {benchPlayers.length > 0 && (
