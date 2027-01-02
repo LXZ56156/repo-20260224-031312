@@ -44,13 +44,15 @@
 - **M1–M12** (`214a838` → `0bb9350`)：Taro 4 + React 18 + TS + Vite 4 + Tailwind + `weapp-tailwindcss` 工程骨架、3 种赛制排阵、AA 分币守恒、打水记账、24 人 4 场地压力不变量测试。
 
 ## 当前验收状态与新会话交接（Next Steps）
-1. **已交付就绪**：
+1. **已完成 v7.3 全链路深度体验审计（只读未改业务代码，2027-01-02）**：
+   - 报告落盘 [`docs/UX_AUDIT_2027-01.md`](UX_AUDIT_2027-01.md)（共 **37 项**：**P0 6 / P1 14 / P2 13 / P3 4**），含 `390×844` H5 Playwright 弱网实测截图（14 张）与微信开发者工具原生模拟器实测（`393×852`, `pixelRatio: 3`, 10/10 页 `exceptions=0, consoleErrors=0`, 8 张原生截图），待按 Wave 1 → 3 排期修复（优先：`history-detail` 朋友圈 `tournamentId`、`lobby` 同名删人、接龙导入、`roundsCount`/`preferMixedDoubles` 云透传、前端角色门控、`stats` 真实头像白圈兜底）。
+2. **已交付就绪**：
    - **v7.3 交互升级 + 真机流畅度根治 + 赛程/录分拆页**（`ea87cb2`，含路线 A 7 项拍板交互、`11/15/21` 分制上限、独立 `pages/score/index` 与 WeApp 自动滚动修复）已合入 `origin/v7/taro4`，7/7 `pnpm verify` 全绿（10 页 / 115 单测 / 10 E2E / 15 态视觉审计）并经微信开发者工具原生实测自动滚动通过，已直推手机微信预览。
    - **v7.2 UI 规范化升级**（[`docs/specs/ui-upgrade-plan.md`](specs/ui-upgrade-plan.md)，`2650305`）、**M31 全量渲染审计 Backlog + 复检 14 项尾单**（`0c5b118`）与 **26/26 CloudBase 生产云函数**均维持就绪。
-2. **上线提审前最后 2 项人工确认**：
+3. **上线提审前最后 2 项人工确认**：
    - ① 在刚推送的手机微信预览版（`ea87cb2`）复测：赛程自动滚动定位、`pages/score/index` 大比分翻牌/发球线框/势头波峰条/分制上限、`lobby`「长按取消」流畅度、`history-detail` 战报抽屉滑入与 `stats` 温和色阶；
    - ② 登录微信公众平台 `mp.weixin.qq.com` 确认《用户隐私保护指引》包含「剪切板 / 相册（仅写入）/ 昵称头像性别」，即可上传体验版并提交微信审核（提审/发布须当轮显式授权）。
-3. **关键微信工程红线（详阅 `DESIGN_SYSTEM.md` §7 与 `ACCEPTANCE_PLAYBOOK.md` §3–4）**：
+4. **关键微信工程红线（详阅 `DESIGN_SYSTEM.md` §7 与 `ACCEPTANCE_PLAYBOOK.md` §3–4）**：
    - `project.config.json` 保持 `"es6": false, "enhance": false`；
    - `app.css` 严禁包含 `@media (prefers-reduced-motion: reduce)`、`@supports` 块与 H5 `taro-*-core` 选择器（均统一置入 `src/index.html`），`package.json` 保持 `browserslist` 覆盖 `iOS >= 12` 保留 `-webkit-backdrop-filter`；
    - **WeApp 动画性能红线**：严禁嵌套双重 `backdrop-filter`、在列表胶囊批量使用 `backdrop-filter`、对全屏遮罩加 `backdrop-blur`、使用 `box-shadow` 做 `infinite` 呼吸动画、或在手势按住期间高频 `setInterval setState`（一律走纯 GPU `transform`/`opacity`）；
@@ -58,6 +60,6 @@
    - 严禁 `space-y-*` / `space-x-*`、`getSystemInfoSync`、`<Text>` 直接设高/行高/flex、新增 `text-[9px]` 或废弃杂色（由 `arch-check` Rules A–M 拦截）；
    - `<ModalSheet>` 保持遮罩 `catchMove` 与内容卡片兄弟解耦（防吞内部 `ScrollView`）+ `z-[100]`，含原生输入弹窗锁定 `variant='fade'`（C3）；无输入底部抽屉可用 `variant='sheet'`（C1）；
    - 大改版 `build:weapp` 后推送或真渲染巡检前**必须**执行 `cli.bat close` → `cli.bat cache --clean all` → `open`（等待 ~10s 让 `SummerCompiler` 就绪）后再 `auto-preview`。
-4. **真机预览推送（须当轮显式授权）**：
+5. **真机预览推送（须当轮显式授权）**：
    - 直推 iOS 真机：`cli.bat close` + `cli.bat cache --clean all` + `cli.bat open`（等待 10s）+ `cli.bat auto-preview --auto-preview-type mobile`；
    - 二维码预览：`node scripts/preview-ci.mjs --confirm-preview`（严禁触碰 `main`）。

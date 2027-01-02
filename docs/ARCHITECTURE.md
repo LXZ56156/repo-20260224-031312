@@ -38,7 +38,7 @@ src/
 │   └── SyncStatusBadge.tsx # 乐观云同步状态指示（正常态极简圆点，异常态展开重试胶囊）
 ├── app.css         # 瓷釉浅色表面类、液态玻璃 Dock、低端安卓实底类与 .input-shell（零 @media/@supports 与 H5 选择器）
 ├── index.html      # H5 宿主壳（承载 @media reduced-motion、@supports 降级、taro-*-core 及 .taro_page 零 transform 偏移规则）
-└── pages/          # 9 个业务页面（3-Tab 首页/发起/我的 + lobby / match / aa-calc / water / history-detail / share-entry）
+└── pages/          # 10 个业务页面（3-Tab 首页/发起/我的 + lobby / match / score / aa-calc / water / history-detail / share-entry）
 ```
 
 ## 2. 与既有 `cloudfunctions/` 契约映射
