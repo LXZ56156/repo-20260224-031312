@@ -1,5 +1,5 @@
 ---
-version: 7.2
+version: 7.3
 name: Badminton-Porcelain-Emerald
 description: Apple 瓷釉浅色高定 × iOS 26 Crystal Clear Liquid Glass 运动工具设计系统。中性浅灰画布、四层微对比白色表面阶梯、翡翠绿双阶微渐变主行动钮与零废话不言自明交互。
 
@@ -124,7 +124,8 @@ motion:
   - `AppButton`：纯 `<View>` + `<Text>`，Pill 圆角，`sm: 40px` / `md: 46px` / `lg: 52px`，内置 `loading` 与 `disabled` 态。
   - `SurfaceCard`：`default` / `hero` / `hero-dark`（丝缎白玉光，禁黑底）/ `elevated` / `tinted`。
   - `PillTag`：全站唯一交互胶囊（外层 `<View>` 居中包裹 `<Text className="leading-none whitespace-nowrap">`，`sm: 28px` / `md: 34px`）。
-  - `ModalSheet`：遮罩 `catchMove` 与内容卡片兄弟解耦 + `z-[100]` + `position='center'|'top'` + H5 引用计数锁滚。
+  - `ModalSheet`：遮罩 `catchMove` 与内容卡片兄弟解耦 + `z-[100]` + `position='center'|'top'` + `variant='fade'|'sheet'`（含原生输入默认 `'fade'` C3；无输入战报/筛选可用 `'sheet'` C1 底部抽屉，H5 叠加 `.page-depth-content` 景深微缩，WeApp 自动降级无全屏 blur）+ H5 引用计数锁滚。
+  - `RollingDigits`（单节点交替 GPU keyframe 翻牌）/ `HoldConfirmButton`（纯 GPU `scaleX` + 双半圆 `rotate` 顺时针圆环，零 `setInterval`）/ `TopToastHost`（顶置灵动轻提示 + 一键撤回）/ `MiniCourtIndicator`（纯 CSS 双打半场偶右奇左发球线框）。
   - `SegmentTabs` / `ToggleSwitch` / `SyncStatusBadge` / `SkeletonCard` / `ErrorBoundary` / `SafeNavBar` / `StickyActionBar`。
 - **全矢量图标**：统一 `lucide-react-taro@1.5.2`（`strokeWidth={1.75~2.15}`），禁用旧 PNG、Unicode `♂`/`♀` 与残留 Emoji。
 
@@ -146,7 +147,8 @@ motion:
   - 禁用 `getSystemInfoSync`（Rule J）。
   - `project.config.json` 保持 `"es6": false, "enhance": false`（Rule G）。
   - `package.json` 保持 `browserslist` 覆盖 `iOS >= 12` 保留 `-webkit-backdrop-filter`。
-  - `pages/match/index.tsx` 录分卡片保持 `<CustomWrapper>` 性能隔离（Rule E）。
+  - `pages/match/index.tsx` 与 `pages/score/index.tsx` 保持 `<CustomWrapper>` 性能隔离（Rule E）；供 `wx.pageScrollTo` / `createSelectorQuery` 定位的锚点 `id` 必须置于 `<CustomWrapper>` **外部**页面级 `<View>`。
+  - **WeApp 合成性能红线**：严禁嵌套双重 `backdrop-filter`、对列表胶囊批量加 `backdrop-filter`、给全屏遮罩加 `backdrop-blur`、对 `infinite` 呼吸点动画 `box-shadow`、或在长按手势中用 `setInterval` 高频 `setState`；动效统一只走 GPU `transform`/`opacity`。
   - 禁用 `text-[9px]` 与废弃杂色 `#DC2626` / `#FF3B30` / `#64748B`（Rule L，error）；`src/pages/`（排除 `.config.ts`）裸 Hex 告警引导收敛至 `tokens.ts`（Rule M，warn）。
 
 ### 8. Responsive & Narrow-Screen Rules（极端窄屏契约）
