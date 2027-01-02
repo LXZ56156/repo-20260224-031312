@@ -11,6 +11,7 @@ import { SafeNavBar } from '@/components/SafeNavBar';
 import {
   AppButton,
   PillTag,
+  RollingDigits,
   SectionHeader,
   SegmentTabs,
   SkeletonCard,
@@ -517,22 +518,22 @@ export default function AACalcPage() {
                       : `总费用 · ${displayMemberCount} 人`}
                   </Text>
                   <View className='mt-2'>
-                    <Text
-                      className={`block ${totalFontCls} leading-none font-black text-court-ink tracking-tight tabular-nums whitespace-nowrap`}
-                    >
-                      {totalAmountDisplay}
-                    </Text>
+                    <RollingDigits
+                      value={totalAmountDisplay}
+                      className={`${totalFontCls} leading-none font-black text-court-ink tracking-tight`}
+                    />
                   </View>
                 </View>
                 <View className='text-right pb-0.5 flex-shrink-0 ml-auto'>
                   <Text className='block text-[12px] font-medium text-court-muted whitespace-nowrap'>
                     {hasCustomWeights ? '标准份' : '人均'}
                   </Text>
-                  <Text
-                    className={`block mt-1 ${shareFontCls} leading-none font-extrabold text-brand-600 tabular-nums whitespace-nowrap`}
-                  >
-                    {shareAmountDisplay}
-                  </Text>
+                  <View className='mt-1 flex justify-end'>
+                    <RollingDigits
+                      value={shareAmountDisplay}
+                      className={`${shareFontCls} leading-none font-extrabold text-brand-600`}
+                    />
+                  </View>
                 </View>
               </View>
 

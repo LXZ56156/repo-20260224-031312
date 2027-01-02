@@ -17,15 +17,19 @@ import {
 } from 'lucide-react-taro';
 import { SafeNavBar } from '@/components/SafeNavBar';
 import { SyncStatusBadge } from '@/components/SyncStatusBadge';
+import { TopToastHost } from '@/components/TopToastHost';
+import { MiniCourtIndicator } from '@/components/match/MiniCourtIndicator';
 import {
   AppButton,
   MetricTile,
   PillTag,
+  RollingDigits,
   SegmentTabs,
   SkeletonCard,
   StickyActionBar,
   SurfaceCard
 } from '@/components/ui';
+import { computeMatchMomentum } from '@/core/matchMomentum';
 import {
   computeSquadTotals,
   computeStandings,
@@ -55,6 +59,7 @@ import {
   useActiveTournament,
   type MatchMode
 } from '@/store/tournamentStore';
+import { toastStore } from '@/store/toastStore';
 import { COLORS, PLACEHOLDER_STYLE } from '../../theme/tokens';
 
 function formatPointDiff(diff: number): string {
@@ -159,6 +164,7 @@ interface MatchCardProps {
   onSetExactScore: (id: string, scoreA: number, scoreB: number, finish: boolean) => void;
   onQuickFinish: (id: string, winner: 'A' | 'B') => void;
   onFinishMatch: (id: string) => void;
+  onSetServer: (id: string, side: 'A' | 'B') => void;
   onConfirmSwapPartners: (id: string) => void;
   onUndoSwapPartners: (id: string) => void;
   onSubstitute: (
@@ -185,6 +191,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
   onSetExactScore,
   onQuickFinish,
   onFinishMatch,
+  onSetServer,
   onConfirmSwapPartners,
   onUndoSwapPartners,
   onSubstitute
@@ -216,11 +223,17 @@ const MatchScoreCard = memo(function MatchScoreCard({
   const bWinning = match.scoreB > match.scoreA;
   const losePts = pointsPerGame === 11 ? 7 : pointsPerGame === 15 ? 11 : 15;
   const scorePresets = useMemo(() => getQuickScorePresets(pointsPerGame), [pointsPerGame]);
+  const isDoublesMatch =
+    !isPlaceholderPlayer(match.teamA[1]) && !isPlaceholderPlayer(match.teamB[1]);
+  const momentum = useMemo(
+    () => computeMatchMomentum(match, pointsPerGame),
+    [match, pointsPerGame]
+  );
+  const showCourtWireframe = !isFinished && isDoublesMatch;
   const canSwapPartners =
     !isCloudTournament &&
     mode === 'multi_rotate' &&
-    !isPlaceholderPlayer(match.teamA[1]) &&
-    !isPlaceholderPlayer(match.teamB[1]);
+    isDoublesMatch;
 
   const onCourtPlayers = useMemo(
     () =>
@@ -326,60 +339,145 @@ const MatchScoreCard = memo(function MatchScoreCard({
                 <View className='w-1.5 h-1.5 rounded-full bg-brand-500 live-dot' />
               )}
               <Text className='text-[11px] font-semibold leading-none'>
-                {isFinished ? '已完赛' : isLive ? '激战中' : '待上场'}
+                {isFinished ? '已完赛' : momentum.isMatchPoint ? '赛点' : isLive ? '激战中' : '待上场'}
               </Text>
             </View>
           </View>
         </View>
 
-        {/* 中央超大比分（柔和可点背板 + 微型编辑图标） */}
-        <View className='grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-1'>
-          <View className='flex flex-col gap-1.5 min-w-0'>
-            <PlayerChip player={match.teamA[0]} align='left' />
-            <PlayerChip player={match.teamA[1]} align='left' />
-          </View>
+        {/* 中央超大比分（A3 机械滚轮 + 可点快速改分） */}
+        {showCourtWireframe ? (
+          <>
+            <View className='flex items-center justify-center py-0.5'>
+              <View
+                onClick={handleToggleQuickEdit}
+                className={`relative flex items-center justify-center gap-2 rounded-[16px] px-5 py-1.5 transition-all active:scale-95 ${
+                  quickEditOpen
+                    ? 'bg-brand-50 border border-brand-200/80'
+                    : 'bg-court-soft/65'
+                }`}
+              >
+                <RollingDigits
+                  value={match.scoreA}
+                  className={`text-[36px] font-black tracking-tight leading-none ${
+                    aWinning ? 'text-brand-600' : 'text-court-ink'
+                  }`}
+                />
+                <Text className='text-[18px] font-bold text-court-muted/40 select-none leading-none'>:</Text>
+                <RollingDigits
+                  value={match.scoreB}
+                  className={`text-[36px] font-black tracking-tight leading-none ${
+                    bWinning ? 'text-brand-600' : 'text-court-ink'
+                  }`}
+                />
+                <View className='ml-0.5 opacity-55 flex items-center justify-center'>
+                  <Pencil size={11} color={quickEditOpen ? COLORS.brand[600] : COLORS.court.muted} strokeWidth={2.2} />
+                </View>
+              </View>
+            </View>
 
-          <View
-            onClick={handleToggleQuickEdit}
-            className={`relative flex items-center justify-center gap-1 rounded-[13px] px-2.5 py-1.5 transition-all active:scale-95 ${
-              quickEditOpen
-                ? 'bg-brand-50 border border-brand-200/80'
-                : 'bg-court-soft/70'
-            }`}
-          >
-            <Text
-              className={`text-[28px] font-black tabular-nums tracking-tight leading-none ${
-                aWinning
-                  ? 'text-brand-600'
-                  : bWinning && isFinished
-                  ? 'text-court-muted/60'
-                  : 'text-court-ink'
+            {/* F1 极简双打半场线框 */}
+            <MiniCourtIndicator
+              teamA={match.teamA}
+              teamB={match.teamB}
+              serverSide={momentum.serverSide}
+              isEvenServe={momentum.isEvenServe}
+              serverScore={momentum.serverScore}
+              onSelectServer={(side) => {
+                triggerLightHaptic();
+                onSetServer(match.id, side);
+              }}
+            />
+          </>
+        ) : (
+          <View className='grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-1'>
+            <View className='flex flex-col gap-1.5 min-w-0'>
+              <PlayerChip player={match.teamA[0]} align='left' />
+              <PlayerChip player={match.teamA[1]} align='left' />
+            </View>
+
+            <View
+              onClick={handleToggleQuickEdit}
+              className={`relative flex items-center justify-center gap-1 rounded-[13px] px-2.5 py-1.5 transition-all active:scale-95 ${
+                quickEditOpen
+                  ? 'bg-brand-50 border border-brand-200/80'
+                  : 'bg-court-soft/70'
               }`}
             >
-              {match.scoreA}
-            </Text>
-            <Text className='text-[15px] font-bold text-court-muted/40 select-none leading-none'>:</Text>
-            <Text
-              className={`text-[28px] font-black tabular-nums tracking-tight leading-none ${
-                bWinning
-                  ? 'text-brand-600'
-                  : aWinning && isFinished
-                  ? 'text-court-muted/60'
-                  : 'text-court-ink'
-              }`}
-            >
-              {match.scoreB}
-            </Text>
-            <View className='ml-0.5 opacity-55 flex items-center justify-center'>
-              <Pencil size={10} color={quickEditOpen ? COLORS.brand[600] : COLORS.court.muted} strokeWidth={2.2} />
+              <RollingDigits
+                value={match.scoreA}
+                className={`text-[28px] font-black tracking-tight leading-none ${
+                  aWinning
+                    ? 'text-brand-600'
+                    : bWinning && isFinished
+                    ? 'text-court-muted/60'
+                    : 'text-court-ink'
+                }`}
+              />
+              <Text className='text-[15px] font-bold text-court-muted/40 select-none leading-none'>:</Text>
+              <RollingDigits
+                value={match.scoreB}
+                className={`text-[28px] font-black tracking-tight leading-none ${
+                  bWinning
+                    ? 'text-brand-600'
+                    : aWinning && isFinished
+                    ? 'text-court-muted/60'
+                    : 'text-court-ink'
+                }`}
+              />
+              <View className='ml-0.5 opacity-55 flex items-center justify-center'>
+                <Pencil size={10} color={quickEditOpen ? COLORS.brand[600] : COLORS.court.muted} strokeWidth={2.2} />
+              </View>
+            </View>
+
+            <View className='flex flex-col gap-1.5 min-w-0'>
+              <PlayerChip player={match.teamB[0]} align='right' />
+              <PlayerChip player={match.teamB[1]} align='right' />
             </View>
           </View>
+        )}
 
-          <View className='flex flex-col gap-1.5 min-w-0'>
-            <PlayerChip player={match.teamB[0]} align='right' />
-            <PlayerChip player={match.teamB[1]} align='right' />
+        {/* B2 双色势头波峰条（仅在进行中且产生得分轨迹后轻量显示） */}
+        {!isFinished && momentum.bars.length > 0 && (
+          <View className='mt-2.5 pt-2 flex flex-col gap-1.5'>
+            <View className='flex items-center justify-between gap-2'>
+              <Text className='text-[11px] font-semibold text-brand-600 tabular-nums'>
+                {momentum.streakSide === 'A' && momentum.streakCount >= 2
+                  ? `连得 ${momentum.streakCount} 分`
+                  : '左队势头'}
+              </Text>
+              <Text className='text-[11px] font-medium text-court-placeholder tabular-nums'>
+                近 {momentum.bars.length} 球
+              </Text>
+              <Text className='text-[11px] font-semibold text-accent-blue tabular-nums'>
+                {momentum.streakSide === 'B' && momentum.streakCount >= 2
+                  ? `连得 ${momentum.streakCount} 分`
+                  : '右队势头'}
+              </Text>
+            </View>
+            <View className='relative h-[34px] rounded-[10px] bg-court-soft/65 px-2.5 flex items-center gap-1.5'>
+              <View className='absolute left-2.5 right-2.5 top-1/2 h-[0.5px] bg-court-line pointer-events-none' />
+              {momentum.bars.map((bar, idx) => {
+                const barH = Math.max(6, Math.round((bar.heightPct / 100) * 14));
+                return bar.side === 'A' ? (
+                  <View key={idx} className='flex-1 h-full flex flex-col justify-end items-center'>
+                    <View
+                      className='w-[8px] rounded-t-sm bg-brand-500'
+                      style={{ height: `${barH}px`, marginBottom: '17px' }}
+                    />
+                  </View>
+                ) : (
+                  <View key={idx} className='flex-1 h-full flex flex-col justify-start items-center'>
+                    <View
+                      className='w-[8px] rounded-b-sm bg-accent-blue'
+                      style={{ height: `${barH}px`, marginTop: '17px' }}
+                    />
+                  </View>
+                );
+              })}
+            </View>
           </View>
-        </View>
+        )}
 
         {/* 极速录分 / 安全改分草稿面板（已完赛卡片点击改分无损保留状态，仅提交时原子更新） */}
         {quickEditOpen && (
@@ -779,6 +877,8 @@ interface MatchScoreSnapshot {
   status: DoublesMatch['status'];
   scoreA: number;
   scoreB: number;
+  rallyHistory?: Array<'A' | 'B'>;
+  lastServer?: 'A' | 'B';
 }
 
 export default function MatchPage() {
@@ -1000,7 +1100,9 @@ export default function MatchPage() {
               ...m,
               scoreA: prevSnapshot.scoreA,
               scoreB: prevSnapshot.scoreB,
-              status: prevSnapshot.status
+              status: prevSnapshot.status,
+              rallyHistory: prevSnapshot.rallyHistory,
+              lastServer: prevSnapshot.lastServer
             }
           : m
       );
@@ -1134,6 +1236,10 @@ export default function MatchPage() {
     tournamentStore.updateMatchScore(id, dA, dB);
   }, []);
 
+  const handleSetServer = useCallback((id: string, side: 'A' | 'B') => {
+    tournamentStore.setMatchServer(id, side);
+  }, []);
+
   const handleSetExactScore = useCallback(
     (id: string, targetA: number, targetB: number, finish: boolean) => {
       const snap = tournamentStore.getState();
@@ -1147,7 +1253,9 @@ export default function MatchPage() {
       const prevSnapshot: MatchScoreSnapshot = {
         scoreA: current.scoreA,
         scoreB: current.scoreB,
-        status: current.status
+        status: current.status,
+        rallyHistory: current.rallyHistory ? [...current.rallyHistory] : undefined,
+        lastServer: current.lastServer
       };
 
       const deltaA = targetA - current.scoreA;
@@ -1194,11 +1302,26 @@ export default function MatchPage() {
       const prevSnapshot: MatchScoreSnapshot = {
         scoreA: current.scoreA,
         scoreB: current.scoreB,
-        status: current.status
+        status: current.status,
+        rallyHistory: current.rallyHistory ? [...current.rallyHistory] : undefined,
+        lastServer: current.lastServer
       };
 
       setLastSwappedMatchId((prev) => (prev === id ? null : prev));
       tournamentStore.quickFinishMatch(id, winner);
+      if (!snap.cloudId) {
+        toastStore.show({
+          message: `已速结（${winner === 'A' ? '左队胜' : '右队胜'}）`,
+          tone: 'success',
+          undoLabel: '撤回',
+          onUndo: () => {
+            if (tournamentStore.getState().id === expectedTournamentId) {
+              tournamentStore.restoreMatchSnapshot(id, prevSnapshot);
+              toastStore.show({ message: '已还原该局', tone: 'info', durationMs: 1800 });
+            }
+          }
+        });
+      }
       void syncMatchScoreToCloud(id, { silentErrorToast: true }).then((res) => {
         if (res && !res.ok && !res.offlineFallback) {
           rollbackMatchScoreIfNeeded(
@@ -1231,11 +1354,25 @@ export default function MatchPage() {
       const prevSnapshot: MatchScoreSnapshot = {
         scoreA: current.scoreA,
         scoreB: current.scoreB,
-        status: current.status
+        status: current.status,
+        rallyHistory: current.rallyHistory ? [...current.rallyHistory] : undefined,
+        lastServer: current.lastServer
       };
 
       setLastSwappedMatchId((prev) => (prev === id ? null : prev));
       tournamentStore.toggleMatchFinished(id);
+      if (!snap.cloudId) {
+        toastStore.show({
+          message: '已结束本场',
+          tone: 'success',
+          undoLabel: '撤回',
+          onUndo: () => {
+            if (tournamentStore.getState().id === expectedTournamentId) {
+              tournamentStore.restoreMatchSnapshot(id, prevSnapshot);
+            }
+          }
+        });
+      }
       void syncMatchScoreToCloud(id, { silentErrorToast: true }).then((res) => {
         if (res && !res.ok && !res.offlineFallback) {
           rollbackMatchScoreIfNeeded(
@@ -1258,7 +1395,17 @@ export default function MatchPage() {
     }
     if (tournamentStore.swapMatchPartners(id)) {
       setLastSwappedMatchId(id);
-      Taro.showToast({ title: '已互换本场搭档', icon: 'none' });
+      toastStore.show({
+        message: '已互换本场搭档',
+        tone: 'info',
+        undoLabel: '撤回',
+        onUndo: () => {
+          if (tournamentStore.swapMatchPartners(id)) {
+            setLastSwappedMatchId(null);
+            toastStore.show({ message: '已还原原搭档', tone: 'info', durationMs: 1800 });
+          }
+        }
+      });
     }
   }, []);
 
@@ -1266,7 +1413,7 @@ export default function MatchPage() {
     if (tournamentStore.getState().cloudId) return;
     if (tournamentStore.swapMatchPartners(id)) {
       setLastSwappedMatchId(null);
-      Taro.showToast({ title: '已还原原搭档', icon: 'none' });
+      toastStore.show({ message: '已还原原搭档', tone: 'info', durationMs: 1800 });
     }
   }, []);
 
@@ -1310,9 +1457,9 @@ export default function MatchPage() {
       setRoundFilter('all');
       setCourtFilter('all');
       setLastSwappedMatchId(null);
-      Taro.showToast({ title: `已追加 ${res.added} 局新对局`, icon: 'none' });
+      toastStore.show({ message: `已追加 ${res.added} 局新对局`, tone: 'success' });
     } else {
-      Taro.showToast({ title: res.error || '无法加赛', icon: 'none' });
+      toastStore.show({ message: res.error || '无法加赛', tone: 'error' });
     }
   }, []);
 
@@ -1716,6 +1863,7 @@ export default function MatchPage() {
                   onSetExactScore={handleSetExactScore}
                   onQuickFinish={handleQuickFinish}
                   onFinishMatch={handleFinishMatch}
+                  onSetServer={handleSetServer}
                   onConfirmSwapPartners={handleConfirmSwapPartners}
                   onUndoSwapPartners={handleUndoSwapPartners}
                   onSubstitute={handleSubstitute}
@@ -1830,7 +1978,7 @@ export default function MatchPage() {
                             row.pointDiff > 0
                               ? 'text-brand-600'
                               : row.pointDiff < 0
-                              ? 'text-accent-rose'
+                              ? 'text-court-secondary'
                               : 'text-court-muted'
                           }`}
                         >
@@ -1884,7 +2032,7 @@ export default function MatchPage() {
                       row.pointDiff > 0
                         ? 'text-brand-600'
                         : row.pointDiff < 0
-                        ? 'text-accent-rose'
+                        ? 'text-court-secondary'
                         : 'text-court-muted'
                     }`}
                   >
@@ -1956,6 +2104,7 @@ export default function MatchPage() {
           </AppButton>
         </View>
       </StickyActionBar>
+      <TopToastHost />
     </View>
   );
 }

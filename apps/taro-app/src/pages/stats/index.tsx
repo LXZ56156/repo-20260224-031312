@@ -655,7 +655,13 @@ export function StatsTabView({
                   {stats.currentStreak.type === 'win' && (
                     <Flame size={12} color={COLORS.accent.gold} strokeWidth={2} />
                   )}
-                  <Text className='text-[12px] font-semibold text-accent-gold tabular-nums'>
+                  <Text
+                    className={`text-[12px] font-semibold tabular-nums ${
+                      stats.currentStreak.type === 'win'
+                        ? 'text-accent-gold'
+                        : 'text-court-secondary'
+                    }`}
+                  >
                     {stats.currentStreak.type === 'win'
                       ? `${stats.currentStreak.count} 连胜`
                       : stats.currentStreak.type === 'loss'
@@ -814,7 +820,7 @@ export function StatsTabView({
                 <Text className='block text-[12px] text-court-muted'>净胜分</Text>
                 <Text
                   className={`block text-[17px] font-bold tabular-nums mt-0.5 ${
-                    stats.pointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
+                    stats.pointDiff >= 0 ? 'text-brand-600' : 'text-court-secondary'
                   }`}
                 >
                   {diffLabel}
@@ -861,8 +867,8 @@ export function StatsTabView({
                       : 'bg-brand-500/85 text-white'
                     : res === false
                     ? isLatest
-                      ? 'bg-rose-200 text-accent-rose shadow-card'
-                      : 'bg-rose-100 text-accent-rose'
+                      ? 'bg-amber-50 text-accent-gold border border-amber-200/80 shadow-card'
+                      : 'bg-court-soft text-court-secondary'
                     : 'bg-court-soft text-court-muted/45';
                 return (
                   <View
@@ -894,7 +900,7 @@ export function StatsTabView({
                       <View className='flex items-center gap-2 min-w-0 flex-1'>
                         <View
                           className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                            m.win ? 'bg-brand-500' : 'bg-accent-rose/70'
+                            m.win ? 'bg-brand-500' : 'bg-court-placeholder'
                           }`}
                         />
                         <View className='min-w-0 flex-1'>
@@ -966,7 +972,7 @@ export function StatsTabView({
               <View className='w-7 h-7 rounded-[9px] bg-court-soft flex items-center justify-center'>
                 <TrendingUp
                   size={14}
-                  color={stats.avgPointDiff >= 0 ? COLORS.brand[600] : COLORS.accent.rose}
+                  color={stats.avgPointDiff >= 0 ? COLORS.brand[600] : COLORS.court.secondary}
                   strokeWidth={1.85}
                 />
               </View>
@@ -974,14 +980,14 @@ export function StatsTabView({
             <View className='mt-2 flex items-baseline gap-1'>
               <Text
                 className={`text-[26px] font-black tabular-nums tracking-tight ${
-                  stats.avgPointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
+                  stats.avgPointDiff >= 0 ? 'text-brand-600' : 'text-court-secondary'
                 }`}
               >
                 {avgDiffLabel}
               </Text>
               <Text
                 className={`text-[12px] font-semibold ${
-                  stats.avgPointDiff >= 0 ? 'text-brand-600/80' : 'text-accent-rose/80'
+                  stats.avgPointDiff >= 0 ? 'text-brand-600/80' : 'text-court-muted'
                 }`}
               >
                 分
@@ -1044,7 +1050,7 @@ export function StatsTabView({
                             p.pointDiff > 0
                               ? 'text-court-ink'
                               : p.pointDiff < 0
-                              ? 'text-accent-rose'
+                              ? 'text-court-secondary'
                               : 'text-court-muted'
                           }
                         >
@@ -1216,6 +1222,7 @@ export function StatsTabView({
         onClose={() => setFeedbackOpen(false)}
         title='意见反馈'
         position='top'
+        variant='fade'
         maxWidthClass='max-w-[340px]'
       >
         <View className='flex flex-col gap-3'>

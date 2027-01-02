@@ -888,20 +888,96 @@ export const tournamentStore = {
   updateMatchScore(id: string, deltaA: number, deltaB: number): void {
     setState(
       (prev) => {
-        const matches = prev.matches.map((m) =>
-          m.id === id
-            ? {
-                ...m,
-                status: 'playing' as const,
-                scoreA: Math.max(0, Math.min(30, m.scoreA + deltaA)),
-                scoreB: Math.max(0, Math.min(30, m.scoreB + deltaB))
-              }
-            : m
-        );
+        const matches = prev.matches.map((m) => {
+          if (m.id !== id) return m;
+          const nextA = Math.max(0, Math.min(30, m.scoreA + deltaA));
+          const nextB = Math.max(0, Math.min(30, m.scoreB + deltaB));
+          const actualDeltaA = nextA - m.scoreA;
+          const actualDeltaB = nextB - m.scoreB;
+          let rallyHistory = Array.isArray(m.rallyHistory) ? [...m.rallyHistory] : [];
+          let lastServer = m.lastServer;
+
+          if (actualDeltaA > 0 && actualDeltaB === 0) {
+            const count = Math.min(actualDeltaA, 12);
+            for (let i = 0; i < count; i += 1) rallyHistory.push('A');
+            lastServer = 'A';
+          } else if (actualDeltaB > 0 && actualDeltaA === 0) {
+            const count = Math.min(actualDeltaB, 12);
+            for (let i = 0; i < count; i += 1) rallyHistory.push('B');
+            lastServer = 'B';
+          } else if (actualDeltaA < 0 && actualDeltaB === 0) {
+            const removeCount = Math.min(Math.abs(actualDeltaA), 12);
+            for (let r = 0; r < removeCount; r += 1) {
+              const idx = rallyHistory.lastIndexOf('A');
+              if (idx >= 0) rallyHistory.splice(idx, 1);
+            }
+          } else if (actualDeltaB < 0 && actualDeltaA === 0) {
+            const removeCount = Math.min(Math.abs(actualDeltaB), 12);
+            for (let r = 0; r < removeCount; r += 1) {
+              const idx = rallyHistory.lastIndexOf('B');
+              if (idx >= 0) rallyHistory.splice(idx, 1);
+            }
+          }
+          if (rallyHistory.length > 12) {
+            rallyHistory = rallyHistory.slice(-12);
+          }
+
+          return {
+            ...m,
+            status: 'playing' as const,
+            scoreA: nextA,
+            scoreB: nextB,
+            rallyHistory,
+            lastServer
+          };
+        });
         return { ...prev, status: 'running', matches, updatedAt: Date.now() };
       },
       { debouncePersist: true }
     );
+  },
+
+  setMatchServer(id: string, server: 'A' | 'B'): void {
+    setState((prev) => ({
+      ...prev,
+      matches: prev.matches.map((m) =>
+        m.id === id ? { ...m, lastServer: server } : m
+      ),
+      updatedAt: Date.now()
+    }));
+  },
+
+  restoreMatchSnapshot(
+    id: string,
+    snapshot: {
+      scoreA: number;
+      scoreB: number;
+      status: DoublesMatch['status'];
+      rallyHistory?: Array<'A' | 'B'>;
+      lastServer?: 'A' | 'B';
+    }
+  ): void {
+    setState((prev) => {
+      const matches = prev.matches.map((m) =>
+        m.id === id
+          ? {
+              ...m,
+              scoreA: snapshot.scoreA,
+              scoreB: snapshot.scoreB,
+              status: snapshot.status,
+              rallyHistory: snapshot.rallyHistory,
+              lastServer: snapshot.lastServer
+            }
+          : m
+      );
+      const allDone = matches.length > 0 && matches.every((m) => m.status === 'finished');
+      return {
+        ...prev,
+        status: allDone ? 'finished' : 'running',
+        matches,
+        updatedAt: Date.now()
+      };
+    });
   },
 
   quickFinishMatch(id: string, winner: 'A' | 'B'): void {

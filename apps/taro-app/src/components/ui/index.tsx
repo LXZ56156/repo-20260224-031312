@@ -196,12 +196,15 @@ export interface ModalSheetProps {
   showClose?: boolean;
   maxWidthClass?: string;
   position?: 'center' | 'top';
+  /** C3 安全淡入（默认，适用于含原生输入弹窗）；C1 底部景深抽屉（适用于无输入预览/筛选） */
+  variant?: 'fade' | 'sheet';
   bodyClassName?: string;
   children: ReactNode;
 }
 
 let h5BodyLockCount = 0;
 let h5PreviousBodyOverflow = '';
+let h5DepthModalCount = 0;
 
 function acquireH5BodyScrollLock(): () => void {
   if (process.env.TARO_ENV !== 'h5' || typeof document === 'undefined' || !document.body) {
@@ -223,6 +226,25 @@ function acquireH5BodyScrollLock(): () => void {
   };
 }
 
+function acquireH5DepthScale(): () => void {
+  if (process.env.TARO_ENV !== 'h5' || typeof document === 'undefined' || !document.documentElement) {
+    return () => {};
+  }
+  if (h5DepthModalCount === 0) {
+    document.documentElement.classList.add('depth-modal-open');
+  }
+  h5DepthModalCount += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    h5DepthModalCount = Math.max(0, h5DepthModalCount - 1);
+    if (h5DepthModalCount === 0 && typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.classList.remove('depth-modal-open');
+    }
+  };
+}
+
 export function ModalSheet({
   open,
   onClose,
@@ -231,17 +253,25 @@ export function ModalSheet({
   showClose = true,
   maxWidthClass = 'max-w-[350px]',
   position = 'center',
+  variant = 'fade',
   bodyClassName = '',
   children
 }: ModalSheetProps) {
+  const isSheet = variant === 'sheet';
+
   useEffect(() => {
     if (!open) return;
-    return acquireH5BodyScrollLock();
-  }, [open]);
+    const releaseLock = acquireH5BodyScrollLock();
+    const releaseDepth = isSheet ? acquireH5DepthScale() : () => {};
+    return () => {
+      releaseDepth();
+      releaseLock();
+    };
+  }, [open, isSheet]);
 
   if (!open) return null;
 
-  const isTopPosition = position === 'top';
+  const isTopPosition = position === 'top' && !isSheet;
 
   return (
     <View className='fixed inset-0 z-[100]'>
@@ -249,19 +279,34 @@ export function ModalSheet({
       <View
         catchMove
         onClick={onClose}
-        className='fixed inset-0 bg-black/[0.32] backdrop-blur-[8px]'
+        className={`fixed inset-0 ${
+          isSheet
+            ? 'bg-black/[0.36] backdrop-blur-[10px]'
+            : 'bg-black/[0.32] backdrop-blur-[8px]'
+        }`}
       />
       <View
-        className={`relative z-10 w-full h-full flex justify-center px-5 pointer-events-none ${
-          isTopPosition ? 'items-start pt-[84px]' : 'items-center'
+        className={`relative z-10 w-full h-full flex justify-center pointer-events-none ${
+          isSheet
+            ? 'items-end px-0'
+            : isTopPosition
+            ? 'items-start pt-[84px] px-5'
+            : 'items-center px-5'
         }`}
       >
         <View
           onClick={(e) => e.stopPropagation()}
-          className={`pointer-events-auto w-full ${maxWidthClass} ${
-            isTopPosition ? 'max-h-[78vh]' : 'max-h-[82vh]'
-          } bg-white rounded-hero shadow-elevated p-5 modal-fade-in flex flex-col gap-4 overflow-y-auto no-scrollbar ${bodyClassName}`}
+          className={`pointer-events-auto w-full ${
+            isSheet
+              ? `${maxWidthClass} max-h-[86vh] bg-white rounded-t-[28px] shadow-elevated px-5 pt-3 safe-bottom-bar drawer-sheet-ios`
+              : `${maxWidthClass} ${
+                  isTopPosition ? 'max-h-[78vh]' : 'max-h-[82vh]'
+                } bg-white rounded-hero shadow-elevated p-5 modal-fade-in`
+          } flex flex-col gap-4 overflow-y-auto no-scrollbar ${bodyClassName}`}
         >
+          {isSheet && (
+            <View className='w-10 h-1 rounded-full bg-black/[0.15] mx-auto -mb-1 flex-shrink-0' />
+          )}
           {(title || showClose) && (
             <View className='flex items-start justify-between gap-3 flex-shrink-0'>
               <View className='min-w-0 flex-1'>
@@ -577,3 +622,6 @@ export function PlayerAvatar({
     </View>
   );
 }
+
+export { RollingDigits } from './RollingDigits';
+export { HoldConfirmButton } from './HoldConfirmButton';

@@ -421,7 +421,8 @@ export default function HistoryDetailPage() {
   const posterNeedsScrollHint = posterScrollVh >= 52;
 
   return (
-    <View className='min-h-screen bg-court-bg pb-[124px]'>
+    <View className='min-h-screen bg-court-bg'>
+      <View className='page-depth-content min-h-screen bg-court-bg pb-[124px]'>
       <SafeNavBar title='战绩详情' showBack />
 
       {/* WeApp 端离屏绘图异常时的 2D Canvas 兜底节点 */}
@@ -588,7 +589,7 @@ export default function HistoryDetailPage() {
                           </Text>
                           <Text
                             className={`block text-[11px] font-bold tabular-nums whitespace-nowrap ${
-                              isPositive ? 'text-brand-600' : 'text-accent-rose'
+                              isPositive ? 'text-brand-600' : 'text-court-secondary'
                             }`}
                           >
                             {entry.diffLabel} 净胜
@@ -623,7 +624,7 @@ export default function HistoryDetailPage() {
                           </Text>
                           <Text
                             className={`block text-[12px] font-bold tabular-nums whitespace-nowrap ${
-                              isPositive ? 'text-brand-600' : 'text-accent-rose'
+                              isPositive ? 'text-brand-600' : 'text-court-secondary'
                             }`}
                           >
                             {entry.diffLabel} 净胜
@@ -725,7 +726,7 @@ export default function HistoryDetailPage() {
                           <View className='w-[38px] text-right'>
                             <Text
                               className={`text-[12px] font-bold ${
-                                row.pointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
+                                row.pointDiff >= 0 ? 'text-brand-600' : 'text-court-secondary'
                               }`}
                             >
                               {diff}
@@ -913,12 +914,14 @@ export default function HistoryDetailPage() {
           </View>
         </StickyActionBar>
       )}
+      </View>
 
       <ModalSheet
         open={Boolean(posterUrl)}
         onClose={() => setPosterUrl('')}
         title='高清战报长图预览'
-        maxWidthClass='max-w-[340px]'
+        variant='sheet'
+        maxWidthClass='max-w-[430px]'
       >
         <View className='flex flex-col gap-3'>
           <View className='relative rounded-control overflow-hidden'>

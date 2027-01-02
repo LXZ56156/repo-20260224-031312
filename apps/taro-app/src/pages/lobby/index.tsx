@@ -14,6 +14,7 @@ import { GenderBadge } from '@/components/GenderBadge';
 import { SyncStatusBadge } from '@/components/SyncStatusBadge';
 import {
   AppButton,
+  HoldConfirmButton,
   PillTag,
   PlayerAvatar,
   SectionHeader,
@@ -470,16 +471,8 @@ export default function LobbyPage() {
     Taro.showToast({ title: '球局设置已更新', icon: 'success' });
   };
 
-  const handleDeleteTournament = async () => {
+  const executeDeleteTournament = async () => {
     if (!isDraft || deletingDraft) return;
-    const confirmed = await confirmModal({
-      title: '取消并删除球局',
-      content: `确认取消「${tournament.name}」吗？删除后将无法恢复。`,
-      confirmText: '确认取消',
-      confirmColor: COLORS.accent.rose
-    });
-    if (!confirmed) return;
-
     const targetId = tournament.cloudId || tournament.id;
     if (!h5 && tournament.cloudId) {
       setDeletingDraft(true);
@@ -1354,14 +1347,13 @@ export default function LobbyPage() {
               </View>
 
               <View className='flex items-center gap-2 pt-0.5'>
-                <AppButton
+                <HoldConfirmButton
+                  label='长按取消'
+                  holdingLabel='松开中止'
                   variant='danger'
-                  size='sm'
                   loading={deletingDraft}
-                  onClick={handleDeleteTournament}
-                >
-                  取消球局
-                </AppButton>
+                  onConfirm={() => void executeDeleteTournament()}
+                />
                 <AppButton
                   variant='primary'
                   size='sm'

@@ -811,6 +811,7 @@ export default function HomePage() {
         open={inviteModalOpen}
         onClose={() => setInviteModalOpen(false)}
         title='口令入局'
+        variant='fade'
       >
         <View className='flex flex-col gap-3'>
           <View

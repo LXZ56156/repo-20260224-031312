@@ -21,6 +21,10 @@ export interface DoublesMatch {
   scoreA: number;
   scoreB: number;
   status: 'pending' | 'playing' | 'finished' | 'canceled';
+  /** 最近得分轨迹（最多保留 12 球，用于双色势头波峰条，纯前端轻量可选字段） */
+  rallyHistory?: Array<'A' | 'B'>;
+  /** 最近一次发球/得分方（用于极简双打半场发球线框） */
+  lastServer?: 'A' | 'B';
 }
 
 export interface PlayerStanding {
