@@ -27,6 +27,7 @@ import {
 } from '@/platform/cloud';
 import { renderTournamentPosterPng, savePosterImage } from '@/platform/posterCanvas';
 import { buildShareReportText, tournamentStore } from '@/store/tournamentStore';
+import { COLORS } from '../../theme/tokens';
 
 const FALLBACK_CANVAS_ID = 'posterFallbackCanvas';
 
@@ -452,9 +453,9 @@ export default function HistoryDetailPage() {
           >
             <View className='w-14 h-14 rounded-[18px] bg-brand-50 border border-brand-200/70 flex items-center justify-center'>
               {loadError ? (
-                <RefreshCw size={24} color='#059669' strokeWidth={1.9} />
+                <RefreshCw size={24} color={COLORS.brand[600]} strokeWidth={1.9} />
               ) : (
-                <History size={24} color='#059669' strokeWidth={1.9} />
+                <History size={24} color={COLORS.brand[600]} strokeWidth={1.9} />
               )}
             </View>
             <View className='flex flex-col gap-1.5'>
@@ -517,7 +518,7 @@ export default function HistoryDetailPage() {
                   tone='brand'
                   onClick={handleGeneratePoster}
                 >
-                  <ImageIcon size={13} color='#047857' strokeWidth={2} />
+                  <ImageIcon size={13} color={COLORS.brand[700]} strokeWidth={2} />
                   <Text className='leading-none whitespace-nowrap'>
                     {generatingPoster ? '生成中...' : '生成战报图'}
                   </Text>
@@ -527,7 +528,7 @@ export default function HistoryDetailPage() {
                   tone='blue'
                   onClick={handleOpenAA}
                 >
-                  <Wallet size={13} color='#2563EB' strokeWidth={2} />
+                  <Wallet size={13} color={COLORS.accent.blue} strokeWidth={2} />
                   <Text className='leading-none whitespace-nowrap'>本局算 AA</Text>
                 </PillTag>
               </View>
@@ -539,13 +540,13 @@ export default function HistoryDetailPage() {
                     <Text className='text-[18px] font-black text-court-ink tabular-nums'>
                       {squadTotals.winsA} 胜
                     </Text>
-                    <Text className='text-[11px] text-court-muted tabular-nums'>
+                    <Text className='text-[11px] text-court-secondary tabular-nums'>
                       ({squadTotals.pointsA}分)
                     </Text>
                   </View>
-                  <Text className='text-[11px] font-extrabold text-court-muted'>VS</Text>
+                  <Text className='text-[11px] font-extrabold text-court-secondary'>VS</Text>
                   <View className='flex items-center gap-2'>
-                    <Text className='text-[11px] text-court-muted tabular-nums'>
+                    <Text className='text-[11px] text-court-secondary tabular-nums'>
                       ({squadTotals.pointsB}分)
                     </Text>
                     <Text className='text-[18px] font-black text-court-ink tabular-nums'>
@@ -617,11 +618,11 @@ export default function HistoryDetailPage() {
                           <Text className='block mt-1.5 text-[14px] font-extrabold text-court-ink truncate'>
                             {entry.name}
                           </Text>
-                          <Text className='block mt-0.5 text-[11px] font-semibold text-court-body tabular-nums whitespace-nowrap'>
+                          <Text className='block mt-0.5 text-[12px] font-semibold text-court-body tabular-nums whitespace-nowrap'>
                             {entry.recordLabel}
                           </Text>
                           <Text
-                            className={`block text-[11px] font-bold tabular-nums whitespace-nowrap ${
+                            className={`block text-[12px] font-bold tabular-nums whitespace-nowrap ${
                               isPositive ? 'text-brand-600' : 'text-accent-rose'
                             }`}
                           >
@@ -657,7 +658,7 @@ export default function HistoryDetailPage() {
                   ) : null
                 }
               />
-              <SurfaceCard className='overflow-hidden'>
+              <SurfaceCard className='overflow-hidden p-1 flex flex-col gap-0.5'>
                 {!hasLeaderboardData ? (
                   <View className='py-7 px-4 text-center'>
                     <Text className='text-[13px] text-court-muted'>暂无完赛排名数据</Text>
@@ -675,9 +676,9 @@ export default function HistoryDetailPage() {
                             prev === row.player.name ? '' : row.player.name
                           )
                         }
-                        className={`px-4 py-3 flex items-center justify-between gap-2 transition-colors ${
-                          idx > 0 ? 'border-t border-court-line/60' : ''
-                        } ${isFiltered ? 'bg-brand-50/70' : 'active:bg-court-soft/70'}`}
+                        className={`px-3 py-2.5 rounded-control flex items-center justify-between gap-2 transition-colors ${
+                          isFiltered ? 'bg-brand-50/70' : 'active:bg-court-soft/70'
+                        }`}
                       >
                         <View className='flex items-center gap-2 min-w-0 flex-1'>
                           {rankMeta.rank <= 3 ? (
@@ -710,7 +711,7 @@ export default function HistoryDetailPage() {
                           </Text>
                           {rankMeta.tied && (
                             <View className='px-1.5 py-0.5 rounded-full bg-court-soft flex-shrink-0'>
-                              <Text className='text-[9px] font-semibold text-court-muted leading-none'>
+                              <Text className='text-[11px] font-semibold text-court-secondary leading-none'>
                                 并列
                               </Text>
                             </View>
@@ -790,7 +791,7 @@ export default function HistoryDetailPage() {
                 </ScrollView>
               )}
 
-              <SurfaceCard className='overflow-hidden'>
+              <SurfaceCard className='overflow-hidden flex flex-col'>
                 {visibleMatches.length === 0 ? (
                   <View className='py-6 text-center'>
                     <Text className='text-[13px] text-court-muted'>
@@ -805,10 +806,10 @@ export default function HistoryDetailPage() {
                       <View
                         key={m.id}
                         className={`px-4 py-3.5 flex flex-col gap-2 ${
-                          idx > 0 ? 'border-t border-court-line/60' : ''
+                          idx % 2 === 1 ? 'bg-court-soft/55' : ''
                         }`}
                       >
-                        <View className='flex items-center justify-between text-[11px] text-court-muted tabular-nums'>
+                        <View className='flex items-center justify-between text-[12px] text-court-muted tabular-nums'>
                           <Text>
                             第 {m.round} 轮 · {m.court} 号场
                           </Text>

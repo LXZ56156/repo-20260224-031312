@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image, Text, View } from '@tarojs/components';
 import { Trophy, X } from 'lucide-react-taro';
+import { COLORS } from '../../theme/tokens';
 
 export type ButtonVariant =
   | 'primary'
@@ -281,7 +282,7 @@ export function ModalSheet({
                   className='w-11 h-11 -mr-2 -my-2 flex items-center justify-center flex-shrink-0 tap-pill'
                 >
                   <View className='w-8 h-8 rounded-full bg-court-soft flex items-center justify-center'>
-                    <X size={16} color='#6B7280' strokeWidth={2.2} />
+                    <X size={16} color={COLORS.court.muted} strokeWidth={2.2} />
                   </View>
                 </View>
               )}
@@ -310,11 +311,11 @@ export function MetricTile({ label, value, sub, tone = 'default' }: MetricTilePr
 
   return (
     <View className={`rounded-control px-3 py-2.5 ${wrapCls}`}>
-      <Text className='block text-[11px] font-medium text-court-muted'>{label}</Text>
+      <Text className='block text-[12px] font-medium text-court-muted'>{label}</Text>
       <Text className={`block mt-0.5 text-[18px] font-bold tabular-nums leading-tight ${valCls}`}>
         {value}
       </Text>
-      {sub && <Text className='block mt-0.5 text-[10px] text-court-muted'>{sub}</Text>}
+      {sub && <Text className='block mt-0.5 text-[12px] text-court-muted'>{sub}</Text>}
     </View>
   );
 }
@@ -415,7 +416,7 @@ export function EmptyState({
   return (
     <SurfaceCard variant='hero-dark' className='px-6 py-9 text-center'>
       <View className='w-14 h-14 mx-auto rounded-[18px] bg-brand-50 border border-brand-200/70 flex items-center justify-center'>
-        <Trophy size={26} color='#059669' strokeWidth={1.75} />
+        <Trophy size={26} color={COLORS.brand[600]} strokeWidth={1.75} />
       </View>
       <Text className='block mt-4 text-[20px] font-bold text-court-ink tracking-tight'>{title}</Text>
       {description && (

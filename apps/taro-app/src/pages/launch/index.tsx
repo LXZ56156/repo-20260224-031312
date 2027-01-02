@@ -21,6 +21,7 @@ import { cloudCreateTournament, fetchTournamentDetail, isH5Preview } from '@/pla
 import { useUserProfile } from '@/store/profileStore';
 import { tabBarStore } from '@/store/tabBarStore';
 import { MODE_LABELS, tournamentStore, type MatchMode } from '@/store/tournamentStore';
+import { COLORS, PLACEHOLDER_STYLE } from '../../theme/tokens';
 
 const LAUNCH_PREFS_KEY = 'badminton_v7_launch_prefs_v1';
 
@@ -236,17 +237,17 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
           >
             <View className='flex items-center justify-between gap-2'>
               <View className='w-7 h-7 rounded-[9px] bg-brand-50 border border-brand-200/60 flex items-center justify-center flex-shrink-0'>
-                <Droplets size={15} color='#059669' strokeWidth={1.9} />
+                <Droplets size={15} color={COLORS.brand[600]} strokeWidth={1.9} />
               </View>
               <View className='flex-shrink-0 flex items-center justify-center'>
-                <ArrowUpRight size={14} color='#9CA3AF' strokeWidth={1.85} />
+                <ArrowUpRight size={14} color={COLORS.court.placeholder} strokeWidth={1.85} />
               </View>
             </View>
             <View className='min-w-0'>
               <Text className='block text-[14px] font-bold text-court-ink tracking-tight leading-snug truncate'>
                 快速打水
               </Text>
-              <Text className='block mt-0.5 text-[11px] font-medium text-court-muted leading-none truncate'>
+              <Text className='block mt-0.5 text-[12px] font-medium text-court-muted leading-none truncate'>
                 记一局
               </Text>
             </View>
@@ -259,17 +260,17 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
           >
             <View className='flex items-center justify-between gap-2'>
               <View className='w-7 h-7 rounded-[9px] bg-accent-blueSoft flex items-center justify-center flex-shrink-0'>
-                <Receipt size={15} color='#2563EB' strokeWidth={1.9} />
+                <Receipt size={15} color={COLORS.accent.blue} strokeWidth={1.9} />
               </View>
               <View className='flex-shrink-0 flex items-center justify-center'>
-                <ArrowUpRight size={14} color='#9CA3AF' strokeWidth={1.85} />
+                <ArrowUpRight size={14} color={COLORS.court.placeholder} strokeWidth={1.85} />
               </View>
             </View>
             <View className='min-w-0'>
               <Text className='block text-[14px] font-bold text-court-ink tracking-tight leading-snug truncate'>
                 费用 AA
               </Text>
-              <Text className='block mt-0.5 text-[11px] font-medium text-court-muted leading-none truncate'>
+              <Text className='block mt-0.5 text-[12px] font-medium text-court-muted leading-none truncate'>
                 场租 · 用球
               </Text>
             </View>
@@ -305,7 +306,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
               onClick={() => setShowMoreConfig((v) => !v)}
               className='flex items-center gap-1 flex-shrink-0 active:opacity-70'
             >
-              <SlidersHorizontal size={12} color='#4B5563' strokeWidth={2} />
+              <SlidersHorizontal size={12} color={COLORS.court.secondary} strokeWidth={2} />
               <Text className='text-[11px] font-semibold text-court-body whitespace-nowrap'>
                 {showMoreConfig ? '收起' : '更多设置'}
               </Text>
@@ -321,8 +322,8 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
           />
 
           {/* 核心参数：场地 / 分制 / 轮数 */}
-          <View className='flex flex-col'>
-            <View className='py-2 flex items-center justify-between gap-3'>
+          <View className='flex flex-col gap-2.5'>
+            <View className='py-1 flex items-center justify-between gap-3'>
               <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>场地</Text>
               <SegmentTabs
                 size='sm'
@@ -333,7 +334,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
               />
             </View>
 
-            <View className='py-2 border-t border-court-line/70 flex items-center justify-between gap-3'>
+            <View className='py-1 flex items-center justify-between gap-3'>
               <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>分制</Text>
               <SegmentTabs
                 size='sm'
@@ -347,7 +348,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
               />
             </View>
 
-            <View className='py-2 border-t border-court-line/70 flex items-center justify-between gap-3'>
+            <View className='py-1 flex items-center justify-between gap-3'>
               <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>轮数</Text>
               <SegmentTabs
                 size='sm'
@@ -360,7 +361,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
 
             {showMoreConfig && (
               <>
-                <View className='py-2 border-t border-court-line/70 flex items-center justify-between gap-3'>
+                <View className='py-1 flex items-center justify-between gap-3'>
                   <Text className='text-[14px] font-medium text-court-ink flex-shrink-0'>名称</Text>
                   <View className='input-shell flex-1 min-w-0 h-[36px] px-3 flex items-center'>
                     <Input
@@ -368,7 +369,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
                       maxlength={24}
                       confirmType='done'
                       cursorSpacing={132}
-                      placeholderStyle='color:#9CA3AF;font-weight:400;'
+                      placeholderStyle={PLACEHOLDER_STYLE}
                       onInput={(e) => setTitle(e.detail.value)}
                       placeholder='赛事名称（选填）'
                       className='w-full h-full text-right text-[13px] text-court-ink'
@@ -376,7 +377,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
                   </View>
                 </View>
 
-                <View className='py-2 border-t border-court-line/70 flex items-center justify-between gap-3'>
+                <View className='py-1 flex items-center justify-between gap-3'>
                   <Text className='text-[14px] font-medium text-court-ink'>混双均衡</Text>
                   <ToggleSwitch checked={preferMixedDoubles} onChange={setPreferMixedDoubles} />
                 </View>
@@ -389,7 +390,7 @@ export function LaunchTabView({ embedded = false }: { embedded?: boolean }) {
             <Text className='text-[12px] font-semibold text-court-body tabular-nums'>
               {summaryText}
             </Text>
-            <Text className='text-[11px] font-medium text-brand-600 whitespace-nowrap'>
+            <Text className='text-[12px] font-medium text-brand-600 whitespace-nowrap'>
               {MODE_LABELS[mode]}
             </Text>
           </View>

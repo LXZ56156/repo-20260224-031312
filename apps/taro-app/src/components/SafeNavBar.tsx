@@ -4,6 +4,7 @@ import Taro from '@tarojs/taro';
 import { ChevronLeft } from 'lucide-react-taro';
 import { isH5Preview } from '@/platform/cloud';
 import { getSafeWindowMetrics } from '../platform/windowMetrics';
+import { COLORS } from '../theme/tokens';
 
 interface SafeNavBarProps {
   title: string;
@@ -79,7 +80,10 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
           {showDesktopH5Chrome ? (
             <>
               <Text className='font-semibold text-court-ink tabular-nums'>9:41</Text>
-              <View className='w-[92px] h-[24px] rounded-full bg-[#0B0D10]' />
+              <View
+                className='w-[92px] h-[24px] rounded-full'
+                style={{ backgroundColor: COLORS.system.island }}
+              />
               <Text className='text-[11px] font-semibold text-court-ink tabular-nums'>5G · 100%</Text>
             </>
           ) : null}
@@ -101,7 +105,7 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
                 <View
                   className={`w-9 h-9 rounded-full ios-glass-pill flex items-center justify-center ${glassPillFallbackCls}`}
                 >
-                  <ChevronLeft size={20} color='#111315' strokeWidth={2} />
+                  <ChevronLeft size={20} color={COLORS.court.ink} strokeWidth={2} />
                 </View>
               </View>
             )}
@@ -112,7 +116,7 @@ export function SafeNavBar({ title, showBack = false, subtitle, rightSlot }: Saf
                 {title}
               </Text>
               {subtitle && (
-                <Text className='block text-[11px] text-court-muted truncate leading-tight mt-0.5 tabular-nums'>
+                <Text className='block text-[11px] text-court-secondary truncate leading-tight mt-0.5 tabular-nums'>
                   {subtitle}
                 </Text>
               )}

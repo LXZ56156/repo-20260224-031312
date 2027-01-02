@@ -3,6 +3,7 @@ import { View, Text } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { CircleAlert } from 'lucide-react-taro';
 import { AppButton } from './ui';
+import { COLORS } from '../theme/tokens';
 
 interface Props {
   children: ReactNode;
@@ -48,7 +49,7 @@ export class ErrorBoundary extends Component<Props, State> {
         <View className='min-h-screen bg-court-bg flex items-center justify-center px-6 py-12'>
           <View className='w-full max-w-[340px] hero-jade-surface rounded-hero p-6 flex flex-col items-center text-center gap-4'>
             <View className='w-14 h-14 rounded-[18px] bg-rose-50 border border-rose-200/70 flex items-center justify-center'>
-              <CircleAlert size={26} color='#E11D48' strokeWidth={1.85} />
+              <CircleAlert size={26} color={COLORS.accent.rose} strokeWidth={1.85} />
             </View>
             <View className='flex flex-col gap-1.5'>
               <Text className='block text-[18px] font-bold text-court-ink tracking-tight'>

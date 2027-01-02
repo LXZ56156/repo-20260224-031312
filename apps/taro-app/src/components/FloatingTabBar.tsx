@@ -4,6 +4,7 @@ import Taro from '@tarojs/taro';
 import { House, CirclePlus, User } from 'lucide-react-taro';
 import { tabBarStore, useTabBarState } from '@/store/tabBarStore';
 import { isLowEndAndroidWeapp } from '@/platform/windowMetrics';
+import { COLORS } from '../theme/tokens';
 
 const TAB_ITEMS = [
   {
@@ -200,7 +201,7 @@ export function FloatingTabBar({ inShell = false }: FloatingTabBarProps) {
               <View className={`liquid-dock-icon-wrap ${active ? 'liquid-dock-icon-active' : ''}`}>
                 <IconComp
                   size={21}
-                  color={active ? '#059669' : '#4B5563'}
+                  color={active ? COLORS.brand[600] : COLORS.court.secondary}
                   strokeWidth={active ? 2.15 : 1.75}
                 />
               </View>

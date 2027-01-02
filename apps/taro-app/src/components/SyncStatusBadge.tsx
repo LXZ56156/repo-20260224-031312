@@ -17,7 +17,7 @@ export function SyncStatusBadge({ status, message }: SyncStatusBadgeProps) {
             isSynced ? 'bg-brand-500' : 'bg-slate-400'
           }`}
         />
-        <Text className='text-[11px] font-medium text-court-muted leading-none whitespace-nowrap'>
+        <Text className='text-[11px] font-medium text-court-secondary leading-none whitespace-nowrap'>
           {label}
         </Text>
       </View>

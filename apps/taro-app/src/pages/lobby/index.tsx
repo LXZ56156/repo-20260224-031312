@@ -50,6 +50,7 @@ import {
   isH5Preview
 } from '@/platform/cloud';
 import { tournamentStore, useActiveTournament } from '@/store/tournamentStore';
+import { COLORS, PLACEHOLDER_STYLE } from '../../theme/tokens';
 
 type PlayerWithAvatar = RosterPlayer & { avatar?: string; avatarUrl?: string };
 
@@ -475,7 +476,7 @@ export default function LobbyPage() {
       title: '取消并删除球局',
       content: `确认取消「${tournament.name}」吗？删除后将无法恢复。`,
       confirmText: '确认取消',
-      confirmColor: '#FF3B30'
+      confirmColor: COLORS.accent.rose
     });
     if (!confirmed) return;
 
@@ -1133,7 +1134,7 @@ export default function LobbyPage() {
           {routeError && !routeLoading ? (
             <SurfaceCard variant='hero-dark' className='p-6 flex flex-col items-center text-center gap-4'>
               <View className='w-14 h-14 rounded-[18px] bg-brand-50 border border-brand-200/70 flex items-center justify-center'>
-                <RefreshCw size={24} color='#059669' strokeWidth={1.9} />
+                <RefreshCw size={24} color={COLORS.brand[600]} strokeWidth={1.9} />
               </View>
               <View className='flex flex-col gap-1.5'>
                 <Text className='block text-[18px] font-bold text-court-ink'>加载球局失败</Text>
@@ -1227,7 +1228,7 @@ export default function LobbyPage() {
             </View>
           </View>
 
-          <View className='pt-3.5 border-t border-court-line/70 flex flex-wrap items-center justify-between gap-y-2'>
+          <View className='pt-1 flex flex-wrap items-center justify-between gap-y-2'>
             <View className='flex items-center gap-2.5 text-[12px] tabular-nums'>
               <Text className='font-extrabold text-court-ink'>已报名 {rosterSummary.total} 人</Text>
               <View className='inline-flex items-center gap-1'>
@@ -1270,15 +1271,15 @@ export default function LobbyPage() {
           </View>
 
           {isDraft && settingsOpen && (
-            <View className='pt-3.5 border-t border-court-line/70 flex flex-col gap-3 sheet-up'>
+            <View className='pt-2 flex flex-col gap-3 sheet-up'>
               <View className='flex flex-col gap-1.5'>
-                <Text className='text-[11px] font-bold text-court-muted'>球局名称</Text>
+                <Text className='text-[12px] font-bold text-court-muted'>球局名称</Text>
                 <View className='input-shell px-3 h-[40px] flex items-center'>
                   <Input
                     value={editName}
                     maxlength={32}
                     cursorSpacing={96}
-                    placeholderStyle='color:#9CA3AF;font-weight:400;'
+                    placeholderStyle={PLACEHOLDER_STYLE}
                     onInput={(e) => setEditName(e.detail.value)}
                     placeholder='输入球局名称'
                     className='w-full h-full text-[13px] font-semibold text-court-ink'
@@ -1288,7 +1289,7 @@ export default function LobbyPage() {
 
               <View className='grid grid-cols-2 gap-3'>
                 <View className='flex flex-col gap-1.5'>
-                  <Text className='text-[11px] font-bold text-court-muted'>场地数</Text>
+                  <Text className='text-[12px] font-bold text-court-muted'>场地数</Text>
                   <View className='grid grid-cols-4 gap-1.5'>
                     {COURT_OPTIONS.map((num) => (
                       <View
@@ -1307,7 +1308,7 @@ export default function LobbyPage() {
                 </View>
 
                 <View className='flex flex-col gap-1.5'>
-                  <Text className='text-[11px] font-bold text-court-muted'>分制</Text>
+                  <Text className='text-[12px] font-bold text-court-muted'>分制</Text>
                   <View className='grid grid-cols-3 gap-1.5'>
                     {POINT_OPTIONS.map((pts) => (
                       <View
@@ -1328,7 +1329,7 @@ export default function LobbyPage() {
 
               <View className='grid grid-cols-2 gap-3 items-end'>
                 <View className='flex flex-col gap-1.5'>
-                  <Text className='text-[11px] font-bold text-court-muted'>轮数</Text>
+                  <Text className='text-[12px] font-bold text-court-muted'>轮数</Text>
                   <View className='grid grid-cols-4 gap-1.5'>
                     {ROUND_OPTIONS.map((r) => (
                       <View
@@ -1430,7 +1431,7 @@ export default function LobbyPage() {
                 value={rawText}
                 disableDefaultPadding
                 cursorSpacing={136}
-                placeholderStyle='color:#9CA3AF;font-weight:400;'
+                placeholderStyle={PLACEHOLDER_STYLE}
                 onInput={(e) => setRawText(e.detail.value)}
                 placeholder='粘贴微信群接龙名单'
                 maxlength={2000}
@@ -1445,7 +1446,7 @@ export default function LobbyPage() {
                     <Text className='font-bold text-court-ink'>
                       识别预览（+{validEntries.length}）
                     </Text>
-                    <View className='flex items-center gap-1.5 text-[11px]'>
+                    <View className='flex items-center gap-1.5 text-[12px]'>
                       <Text className='text-accent-blue font-bold'>男 {previewSummary.male}</Text>
                       <Text className='text-accent-rose font-bold'>女 {previewSummary.female}</Text>
                       {previewSummary.unknown > 0 && (
@@ -1470,7 +1471,7 @@ export default function LobbyPage() {
                         {entry.name}
                       </Text>
                       {entry.duplicate ? (
-                        <Text className='text-[10px] text-court-muted'>已存在</Text>
+                        <Text className='text-[11px] text-court-muted'>已存在</Text>
                       ) : (
                         <GenderBadge gender={entry.gender} compact />
                       )}
@@ -1480,7 +1481,7 @@ export default function LobbyPage() {
 
                 {previewSummary.unknown > 0 && (
                   <View className='flex items-center gap-2 pt-0.5'>
-                    <Text className='text-[11px] text-court-muted'>待定批量：</Text>
+                    <Text className='text-[12px] text-court-muted'>待定批量：</Text>
                     <PillTag size='sm' tone='blue' onClick={() => handleBatchUnknown('male')}>
                       全设男
                     </PillTag>
@@ -1513,7 +1514,7 @@ export default function LobbyPage() {
                 maxlength={120}
                 cursorSpacing={96}
                 confirmType='done'
-                placeholderStyle='color:#9CA3AF;font-weight:400;'
+                placeholderStyle={PLACEHOLDER_STYLE}
                 onInput={(e) => setQuickName(e.detail.value)}
                 onConfirm={handleQuickAddPlayer}
                 placeholder='输入球友（逗号可批量）'
@@ -1550,7 +1551,7 @@ export default function LobbyPage() {
           {isFixedPairMode && isDraft && swapIndex !== null && players[swapIndex] && (
             <View className='px-3.5 py-2.5 rounded-control bg-brand-50 border border-brand-200/80 flex items-center justify-between gap-2 sheet-up'>
               <View className='flex items-center gap-1.5 min-w-0 flex-1'>
-                <ArrowLeftRight size={14} color='#059669' strokeWidth={2.1} />
+                <ArrowLeftRight size={14} color={COLORS.brand[600]} strokeWidth={2.1} />
                 <Text className='text-[12px] font-bold text-brand-700 truncate'>
                   已选「{players[swapIndex].name}」· 点另一位互换
                 </Text>
@@ -1598,7 +1599,7 @@ export default function LobbyPage() {
                         <Text className='block text-[15px] font-bold text-court-ink leading-snug truncate'>
                           {p.name}
                         </Text>
-                        <Text className='block text-[11px] font-medium text-court-muted tabular-nums'>
+                        <Text className='block text-[12px] font-medium text-court-muted tabular-nums'>
                           {isFixedPairMode
                             ? isUnpairedLast
                               ? `#${idx + 1} · 待配对`
@@ -1650,7 +1651,7 @@ export default function LobbyPage() {
                           className='w-11 h-11 -mr-2 -my-2 flex items-center justify-center flex-shrink-0'
                         >
                           <View className='w-7 h-7 rounded-full bg-court-soft flex items-center justify-center active:bg-rose-50 transition-colors'>
-                            <X size={14} color='#9CA3AF' strokeWidth={2.1} />
+                            <X size={14} color={COLORS.court.placeholder} strokeWidth={2.1} />
                           </View>
                         </View>
                       )}

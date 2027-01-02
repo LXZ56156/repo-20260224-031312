@@ -34,6 +34,7 @@ import {
 } from '@/platform/cloud';
 import { getSafeWindowMetrics } from '@/platform/windowMetrics';
 import { tournamentStore, useActiveTournament } from '@/store/tournamentStore';
+import { COLORS, PLACEHOLDER_STYLE } from '../../theme/tokens';
 
 const COURT_PRESETS = ['120', '160', '200', '240'] as const;
 
@@ -453,7 +454,7 @@ export default function AACalcPage() {
           className='fixed left-0 right-0 z-30 ios-glass-subbar px-4 py-2 flex items-center justify-between gap-2 sheet-up'
         >
           <View className='flex items-baseline gap-1.5 min-w-0'>
-            <Text className='text-[11px] font-medium text-court-muted whitespace-nowrap flex-shrink-0'>
+            <Text className='text-[12px] font-medium text-court-muted whitespace-nowrap flex-shrink-0'>
               总费用
             </Text>
             <Text className='text-[14px] font-black text-court-ink tabular-nums whitespace-nowrap'>
@@ -466,7 +467,7 @@ export default function AACalcPage() {
             )}
           </View>
           <View className='flex items-baseline gap-1 flex-shrink-0'>
-            <Text className='text-[11px] font-medium text-court-muted whitespace-nowrap'>
+            <Text className='text-[12px] font-medium text-court-muted whitespace-nowrap'>
               {hasCustomWeights ? '标准份' : '人均'}
             </Text>
             <Text className='text-[14px] font-bold text-brand-600 tabular-nums whitespace-nowrap'>
@@ -524,7 +525,7 @@ export default function AACalcPage() {
                   </View>
                 </View>
                 <View className='text-right pb-0.5 flex-shrink-0 ml-auto'>
-                  <Text className='block text-[11px] font-medium text-court-muted whitespace-nowrap'>
+                  <Text className='block text-[12px] font-medium text-court-muted whitespace-nowrap'>
                     {hasCustomWeights ? '标准份' : '人均'}
                   </Text>
                   <Text
@@ -539,7 +540,7 @@ export default function AACalcPage() {
                 <View className='mt-4 px-3 py-2.5 rounded-control bg-brand-50 border border-brand-200/70 flex items-center justify-between gap-2'>
                   <View className='flex items-center gap-1.5 min-w-0 flex-1'>
                     <View className='flex-shrink-0 flex items-center justify-center'>
-                      <Wallet size={15} color='#059669' strokeWidth={1.85} />
+                      <Wallet size={15} color={COLORS.brand[600]} strokeWidth={1.85} />
                     </View>
                     <Text className='text-[12px] font-semibold text-brand-700 min-w-0 truncate'>
                       垫付：{result.payerName}
@@ -574,14 +575,14 @@ export default function AACalcPage() {
                   >
                     <Calculator
                       size={12}
-                      color={shuttleCalcOpen ? '#FFFFFF' : '#6B7280'}
+                      color={shuttleCalcOpen ? COLORS.court.surface : COLORS.court.muted}
                       strokeWidth={2}
                     />
                     <Text className='leading-none whitespace-nowrap'>按颗算</Text>
                     {shuttleCalcOpen ? (
-                      <ChevronUp size={12} color='#FFFFFF' strokeWidth={2.2} />
+                      <ChevronUp size={12} color={COLORS.court.surface} strokeWidth={2.2} />
                     ) : (
-                      <ChevronDown size={12} color='#6B7280' strokeWidth={2.2} />
+                      <ChevronDown size={12} color={COLORS.court.muted} strokeWidth={2.2} />
                     )}
                   </PillTag>
                 }
@@ -596,7 +597,7 @@ export default function AACalcPage() {
                   const inputSizeCls = resolveFeeInputFontClass(f.val);
                   return (
                     <View key={f.label} className='min-w-0'>
-                      <Text className='block text-[11px] font-semibold text-court-muted mb-1'>
+                      <Text className='block text-[12px] font-semibold text-court-muted mb-1'>
                         {f.label}
                       </Text>
                       <View className='input-shell flex items-center h-[42px] px-2'>
@@ -609,7 +610,7 @@ export default function AACalcPage() {
                           cursorSpacing={96}
                           value={f.val}
                           placeholder='0.00'
-                          placeholderStyle='color:#9CA3AF;font-weight:400;'
+                          placeholderStyle={PLACEHOLDER_STYLE}
                           onInput={(e) => {
                             userEditedRef.current = true;
                             f.set(e.detail.value);
@@ -630,11 +631,11 @@ export default function AACalcPage() {
                         type='digit'
                         value={shuttleCount}
                         placeholder='颗数'
-                        placeholderStyle='color:#9CA3AF;font-weight:400;'
+                        placeholderStyle={PLACEHOLDER_STYLE}
                         onInput={(e) => setShuttleCount(e.detail.value)}
                         className='flex-1 min-w-0 h-full text-[13px] font-bold text-court-ink tabular-nums'
                       />
-                      <Text className='text-[11px] font-medium text-court-muted flex-shrink-0 ml-1'>
+                      <Text className='text-[12px] font-medium text-court-muted flex-shrink-0 ml-1'>
                         颗
                       </Text>
                     </View>
@@ -644,11 +645,11 @@ export default function AACalcPage() {
                         type='digit'
                         value={shuttleUnitPrice}
                         placeholder='单价'
-                        placeholderStyle='color:#9CA3AF;font-weight:400;'
+                        placeholderStyle={PLACEHOLDER_STYLE}
                         onInput={(e) => setShuttleUnitPrice(e.detail.value)}
                         className='flex-1 min-w-0 h-full text-[13px] font-bold text-court-ink tabular-nums'
                       />
-                      <Text className='text-[11px] font-medium text-court-muted flex-shrink-0 ml-1'>
+                      <Text className='text-[12px] font-medium text-court-muted flex-shrink-0 ml-1'>
                         ¥/颗
                       </Text>
                     </View>
@@ -671,7 +672,7 @@ export default function AACalcPage() {
                 </View>
               )}
 
-              <View className='pt-3 border-t border-court-line/60 flex flex-col gap-2.5'>
+              <View className='pt-1 flex flex-col gap-2.5'>
                 <View className='flex items-center gap-2'>
                   <Text className='text-[11px] font-semibold text-court-muted flex-shrink-0 whitespace-nowrap'>
                     场租快填
@@ -814,7 +815,7 @@ export default function AACalcPage() {
                         maxlength={16}
                         cursorSpacing={96}
                         placeholder='输入球友昵称添加'
-                        placeholderStyle='color:#9CA3AF;font-weight:400;'
+                        placeholderStyle={PLACEHOLDER_STYLE}
                         onInput={(e) => setNewName(e.detail.value)}
                         onConfirm={addMember}
                         className='w-full h-full text-[14px] text-court-ink'
@@ -911,7 +912,7 @@ export default function AACalcPage() {
                                   className='w-11 h-11 -mr-2 -my-1.5 flex items-center justify-center flex-shrink-0 tap-pill'
                                 >
                                   <View className='w-7 h-7 rounded-full bg-court-soft flex items-center justify-center'>
-                                    <X size={13} color='#9CA3AF' strokeWidth={2} />
+                                    <X size={13} color={COLORS.court.placeholder} strokeWidth={2} />
                                   </View>
                                 </View>
                               </View>
@@ -919,7 +920,7 @@ export default function AACalcPage() {
 
                             {/* 下行：分摊明细注释 + 轻量权重/垫付操作胶囊 */}
                             <View className='flex items-center justify-between gap-2'>
-                              <Text className='text-[11px] font-medium text-court-muted tabular-nums min-w-0 flex-1 truncate'>
+                              <Text className='text-[12px] font-medium text-court-muted tabular-nums min-w-0 flex-1 truncate'>
                                 {metaParts.length > 0 ? metaParts.join(' · ') : '标准均摊'}
                               </Text>
                               <View className='flex items-center gap-1.5 flex-shrink-0'>

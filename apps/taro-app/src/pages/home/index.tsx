@@ -47,6 +47,7 @@ import { tabBarStore, useTabBarState } from '@/store/tabBarStore';
 import { tournamentStore } from '@/store/tournamentStore';
 import { LaunchTabView } from '@/pages/launch/index';
 import { StatsTabView } from '@/pages/stats/index';
+import { COLORS, PLACEHOLDER_STYLE } from '../../theme/tokens';
 
 const HOME_CLOUD_CACHE_KEY = 'badminton_v7_home_cloud_cache_v1';
 
@@ -309,7 +310,7 @@ export default function HomePage() {
       title: '移除草稿球局',
       content: `确定移除「${t.name}」吗？`,
       confirmText: '移除',
-      confirmColor: '#DC2626',
+      confirmColor: COLORS.accent.rose,
       success: (modalRes) => {
         if (!modalRes.confirm) {
           deletingDraftRef.current = false;
@@ -421,7 +422,7 @@ export default function HomePage() {
                 }
                 className='h-[28px] px-3 rounded-full ios-glass-pill inline-flex items-center justify-center tap-pill'
               >
-                <Text className='text-court-body text-[11px] font-semibold leading-none whitespace-nowrap'>
+                <Text className='text-court-body text-[12px] font-semibold leading-none whitespace-nowrap'>
                   {scenarioOpen ? '收起' : '演示'}
                 </Text>
               </View>
@@ -509,7 +510,7 @@ export default function HomePage() {
                     .join(' · ')}
                 </Text>
 
-                <View className='mt-5 pt-4 border-t border-court-line/70'>
+                <View className='mt-6'>
                   <View className='flex items-baseline justify-between mb-2.5'>
                     <Text className='text-[12px] text-court-muted font-medium'>进度</Text>
                     <View className='flex items-baseline gap-2'>
@@ -565,7 +566,7 @@ export default function HomePage() {
           ) : fetchError ? (
             <SurfaceCard className='p-6 flex flex-col items-center text-center gap-3'>
               <View className='w-11 h-11 rounded-full bg-court-soft flex items-center justify-center'>
-                <WifiOff size={20} color='#6B7280' strokeWidth={1.85} />
+                <WifiOff size={20} color={COLORS.court.muted} strokeWidth={1.85} />
               </View>
               <Text className='text-[15px] font-bold text-court-ink'>加载失败</Text>
               <Text className='text-[13px] text-court-muted'>{fetchError}</Text>
@@ -591,7 +592,7 @@ export default function HomePage() {
                   tone='default'
                   onClick={() => Taro.navigateTo({ url: '/pages/water/index' })}
                 >
-                  <Droplets size={13} color='#059669' strokeWidth={2} />
+                  <Droplets size={13} color={COLORS.brand[600]} strokeWidth={2} />
                   <Text className='text-[12px] font-semibold text-court-ink leading-none whitespace-nowrap'>
                     快速打水
                   </Text>
@@ -601,13 +602,13 @@ export default function HomePage() {
                   tone='default'
                   onClick={() => Taro.navigateTo({ url: '/pages/aa-calc/index' })}
                 >
-                  <Receipt size={13} color='#2563EB' strokeWidth={2} />
+                  <Receipt size={13} color={COLORS.accent.blue} strokeWidth={2} />
                   <Text className='text-[12px] font-semibold text-court-ink leading-none whitespace-nowrap'>
                     费用 AA
                   </Text>
                 </PillTag>
                 <PillTag size='md' tone='default' onClick={handleOpenInviteModal}>
-                  <KeyRound size={13} color='#059669' strokeWidth={2} />
+                  <KeyRound size={13} color={COLORS.brand[600]} strokeWidth={2} />
                   <Text className='text-[12px] font-semibold text-brand-600 leading-none whitespace-nowrap'>
                     口令入局
                   </Text>
@@ -626,8 +627,8 @@ export default function HomePage() {
                     onClick={handleOpenInviteModal}
                     className='px-2.5 py-1 rounded-full ios-glass-pill flex items-center gap-1 tap-pill'
                   >
-                    <KeyRound size={12} color='#059669' strokeWidth={2} />
-                    <Text className='text-[11px] font-semibold text-brand-600 whitespace-nowrap'>
+                    <KeyRound size={12} color={COLORS.brand[600]} strokeWidth={2} />
+                    <Text className='text-[12px] font-semibold text-brand-600 whitespace-nowrap'>
                       口令入局
                     </Text>
                   </View>
@@ -637,7 +638,7 @@ export default function HomePage() {
               {fetchError && (
                 <View className='px-3.5 py-2.5 rounded-control bg-amber-50/90 border border-amber-200/80 flex items-center justify-between gap-2.5'>
                   <View className='flex items-center gap-2 min-w-0 flex-1'>
-                    <WifiOff size={14} color='#D97706' strokeWidth={2} />
+                    <WifiOff size={14} color={COLORS.accent.gold} strokeWidth={2} />
                     <Text className='text-[12px] font-medium text-amber-800 truncate'>
                       同步失败，当前展示本地缓存
                     </Text>
@@ -646,7 +647,7 @@ export default function HomePage() {
                     onClick={() => void loadTournaments(false)}
                     className='h-[28px] px-2.5 rounded-full bg-white/95 border border-amber-200/90 flex items-center justify-center flex-shrink-0 tap-pill'
                   >
-                    <Text className='text-[11px] font-semibold text-amber-800 leading-none whitespace-nowrap'>
+                    <Text className='text-[12px] font-semibold text-amber-800 leading-none whitespace-nowrap'>
                       重试
                     </Text>
                   </View>
@@ -768,7 +769,7 @@ export default function HomePage() {
                                 className='w-11 h-11 -my-3 -mr-2 flex items-center justify-center flex-shrink-0'
                               >
                                 <View className='w-7 h-7 rounded-full flex items-center justify-center active:bg-court-soft'>
-                                  <Trash2 size={14} color='#9CA3AF' strokeWidth={1.85} />
+                                  <Trash2 size={14} color={COLORS.court.placeholder} strokeWidth={1.85} />
                                 </View>
                               </View>
                             )}
@@ -783,7 +784,7 @@ export default function HomePage() {
                             >
                               {STATUS_BADGE[t.status].label}
                             </Text>
-                            <ChevronRight size={15} color='#9CA3AF' strokeWidth={2} />
+                            <ChevronRight size={15} color={COLORS.court.placeholder} strokeWidth={2} />
                           </View>
                         </View>
                         <View className='pl-[18px] flex items-center justify-between gap-2 min-w-0'>
@@ -828,7 +829,7 @@ export default function HomePage() {
               }}
               onConfirm={handleSubmitInviteCode}
               placeholder='粘贴口令，如 【羽球局:#xxx】'
-              placeholderStyle='color:#9CA3AF;font-weight:400;'
+              placeholderStyle={PLACEHOLDER_STYLE}
               className='w-full h-full text-[14px] text-court-ink'
             />
           </View>

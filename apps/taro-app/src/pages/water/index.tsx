@@ -34,6 +34,7 @@ import {
 import { copyTextWithToast } from '@/platform/clipboard';
 import { cloudWaterSession, isH5Preview } from '@/platform/cloud';
 import { useActiveTournament } from '@/store/tournamentStore';
+import { COLORS, PLACEHOLDER_STYLE } from '../../theme/tokens';
 
 interface PersistedWaterState {
   entries: WaterEntry[];
@@ -1363,7 +1364,7 @@ export default function WaterPage() {
       title: '确认清空水账',
       content: `确定要清空当前 ${entries.length} 笔打水记录吗？此操作不可撤销。`,
       confirmText: '确认清空',
-      confirmColor: '#FF3B30',
+      confirmColor: COLORS.accent.rose,
       success: (res) => {
         if (res.confirm) {
           setEntries([]);
@@ -1421,9 +1422,9 @@ export default function WaterPage() {
               {active && (
                 <View className='flex-shrink-0 flex items-center justify-center'>
                   {isWinner ? (
-                    <Check size={12} color='#FFFFFF' strokeWidth={2.6} />
+                    <Check size={12} color={COLORS.court.surface} strokeWidth={2.6} />
                   ) : (
-                    <X size={12} color='#FFFFFF' strokeWidth={2.6} />
+                    <X size={12} color={COLORS.court.surface} strokeWidth={2.6} />
                   )}
                 </View>
               )}
@@ -1432,12 +1433,12 @@ export default function WaterPage() {
               </Text>
               {disabledByOpposite && (
                 <View
-                  className={`w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 ${
+                  className={`w-[18px] h-[18px] rounded-full flex items-center justify-center flex-shrink-0 ${
                     isWinner ? 'bg-rose-100' : 'bg-brand-100'
                   }`}
                 >
                   <Text
-                    className={`text-[9px] font-bold leading-none ${
+                    className={`text-[11px] font-bold leading-none ${
                       isWinner ? 'text-accent-rose' : 'text-brand-700'
                     }`}
                   >
@@ -1471,13 +1472,13 @@ export default function WaterPage() {
           <View className='flex items-center justify-between gap-2'>
             <View className='flex items-center gap-2.5 min-w-0 flex-1'>
               <View className='w-9 h-9 rounded-[11px] bg-brand-50 border border-brand-200/70 flex items-center justify-center flex-shrink-0'>
-                <Droplets size={17} color='#059669' strokeWidth={1.9} />
+                <Droplets size={17} color={COLORS.brand[600]} strokeWidth={1.9} />
               </View>
               <View className='min-w-0 flex-1'>
                 <Text className='block text-[15px] font-bold text-court-ink truncate'>
                   {cloudRoomId ? cloudTitle || '云端水账' : '快速水账'}
                 </Text>
-                <Text className='block text-[11px] text-court-muted tabular-nums mt-0.5 truncate'>
+                <Text className='block text-[12px] text-court-muted tabular-nums mt-0.5 truncate'>
                   {entryCountLabel}
                 </Text>
               </View>
@@ -1494,7 +1495,7 @@ export default function WaterPage() {
             </View>
           </View>
 
-          <View className='pt-2.5 border-t border-court-line/60 flex flex-wrap items-center justify-between gap-x-2 gap-y-2'>
+          <View className='flex flex-wrap items-center justify-between gap-x-2 gap-y-2'>
             {cloudRoomId && pendingOps.length > 0 ? (
               <View
                 onClick={() => {
@@ -1505,9 +1506,9 @@ export default function WaterPage() {
                 className='h-[28px] px-2.5 rounded-full bg-amber-50 border border-amber-200/80 inline-flex items-center gap-1.5 max-w-full tap-pill'
               >
                 <View className='flex-shrink-0 flex items-center justify-center'>
-                  <Cloud size={13} color='#D97706' strokeWidth={2} />
+                  <Cloud size={13} color={COLORS.accent.gold} strokeWidth={2} />
                 </View>
-                <Text className='text-[11px] font-semibold text-accent-gold truncate tabular-nums leading-none'>
+                <Text className='text-[12px] font-semibold text-accent-gold truncate tabular-nums leading-none'>
                   {cloudBusy
                     ? '同步中…'
                     : `离线暂存 ${pendingOps.length} 项 · 点此重试`}
@@ -1518,7 +1519,7 @@ export default function WaterPage() {
                 <View className='flex-shrink-0 flex items-center justify-center'>
                   <Cloud
                     size={14}
-                    color={cloudRoomId ? '#059669' : '#64748B'}
+                    color={cloudRoomId ? COLORS.brand[600] : COLORS.court.muted}
                     strokeWidth={1.9}
                   />
                 </View>
@@ -1542,7 +1543,7 @@ export default function WaterPage() {
                   >
                     <View className='inline-flex items-center justify-center gap-1 h-[28px] px-3 rounded-full bg-brand-500 text-white text-[12px] font-semibold'>
                       <View className='flex-shrink-0 flex items-center justify-center'>
-                        <Share2 size={11} color='#FFFFFF' strokeWidth={2.2} />
+                        <Share2 size={11} color={COLORS.court.surface} strokeWidth={2.2} />
                       </View>
                       <Text className='leading-none whitespace-nowrap text-white'>邀球友</Text>
                     </View>
@@ -1564,7 +1565,7 @@ export default function WaterPage() {
 
               <PillTag size='sm' tone='muted' onClick={handleToggleLedgerDrawer}>
                 <View className='flex-shrink-0 flex items-center justify-center'>
-                  <History size={11} color='#6B7280' strokeWidth={2} />
+                  <History size={11} color={COLORS.court.muted} strokeWidth={2} />
                 </View>
                 <Text className='leading-none whitespace-nowrap'>历史账本</Text>
               </PillTag>
@@ -1613,13 +1614,13 @@ export default function WaterPage() {
                           <Text className='block text-[13px] font-bold text-court-ink truncate'>
                             {item.title}
                           </Text>
-                          <Text className='block text-[11px] text-court-muted tabular-nums mt-0.5'>
+                          <Text className='block text-[12px] text-court-muted tabular-nums mt-0.5'>
                             {item.participantCount} 人 · {item.recordCount} 笔
                             {item.updatedAtMs ? ` · ${formatLedgerTime(item.updatedAtMs)}` : ''}
                           </Text>
                         </View>
                         <Text
-                          className={`text-[11px] font-bold whitespace-nowrap flex-shrink-0 ${
+                          className={`text-[12px] font-bold whitespace-nowrap flex-shrink-0 ${
                             active ? 'text-brand-700' : 'text-court-muted'
                           }`}
                         >
@@ -1648,13 +1649,13 @@ export default function WaterPage() {
                         <Text className='block text-[13px] font-bold text-court-ink truncate'>
                           {item.title}
                         </Text>
-                        <Text className='block text-[11px] text-court-muted tabular-nums mt-0.5'>
+                        <Text className='block text-[12px] text-court-muted tabular-nums mt-0.5'>
                           {item.participantCount} 人 · {item.recordCount} 笔
                           {item.updatedAtMs ? ` · ${formatLedgerTime(item.updatedAtMs)}` : ''}
                         </Text>
                       </View>
                       <Text
-                        className={`text-[11px] font-bold whitespace-nowrap flex-shrink-0 ${
+                        className={`text-[12px] font-bold whitespace-nowrap flex-shrink-0 ${
                           active ? 'text-brand-700' : 'text-court-muted'
                         }`}
                       >
@@ -1699,7 +1700,7 @@ export default function WaterPage() {
                     maxlength={16}
                     cursorSpacing={96}
                     placeholder='输入球友昵称'
-                    placeholderStyle='color:#9CA3AF;font-weight:400;'
+                    placeholderStyle={PLACEHOLDER_STYLE}
                     onInput={(e) => setNewPlayerName(e.detail.value)}
                     onConfirm={handleAddWaterPlayer}
                     className='w-full h-full text-[13px] text-court-ink text-left'
@@ -1717,7 +1718,7 @@ export default function WaterPage() {
                   <Text className='text-[12px] font-bold text-brand-700 tabular-nums'>
                     胜方（+{stake}瓶）
                   </Text>
-                  <Text className='text-[11px] font-medium text-court-muted tabular-nums'>
+                  <Text className='text-[12px] font-medium text-court-muted tabular-nums'>
                     已选 {winners.length}/2
                   </Text>
                 </View>
@@ -1729,7 +1730,7 @@ export default function WaterPage() {
                   <Text className='text-[12px] font-bold text-accent-rose tabular-nums'>
                     负方（-{stake}瓶）
                   </Text>
-                  <Text className='text-[11px] font-medium text-court-muted tabular-nums'>
+                  <Text className='text-[12px] font-medium text-court-muted tabular-nums'>
                     已选 {losers.length}/2
                   </Text>
                 </View>
@@ -1764,11 +1765,11 @@ export default function WaterPage() {
                     {(conflictHint || canRecord) && (
                       <View className='min-w-0 flex-1 basis-[120px]'>
                         {conflictHint ? (
-                          <Text className='text-[11px] text-accent-rose font-semibold block'>
+                          <Text className='text-[12px] text-accent-rose font-semibold block'>
                             {conflictHint}
                           </Text>
                         ) : (
-                          <Text className='text-[11px] text-court-muted tabular-nums truncate block'>
+                          <Text className='text-[12px] text-court-muted tabular-nums truncate block'>
                             已就绪：{winners.length}v{losers.length}
                           </Text>
                         )}
@@ -1791,7 +1792,7 @@ export default function WaterPage() {
                       {canSwap && (
                         <PillTag size='sm' tone='blue' onClick={handleSwapSides}>
                           <View className='flex-shrink-0 flex items-center justify-center'>
-                            <ArrowLeftRight size={11} color='#2563EB' strokeWidth={2.2} />
+                            <ArrowLeftRight size={11} color={COLORS.accent.blue} strokeWidth={2.2} />
                           </View>
                           <Text className='leading-none whitespace-nowrap'>胜负互换</Text>
                         </PillTag>
@@ -1866,7 +1867,7 @@ export default function WaterPage() {
             ))}
 
           {settlementPlan.length > 0 && (
-            <View className='pt-3 border-t border-court-line/60 flex flex-col gap-2'>
+            <View className='flex flex-col gap-2'>
               <Text className='block text-[12px] font-bold text-court-muted'>结清建议</Text>
               <View className='flex flex-col gap-1.5'>
                 {settlementPlan.map((item, idx) => (
@@ -1879,7 +1880,7 @@ export default function WaterPage() {
                         {item.from}
                       </Text>
                       <View className='flex-shrink-0 flex items-center justify-center'>
-                        <ArrowRight size={13} color='#059669' strokeWidth={2.2} />
+                        <ArrowRight size={13} color={COLORS.brand[600]} strokeWidth={2.2} />
                       </View>
                       <Text className='text-[13px] font-semibold text-court-ink truncate min-w-0'>
                         {item.to}
@@ -1901,7 +1902,7 @@ export default function WaterPage() {
                 maxlength={16}
                 cursorSpacing={96}
                 placeholder='添加打水球友'
-                placeholderStyle='color:#9CA3AF;font-weight:400;'
+                placeholderStyle={PLACEHOLDER_STYLE}
                 onInput={(e) => setNewPlayerName(e.detail.value)}
                 onConfirm={handleAddWaterPlayer}
                 className='w-full h-full text-[13px] text-court-ink'
@@ -1930,7 +1931,7 @@ export default function WaterPage() {
                       {e.winners.map(formatEntryPlayerName).join(' / ')} 胜{' '}
                       {e.losers.map(formatEntryPlayerName).join(' / ')}
                     </Text>
-                    <Text className='block text-[11px] text-court-muted mt-0.5 tabular-nums'>
+                    <Text className='block text-[12px] text-court-muted mt-0.5 tabular-nums'>
                       第 {entries.length - idx} 笔{e.note ? ` · ${e.note}` : ''}
                     </Text>
                   </View>

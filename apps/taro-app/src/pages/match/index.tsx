@@ -55,6 +55,7 @@ import {
   useActiveTournament,
   type MatchMode
 } from '@/store/tournamentStore';
+import { COLORS, PLACEHOLDER_STYLE } from '../../theme/tokens';
 
 function formatPointDiff(diff: number): string {
   return diff > 0 ? `+${diff}` : `${diff}`;
@@ -370,7 +371,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
               {match.scoreB}
             </Text>
             <View className='ml-0.5 opacity-55 flex items-center justify-center'>
-              <Pencil size={10} color={quickEditOpen ? '#059669' : '#6B7280'} strokeWidth={2.2} />
+              <Pencil size={10} color={quickEditOpen ? COLORS.brand[600] : COLORS.court.muted} strokeWidth={2.2} />
             </View>
           </View>
 
@@ -419,7 +420,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
                   value={draftA}
                   maxlength={2}
                   cursorSpacing={96}
-                  placeholderStyle='color:#9CA3AF;font-weight:400;'
+                  placeholderStyle={PLACEHOLDER_STYLE}
                   onInput={(e) => {
                     const clean = e.detail.value.replace(/[^\d]/g, '');
                     setDraftA(clean);
@@ -436,7 +437,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
                   value={draftB}
                   maxlength={2}
                   cursorSpacing={96}
-                  placeholderStyle='color:#9CA3AF;font-weight:400;'
+                  placeholderStyle={PLACEHOLDER_STYLE}
                   onInput={(e) => {
                     const clean = e.detail.value.replace(/[^\d]/g, '');
                     setDraftB(clean);
@@ -496,7 +497,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
 
         {/* 两段单手防误触录分操作区 */}
         {!isFinished && (
-          <View className='mt-3.5 pt-3 border-t border-court-line/70 flex flex-col gap-2.5'>
+          <View className='mt-3.5 pt-0.5 flex flex-col gap-2.5'>
             {/* 第 1 行：最高频加减分（左队 -1/+1 与 右队 +1/-1） */}
             <View className='flex items-center gap-2.5'>
               <View className='flex-1 flex items-center gap-1.5 min-w-0'>
@@ -655,9 +656,9 @@ const MatchScoreCard = memo(function MatchScoreCard({
                   className='h-[28px] px-2.5 rounded-full bg-white border border-blue-200/80 flex items-center justify-center gap-1 flex-shrink-0 tap-pill'
                 >
                   <View className='flex-shrink-0 flex items-center justify-center'>
-                    <RotateCcw size={11} color='#2563EB' strokeWidth={2.2} />
+                    <RotateCcw size={11} color={COLORS.accent.blue} strokeWidth={2.2} />
                   </View>
-                  <Text className='text-[11px] font-bold text-accent-blue leading-none whitespace-nowrap'>
+                  <Text className='text-[12px] font-bold text-accent-blue leading-none whitespace-nowrap'>
                     撤销
                   </Text>
                 </View>
@@ -708,7 +709,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
             {subOpen && (
               <View className='sheet-up mt-1 p-3 rounded-control bg-court-soft flex flex-col gap-2.5'>
                 <View className='flex items-center justify-between gap-2'>
-                  <Text className='text-[11px] font-extrabold text-court-ink'>现场替补换人</Text>
+                  <Text className='text-[12px] font-extrabold text-court-ink'>现场替补换人</Text>
                   <View className='flex items-center gap-1'>
                     {(['single_match', 'all_unfinished'] as SubstitutionScope[]).map((sc) => (
                       <PillTag
@@ -725,7 +726,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
                 </View>
 
                 <View className='flex flex-col gap-1'>
-                  <Text className='block text-[10px] text-court-muted'>离场</Text>
+                  <Text className='block text-[12px] text-court-muted'>离场</Text>
                   <View className='flex flex-wrap gap-1.5'>
                     {onCourtPlayers.map((p) => (
                       <PillTag
@@ -742,7 +743,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
                 </View>
 
                 <View className='flex flex-col gap-1'>
-                  <Text className='block text-[10px] text-court-muted'>替补上场</Text>
+                  <Text className='block text-[12px] text-court-muted'>替补上场</Text>
                   {benchPlayers.length > 0 ? (
                     <View className='flex flex-wrap gap-1.5'>
                       {benchPlayers.map((bp) => (
@@ -762,7 +763,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
                       ))}
                     </View>
                   ) : (
-                    <Text className='text-[11px] text-court-muted'>当前阵营暂无可用替补</Text>
+                    <Text className='text-[12px] text-court-muted'>当前阵营暂无可用替补</Text>
                   )}
                 </View>
               </View>
@@ -1431,7 +1432,7 @@ export default function MatchPage() {
           {routeLoadState === 'error' ? (
             <SurfaceCard variant='hero' className='px-5 py-8 flex flex-col items-center gap-4 text-center'>
               <View className='w-12 h-12 rounded-full bg-rose-50 flex items-center justify-center'>
-                <SlidersHorizontal size={20} color='#E11D48' strokeWidth={2} />
+                <SlidersHorizontal size={20} color={COLORS.accent.rose} strokeWidth={2} />
               </View>
               <View className='flex flex-col gap-1'>
                 <Text className='block text-[16px] font-bold text-court-ink'>加载球局失败</Text>
@@ -1512,21 +1513,21 @@ export default function MatchPage() {
         {squadTotals && (
           <SurfaceCard className='p-3.5 flex items-center justify-between'>
             <View className='text-left'>
-              <Text className='block text-[11px] font-bold text-accent-rose'>红队</Text>
+              <Text className='block text-[12px] font-bold text-accent-rose'>红队</Text>
               <Text className='block text-[22px] font-black text-court-ink tabular-nums'>
                 {squadTotals.winsA} 胜
               </Text>
-              <Text className='block text-[10px] text-court-muted tabular-nums'>
+              <Text className='block text-[12px] text-court-muted tabular-nums'>
                 总得分 {squadTotals.pointsA}
               </Text>
             </View>
             <PillTag size='sm' tone='muted'>红蓝对抗</PillTag>
             <View className='text-right'>
-              <Text className='block text-[11px] font-bold text-accent-blue'>蓝队</Text>
+              <Text className='block text-[12px] font-bold text-accent-blue'>蓝队</Text>
               <Text className='block text-[22px] font-black text-court-ink tabular-nums'>
                 {squadTotals.winsB} 胜
               </Text>
-              <Text className='block text-[10px] text-court-muted tabular-nums'>
+              <Text className='block text-[12px] text-court-muted tabular-nums'>
                 总得分 {squadTotals.pointsB}
               </Text>
             </View>
@@ -1661,7 +1662,7 @@ export default function MatchPage() {
             {roundBenchPlayers.length > 0 && activeBenchRound !== null && (
               <View className='px-3.5 py-2 rounded-full bg-white/85 border border-court-line/70 flex items-center gap-2'>
                 <View className='flex-shrink-0 flex items-center'>
-                  <Users size={13} color='#6B7280' strokeWidth={2} />
+                  <Users size={13} color={COLORS.court.muted} strokeWidth={2} />
                 </View>
                 <Text className='text-[12px] font-semibold text-court-body truncate min-w-0 flex-1'>
                   {typeof roundFilter === 'number' ? `第${activeBenchRound}轮轮空` : '本轮轮空'}：
@@ -1674,9 +1675,9 @@ export default function MatchPage() {
               <SurfaceCard className='px-5 py-8 flex flex-col items-center justify-center gap-3 text-center'>
                 <View className='w-11 h-11 rounded-full bg-court-soft flex items-center justify-center'>
                   {roundFilter === 'pending' && courtFilter === 'all' ? (
-                    <CircleCheck size={20} color='#10B96B' strokeWidth={2} />
+                    <CircleCheck size={20} color={COLORS.brand[500]} strokeWidth={2} />
                   ) : (
-                    <SlidersHorizontal size={18} color='#6B7280' strokeWidth={2} />
+                    <SlidersHorizontal size={18} color={COLORS.court.muted} strokeWidth={2} />
                   )}
                 </View>
                 <Text className='block text-[14px] font-bold text-court-ink'>
@@ -1850,7 +1851,7 @@ export default function MatchPage() {
 
             {/* 完整战绩表 */}
             <SurfaceCard className='overflow-hidden'>
-              <View className='grid grid-cols-[44px_1fr_76px_60px] px-4 py-2.5 bg-court-soft text-[11px] font-bold text-court-muted'>
+              <View className='grid grid-cols-[44px_1fr_76px_60px] px-4 py-2.5 bg-court-soft text-[12px] font-bold text-court-muted'>
                 <Text>排名</Text>
                 <Text>球友</Text>
                 <Text className='text-right'>胜负</Text>
@@ -1859,7 +1860,7 @@ export default function MatchPage() {
               {standings.map((row, idx) => (
                 <View
                   key={row.player.id}
-                  className='grid grid-cols-[44px_1fr_76px_60px] items-center px-4 py-3 border-b border-court-line/70 last:border-b-0'
+                  className='grid grid-cols-[44px_1fr_76px_60px] items-center px-4 py-3 border-b border-court-line/60 last:border-b-0'
                 >
                   <Text
                     className={`text-[14px] font-black tabular-nums ${
@@ -1922,7 +1923,7 @@ export default function MatchPage() {
                       key={item.player.id}
                       className='h-[24px] px-2.5 rounded-full bg-court-soft inline-flex items-center max-w-full'
                     >
-                      <Text className='text-[11px] text-court-muted tabular-nums truncate leading-none'>
+                      <Text className='text-[11px] text-court-body tabular-nums truncate leading-none'>
                         {item.player.name} · {item.scheduled}局
                       </Text>
                     </View>

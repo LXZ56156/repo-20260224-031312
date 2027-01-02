@@ -224,11 +224,40 @@ for (const route of registeredPages) {
   }
 }
 
+// Rule L (error): Ban text-[9px] and deprecated red/slate hex literals (#DC2626, #FF3B30, #64748B)
+// Rule M (warn): Warn on raw 6-digit hex literals inside src/pages/* so UI stays converged to src/theme/tokens.ts
+const warnings = [];
+const DEPRECATED_HEX_RE = /#(DC2626|FF3B30|64748B)\b/i;
+for (const file of files) {
+  const rel = path.relative(APP_ROOT, file).replace(/\\/g, '/');
+  if (/\.test\.tsx?$/.test(rel) || rel === 'src/theme/tokens.ts') continue;
+  const text = fs.readFileSync(file, 'utf8');
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const lineText = lines[i];
+    if (/^\s*\/\//.test(lineText) || /^\s*\*/.test(lineText)) continue;
+    if (lineText.includes('text-[9px]')) {
+      failures.push(`[UI-FONT-MIN] Forbidden "text-[9px]" at ${rel}:${i + 1} — minimum is 12px (10px-11px only for tight badges)`);
+    }
+    const depMatch = lineText.match(DEPRECATED_HEX_RE);
+    if (depMatch) {
+      failures.push(`[UI-COLOR] Deprecated hex "${depMatch[0]}" at ${rel}:${i + 1} — use COLORS.accent.rose / COLORS.court.muted`);
+    }
+    if (rel.startsWith('src/pages/') && !rel.endsWith('.config.ts') && /#[0-9A-Fa-f]{6}\b/.test(lineText)) {
+      warnings.push(`[UI-HEX] Raw hex literal at ${rel}:${i + 1}: ${lineText.trim().slice(0, 80)}`);
+    }
+  }
+}
+
+if (warnings.length > 0) {
+  console.warn(`ARCH CHECK WARNINGS (${warnings.length}):\n` + warnings.map((w) => `  - ${w}`).join('\n'));
+}
+
 if (failures.length > 0) {
   console.error('ARCH CHECK FAILED:\n' + failures.map((f) => `  - ${f}`).join('\n'));
   process.exit(1);
 }
 
 console.log(
-  `ARCH CHECK PASSED: ${files.length} TS/TSX files, ${registeredPages.size} registered pages, ${checkedRoutes} route links verified, Rules A-K 0 violations.`
+  `ARCH CHECK PASSED: ${files.length} TS/TSX files, ${registeredPages.size} registered pages, ${checkedRoutes} route links verified, Rules A-L 0 violations (Rule M warnings: ${warnings.length}).`
 );

@@ -7,7 +7,7 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // v8 Apple Porcelain Light · 极净浅色瓷釉 × 球场翡翠体系
+        // v7.2 Apple Porcelain Light · 极净浅色瓷釉 × 球场翡翠体系
         brand: {
           50: '#ECFDF5',
           100: '#D1FAE5',
@@ -26,16 +26,18 @@ module.exports = {
           mint: '#ECFDF5',
           ink: '#111315',
           body: '#374151',
+          secondary: '#4B5563',
           muted: '#6B7280',
+          placeholder: '#9CA3AF',
           line: '#E5E7EB'
         },
         accent: {
-          lime: '#C8F135',
           gold: '#D97706',
           amber: '#F59E0B',
           blue: '#2563EB',
           blueSoft: '#EFF6FF',
-          rose: '#E11D48'
+          rose: '#E11D48',
+          roseSoft: '#FFF1F2'
         }
       },
       borderRadius: {

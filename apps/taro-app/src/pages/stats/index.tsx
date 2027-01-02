@@ -56,6 +56,7 @@ import {
 import { profileStore, useUserProfile } from '@/store/profileStore';
 import { tabBarStore } from '@/store/tabBarStore';
 import { tournamentStore, useActiveTournament } from '@/store/tournamentStore';
+import { COLORS, PLACEHOLDER_STYLE } from '../../theme/tokens';
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const FEEDBACK_CATEGORIES = ['功能建议', '问题反馈', '其他'] as const;
@@ -652,7 +653,7 @@ export function StatsTabView({
                 </View>
                 <View className='mt-0.5 flex items-center gap-1'>
                   {stats.currentStreak.type === 'win' && (
-                    <Flame size={12} color='#D97706' strokeWidth={2} />
+                    <Flame size={12} color={COLORS.accent.gold} strokeWidth={2} />
                   )}
                   <Text className='text-[12px] font-semibold text-accent-gold tabular-nums'>
                     {stats.currentStreak.type === 'win'
@@ -680,7 +681,7 @@ export function StatsTabView({
                 </PillTag>
               )}
               <PillTag size='sm' tone='muted' onClick={handleOpenProfileEditor}>
-                <UserPen size={12} color='#111315' strokeWidth={1.85} />
+                <UserPen size={12} color={COLORS.court.ink} strokeWidth={1.85} />
                 <Text className='leading-none text-court-ink whitespace-nowrap'>
                   {editingProfile ? '收起' : '名片'}
                 </Text>
@@ -738,7 +739,7 @@ export function StatsTabView({
                   cursorSpacing={96}
                   onInput={(e) => setDraftName(e.detail.value)}
                   placeholder='输入球友昵称'
-                  placeholderStyle='color:#9CA3AF;font-weight:400;'
+                  placeholderStyle={PLACEHOLDER_STYLE}
                   className='w-full h-full text-court-ink text-[14px]'
                 />
               </View>
@@ -804,13 +805,13 @@ export function StatsTabView({
             </View>
             <View className='flex items-center gap-5 text-right pb-0.5'>
               <View>
-                <Text className='block text-[11px] text-court-muted'>胜 / 负</Text>
+                <Text className='block text-[12px] text-court-muted'>胜 / 负</Text>
                 <Text className='block text-[17px] font-bold text-court-ink tabular-nums mt-0.5'>
                   {stats.wins} - {stats.losses}
                 </Text>
               </View>
               <View>
-                <Text className='block text-[11px] text-court-muted'>净胜分</Text>
+                <Text className='block text-[12px] text-court-muted'>净胜分</Text>
                 <Text
                   className={`block text-[17px] font-bold tabular-nums mt-0.5 ${
                     stats.pointDiff >= 0 ? 'text-brand-600' : 'text-accent-rose'
@@ -823,7 +824,7 @@ export function StatsTabView({
           </View>
 
           {/* Apple Fitness 风格「近 10 场」可展开明细 */}
-          <View className='mt-5 pt-4 border-t border-court-line/70'>
+          <View className='mt-5 pt-1'>
             <View
               onClick={() => {
                 if (recentTop10.length > 0) setRecentExpanded((prev) => !prev);
@@ -837,9 +838,9 @@ export function StatsTabView({
                 </Text>
                 {recentTop10.length > 0 &&
                   (recentExpanded ? (
-                    <ChevronUp size={14} color='#6B7280' strokeWidth={2} />
+                    <ChevronUp size={14} color={COLORS.court.muted} strokeWidth={2} />
                   ) : (
-                    <ChevronDown size={14} color='#6B7280' strokeWidth={2} />
+                    <ChevronDown size={14} color={COLORS.court.muted} strokeWidth={2} />
                   ))}
               </View>
             </View>
@@ -870,7 +871,7 @@ export function StatsTabView({
                       isLatest ? 'scale-[1.05]' : ''
                     }`}
                   >
-                    <Text className='text-[10px] font-bold leading-none'>
+                    <Text className='text-[11px] font-bold leading-none'>
                       {res === true ? '胜' : res === false ? '负' : '·'}
                     </Text>
                   </View>
@@ -879,7 +880,7 @@ export function StatsTabView({
             </View>
 
             {recentExpanded && recentTop10.length > 0 && (
-              <View className='sheet-up mt-3.5 pt-2 border-t border-court-line/60 flex flex-col'>
+              <View className='sheet-up mt-3 flex flex-col'>
                 {recentTop10.map((m, idx) => {
                   const isClutch = m.win && m.myScore - m.oppScore <= 2;
                   const oppText = m.opponentNames.filter(Boolean).join(' / ');
@@ -887,7 +888,7 @@ export function StatsTabView({
                     <View
                       key={`${m.tournamentId}_${m.matchId}_${idx}`}
                       className={`py-2 flex items-center justify-between gap-2 ${
-                        idx > 0 ? 'border-t border-court-line/50' : ''
+                        idx > 0 ? 'border-t border-court-line/60' : ''
                       }`}
                     >
                       <View className='flex items-center gap-2 min-w-0 flex-1'>
@@ -903,13 +904,13 @@ export function StatsTabView({
                             </Text>
                             {isClutch && (
                               <View className='px-1.5 py-0.5 rounded bg-amber-50 flex-shrink-0'>
-                                <Text className='text-[9px] font-bold text-accent-gold leading-none'>
+                                <Text className='text-[11px] font-bold text-accent-gold leading-none'>
                                   险胜
                                 </Text>
                               </View>
                             )}
                           </View>
-                          <Text className='block text-[11px] text-court-muted truncate mt-0.5'>
+                          <Text className='block text-[12px] text-court-muted truncate mt-0.5'>
                             vs {oppText}
                           </Text>
                         </View>
@@ -935,7 +936,7 @@ export function StatsTabView({
             <View className='flex items-center justify-between'>
               <Text className='text-[12px] font-medium text-court-muted'>完赛球局</Text>
               <View className='w-7 h-7 rounded-[9px] bg-court-soft flex items-center justify-center'>
-                <Trophy size={14} color='#6B7280' strokeWidth={1.85} />
+                <Trophy size={14} color={COLORS.court.muted} strokeWidth={1.85} />
               </View>
             </View>
             <View className='mt-2 flex items-baseline gap-1'>
@@ -949,7 +950,7 @@ export function StatsTabView({
             <View className='flex items-center justify-between'>
               <Text className='text-[12px] font-medium text-court-muted'>累计对局</Text>
               <View className='w-7 h-7 rounded-[9px] bg-court-soft flex items-center justify-center'>
-                <Swords size={14} color='#6B7280' strokeWidth={1.85} />
+                <Swords size={14} color={COLORS.court.muted} strokeWidth={1.85} />
               </View>
             </View>
             <View className='mt-2 flex items-baseline gap-1'>
@@ -965,7 +966,7 @@ export function StatsTabView({
               <View className='w-7 h-7 rounded-[9px] bg-court-soft flex items-center justify-center'>
                 <TrendingUp
                   size={14}
-                  color={stats.avgPointDiff >= 0 ? '#059669' : '#E11D48'}
+                  color={stats.avgPointDiff >= 0 ? COLORS.brand[600] : COLORS.accent.rose}
                   strokeWidth={1.85}
                 />
               </View>
@@ -991,7 +992,7 @@ export function StatsTabView({
             <View className='flex items-center justify-between'>
               <Text className='text-[12px] font-medium text-court-muted'>最高连胜</Text>
               <View className='w-7 h-7 rounded-[9px] bg-court-soft flex items-center justify-center'>
-                <Flame size={14} color='#D97706' strokeWidth={1.85} />
+                <Flame size={14} color={COLORS.accent.gold} strokeWidth={1.85} />
               </View>
             </View>
             <View className='mt-2 flex items-baseline gap-1'>
@@ -1007,7 +1008,7 @@ export function StatsTabView({
         <SurfaceCard className='p-5 flex flex-col gap-4'>
           <View className='flex items-center justify-between'>
             <Text className='text-[15px] font-bold text-court-ink'>黄金搭档</Text>
-            <Award size={16} color='#D97706' strokeWidth={1.85} />
+            <Award size={16} color={COLORS.accent.gold} strokeWidth={1.85} />
           </View>
           {stats.partnerSynergy.length === 0 ? (
             <Text className='block text-[13px] text-court-muted py-1'>暂无双打合拍记录</Text>
@@ -1029,7 +1030,7 @@ export function StatsTabView({
                         <Text className='text-[14px] font-semibold text-court-ink truncate'>
                           {p.partnerName}
                         </Text>
-                        <Text className='text-[11px] text-court-muted flex-shrink-0 tabular-nums'>
+                        <Text className='text-[12px] text-court-muted flex-shrink-0 tabular-nums'>
                           {p.matches} 局
                         </Text>
                       </View>
@@ -1078,7 +1079,7 @@ export function StatsTabView({
                 <View className='flex items-center justify-between'>
                   <Text className='text-[12px] font-medium text-court-muted'>最难缠对手</Text>
                   <View className='w-7 h-7 rounded-[9px] bg-rose-50 flex items-center justify-center'>
-                    <Shield size={14} color='#E11D48' strokeWidth={1.85} />
+                    <Shield size={14} color={COLORS.accent.rose} strokeWidth={1.85} />
                   </View>
                 </View>
                 <Text className='block text-[17px] font-bold text-court-ink truncate'>
@@ -1095,7 +1096,7 @@ export function StatsTabView({
                 <View className='flex items-center justify-between'>
                   <Text className='text-[12px] font-medium text-court-muted'>险胜局</Text>
                   <View className='w-7 h-7 rounded-[9px] bg-amber-50 flex items-center justify-center'>
-                    <Zap size={14} color='#D97706' strokeWidth={1.85} />
+                    <Zap size={14} color={COLORS.accent.gold} strokeWidth={1.85} />
                   </View>
                 </View>
                 <View className='flex items-baseline gap-1'>
@@ -1104,7 +1105,7 @@ export function StatsTabView({
                   </Text>
                   <Text className='text-[12px] font-semibold text-court-muted'>局</Text>
                 </View>
-                <Text className='block text-[11px] font-medium text-court-muted'>
+                <Text className='block text-[12px] font-medium text-court-muted'>
                   2 分以内险胜
                 </Text>
               </SurfaceCard>
@@ -1172,7 +1173,7 @@ export function StatsTabView({
                       )}
                     </View>
                   </View>
-                  <ChevronRight size={15} color='#9CA3AF' strokeWidth={2} />
+                  <ChevronRight size={15} color={COLORS.court.placeholder} strokeWidth={2} />
                 </View>
               ))}
             </SurfaceCard>
@@ -1192,20 +1193,20 @@ export function StatsTabView({
             className='px-4 py-3.5 flex items-center justify-between gap-3 active:bg-court-soft/80 transition-colors'
           >
             <View className='flex items-center gap-2.5'>
-              <MessageSquare size={15} color='#6B7280' strokeWidth={1.85} />
+              <MessageSquare size={15} color={COLORS.court.muted} strokeWidth={1.85} />
               <Text className='text-[14px] font-medium text-court-ink'>意见反馈</Text>
             </View>
-            <ChevronRight size={15} color='#9CA3AF' strokeWidth={1.85} />
+            <ChevronRight size={15} color={COLORS.court.placeholder} strokeWidth={1.85} />
           </View>
           <View
             onClick={handleClearCache}
             className='px-4 py-3.5 border-t border-court-line/60 flex items-center justify-between gap-3 active:bg-court-soft/80 transition-colors'
           >
             <View className='flex items-center gap-2.5'>
-              <Trash2 size={15} color='#6B7280' strokeWidth={1.85} />
+              <Trash2 size={15} color={COLORS.court.muted} strokeWidth={1.85} />
               <Text className='text-[14px] font-medium text-court-ink'>清理本地缓存</Text>
             </View>
-            <ChevronRight size={15} color='#9CA3AF' strokeWidth={1.85} />
+            <ChevronRight size={15} color={COLORS.court.placeholder} strokeWidth={1.85} />
           </View>
         </SurfaceCard>
       </View>
@@ -1240,7 +1241,7 @@ export function StatsTabView({
               showConfirmBar={false}
               onInput={(e) => setFeedbackContent(e.detail.value)}
               placeholder='描述你遇到的问题或希望新增的功能...'
-              placeholderStyle='color:#9CA3AF;font-weight:400;'
+              placeholderStyle={PLACEHOLDER_STYLE}
               className='w-full h-full text-[13px] text-court-ink box-border'
             />
           </View>
@@ -1251,7 +1252,7 @@ export function StatsTabView({
               cursorSpacing={64}
               onInput={(e) => setFeedbackContact(e.detail.value)}
               placeholder='微信号或邮箱（选填，便于回访）'
-              placeholderStyle='color:#9CA3AF;font-weight:400;'
+              placeholderStyle={PLACEHOLDER_STYLE}
               className='w-full h-full text-[13px] text-court-ink'
             />
           </View>

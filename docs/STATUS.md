@@ -2,7 +2,11 @@
 
 - **活跃分支**：`v7/taro4`（工作树 `D:\projects\badminton-miniapp\worktrees\v7-taro4`）
 - **线上基线**：`main` 严格锁定 `702625a`（`6.1.2-702625a`，2026-09-14 发布），禁止触碰
-- **当前阶段**：**Milestone 31 彻底封板（`0c028c0` → `0c5b118`）—— 全量渲染审计 Backlog + 复检 14 项尾单全部闭环 + 双端实拍零报错通过**
+- **当前阶段**：**v7.2 UI 规范化升级封板（基于 `docs/specs/ui-upgrade-plan.md`）—— 9 段式权威规范 + Token 单源收敛 + 去 AI 味留白 + `arch-check` Rule L/M 门禁全绿**
+  - **v7.2 UI 规范化升级（2027-01-02）**：
+    1. **权威规范与基础层**：[`docs/DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md) 升级为 9 段式 v7.2 规范（YAML Token、4 层浅色表面阶梯、6 档字阶、4px 网格与 Anti-Divider、4 档动效物理曲线、主按钮翡翠双阶微渐变锁定、去 AI 味清单与 WeApp 红线）；新建零 `@tarojs/taro` 依赖单源 [`apps/taro-app/src/theme/tokens.ts`](../apps/taro-app/src/theme/tokens.ts)（`COLORS` / `PLACEHOLDER_STYLE`）；`tailwind.config.js` 对齐 v7.2、移除死 Token `accent.lime`、补齐 `court.secondary`/`court.placeholder`/`accent.roseSoft`；`app.css` 修正渐变主按钮注释、`.sticky-bottom-fade` 升级为 7 档非线性 Alpha 渐隐、`.app-btn-danger` 收敛至 `#FFF1F2`/`#E11D48`、动效统一 4 档时长/曲线。
+    2. **9 页 + 公共组件 + 离屏战报全量收口**：5 路并行改造 `match`/`launch`/`water`/`share-entry`/`lobby`/`home`/`stats`/`aa-calc`/`history-detail`/`posterCanvas.ts`/公共组件（仅 `GenderBadge` 无需改动）；清零全站 `text-[9px]` 与杂色 `#DC2626`/`#FF3B30`/`#64748B`，`pages/**/*.tsx` 与 `components/**/*.tsx` 裸 Hex **0 残留**；`posterCanvas.ts` 收敛 31 处至 `COLORS` 并将 3 处专用色归类顶部常量；按 Anti-Divider 原则移除冗余装饰分割线（保留 Inset Grouped 结构行分隔与吸顶底缘）。
+    3. **门禁升级**：`scripts/arch-check.mjs` 新增 **Rule L（error）** 拦截 `text-[9px]` 与废弃杂色、**Rule M（warn）** 扫描 `src/pages/`（排除 `.config.ts`）裸 Hex；7 步 `pnpm verify` 全绿（67 文件 / 9 页面 / 40 路由 Rules A–L 0 违规、Rule M 0 警告；111/111 Vitest；10/10 E2E；14/14 常规视口 + 11/11 极端窄屏 320/360/393 零溢出零遮挡，视觉基线已同步锁定）。
   - **M31 复检尾单 14 项清零（`0c5b118`，2026-12-30）**：
     1. **WeApp 原生实拍闭环（3 项）**：`history-detail` 查无历史球局对齐 `share-entry` 的 `hero-dark` 居中错/空态卡片（图标 + 主副文案 +「重新加载 / 返回首页」）；`lobby` 状态胶囊与同步状态收敛至顶部眉栏、标题全宽排布，彻底消除 393px 单字孤行；清全量缓存后单独复测 `pages/launch/index`（`redirectTo` 3.32s）与 `pages/match/index`（`redirectTo` 3.31s），零阻塞、`exceptions=0, consoleErrors=0`。
     2. **H5 视觉与极端窄屏回归清零（3 项）**：`launch` 顶部双快捷卡重构为顶行图标+右上角 `↗`、底行标题副标题独占，收紧纵向间距后 `393×852` 展开「更多设置」主钮仍一屏完整露出，`320×568` 预设胶囊与「更多设置」零重叠；`home` 列表卡片重构为双行布局（次行全宽模式/人数/局数+右对齐精简时间），`360px` 与 WeApp 真渲染下零截断。

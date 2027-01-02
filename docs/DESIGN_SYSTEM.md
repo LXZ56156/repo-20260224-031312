@@ -1,56 +1,164 @@
-# 羽球轮转助手 v7 视觉与交互设计系统（Apple 瓷釉浅色高定 × iOS 26 Crystal Clear Liquid Glass）
+---
+version: 7.2
+name: Badminton-Porcelain-Emerald
+description: Apple 瓷釉浅色高定 × iOS 26 Crystal Clear Liquid Glass 运动工具设计系统。中性浅灰画布、四层微对比白色表面阶梯、翡翠绿双阶微渐变主行动钮与零废话不言自明交互。
 
-## 1. 核心设计宪法（不言自明原则）
-- **不言自明，零废话**：所有功能必须不言自明，严禁在顶栏副标题、卡片正文、角标中堆砌功能说明书、自我介绍或营销口号。
-- **用设计语言引导操作**：通过 Apple 瓷釉微立体浮板、空间留白、字号字重对比、iOS 26 Crystal Clear 液态玻璃折射、弹簧滑块 `SegmentTabs` 与全圆角 Pill 触控按钮直接传达可操作性与当前状态。
-- **纯净浅色双层架构（严禁黑底卡片）**：
-  - **内容层（Content Layer）**：画布保持纯净中性浅灰 `#F3F4F6`（`court-bg`），卡片统一采用纯净 `#FFFFFF` 实白瓷釉浮板 + 极轻环境影与微弱高光轮廓（`.hero-obsidian-surface` 为丝缎白 + 右上角极微晨雾翡翠光晕 `rgba(16,185,107,0.085)`），**严禁使用黑底/深灰卡片**，翡翠绿 `#10B96B` 精准用于主行动与核心状态；
-  - **悬浮导航层（Navigation Layer）**：高透浅色 iOS 26 Crystal Clear Liquid Glass（`rgba(255,255,255,0.56→0.38)` + `blur(24px) saturate(215%)` + 镜面高光环）专属用于顶部悬浮栏 `SafeNavBar`、常驻底部悬浮药丸 `FloatingTabBar` 与底部悬浮操作岛 `StickyActionBar`。
+colors:
+  brand-50: "#ECFDF5"
+  brand-100: "#D1FAE5"
+  brand-200: "#A7F3D0"
+  brand-400: "#34D399"
+  brand-500: "#10B96B"
+  brand-600: "#059669"
+  brand-700: "#047857"
+  brand-800: "#065F46"
+  brand-900: "#064E3B"
+  btn-grad-top: "#13BC6D"
+  btn-grad-bottom: "#0A9F59"
+  btn-emerald-top: "#10B96B"
+  btn-emerald-bottom: "#059669"
+  surface-0-canvas: "#F3F4F6"
+  surface-1-soft: "#F1F2F5"
+  surface-2-card: "#FFFFFF"
+  surface-3-hero-end: "#FAFDFB"
+  ink-primary: "#111315"
+  ink-body: "#374151"
+  ink-secondary: "#4B5563"
+  ink-muted: "#6B7280"
+  ink-placeholder: "#9CA3AF"
+  line-hairline: "#E5E7EB"
+  accent-blue: "#2563EB"
+  accent-blue-soft: "#EFF6FF"
+  accent-rose: "#E11D48"
+  accent-rose-soft: "#FFF1F2"
+  accent-danger-modal: "#E11D48"
+  accent-amber: "#F59E0B"
+  accent-gold: "#D97706"
+  system-island: "#0B0D10"
 
-## 2. 核心设计 Token（`apps/taro-app/tailwind.config.js`）
-- **画布与层级**：
-  - `court-bg`: `#F3F4F6`（中性浅灰画布）
-  - `court-surface`: `#FFFFFF`（纯白瓷釉浮层卡片）
-  - `court-soft`: `#F1F2F5`（次级控件/输入框柔和填充）
-  - `court-mint`: `#ECFDF5`（极轻翡翠高亮底）
-  - `court-ink`: `#111315`（主标题与主数值，高对比深炭墨）
-  - `court-body`: `#374151`（正文）
-  - `court-muted`: `#6B7280`（辅助元数据）
-  - `court-line`: `#E5E7EB`（0.5px/1px 极细内部分隔线）
-- **焦点主色（Court Emerald 翡翠绿）**：
-  - `brand-50`: `#ECFDF5` / `brand-100`: `#D1FAE5` / `brand-200`: `#A7F3D0` / `brand-400`: `#34D399`
-  - `brand-500`: `#10B96B`（主 CTA、选中态、呼吸状态点）
-  - `brand-600`: `#059669`（高对比绿字与按压态）
-  - `brand-700`: `#047857` / `brand-800`: `#065F46`
-- **克制运动语义色**：
-  - `accent-blue`: `#2563EB` / `accent-blueSoft`: `#EFF6FF`（男选手 / 蓝队 / 费用）
-  - `accent-rose`: `#E11D48`（女选手 / 红队 / 警示与负净额）
-  - `accent-amber`: `#F59E0B` / `accent-gold`: `#D97706`（领奖台与待开赛）
+rounded:
+  control: 14px
+  card: 22px
+  hero: 26px
+  island: 28px
+  pill: 9999px
 
-## 3. 排版、图标与几何规范
-- **现代大屏基准与窄屏兼容**：常规验收锁定 **iPhone 16（`393×852`, DPR 3）** 与 **iPhone 16 Pro Max（`430×932`, DPR 3）**，并向下兼容 **`360×800`** 与 **`320×568`** 极端窄屏（`SafeNavBar` 自动缩放标题字号、`aa-calc` 按金额位数动态降字号、`launch` 预设胶囊单行不折行）。
-- **SF Pro / PingFang SC 标尺与统一文案单位**：大标题紧字距（`tracking-tight`），关键数值（胜率 `40px+`、比分 `34px`、总金额 `34px`）一律 `font-black tabular-nums`。全站单位严格统一：**`X片场地`**、**`X分制`**、**`X轮`**、单场对阵 **`X局`** / 整场赛事 **`X场`**、金额统一两位小数 **`¥XX.XX`**、连胜/连败统一 **`X 连胜` / `X 连败`**。
-- **触控热区标准（Apple HIG ≥ `44×44px`）**：主 CTA 高度强制 `>= 44px`；高频小图标按钮（删除、返回、弹窗关闭、交互态 `GenderBadge`）保持视觉精致轻盈的同时，外层通过透明扩展热区（如 `w-11 h-11` 配合负外边距）保证真实可点区域达 `44×44px`，单手零误触。
-- **大圆角连续曲率**：Hero 卡 `26px`（`rounded-hero`）、标准分组卡 `22px`（`rounded-card`）、输入/子控件 `14px`（`rounded-control`）、按钮与悬浮 Dock 全圆角 Pill（`rounded-full`）。
-- **全矢量图标标准**：统一使用 `lucide-react-taro@1.5.2`（`strokeWidth={1.75~2.15}`，采用 Lucide v1 导出名如 `House`、`CirclePlus`、`CircleCheck`），严禁混用旧 PNG、Unicode `♂`/`♀` 或手画 CSS 图标。
-- **零溢出与防截断**：所有胶囊/标签必须 `whitespace-nowrap`；横向筛选条使用无滚动条单行容器（`overflow-x-auto no-scrollbar`）；主容器纵向间距统一使用 `flex flex-col gap-*`（禁用微信小程序失效的 `space-y-*`）。
+spacing:
+  base: 4px
+  xs: 4px
+  sm: 8px
+  md: 12px
+  lg: 16px
+  xl: 20px
+  xxl: 24px
+  section: 32px
 
-## 4. UI 原语库（`src/components/ui/index.tsx`、`src/components/FloatingTabBar.tsx` & `src/app.css`）
-1. `AppButton`：纯 `<View>` + `<Text>` 实现的 Apple Pill 全圆角按钮（弃用微信原生 `<Button>`，彻底消除 iOS 3x 边角毛刺），`sm: 40px` / `md: 46px` / `lg: 52px`，主 CTA 高度强制 `>= 44px`，内置 `loading` 旋转态与 `tabular-nums`。
-2. `SurfaceCard`：`default`（纯净实白瓷釉浮板）/ `hero-dark`（丝缎白 + 微晨雾翡翠光晕 Hero 卡）/ `elevated`（微高亮焦点卡）/ `tinted`（浅薄荷 `bg-brand-50/75` 功能区）。
-3. `PillTag`：全站唯一交互胶囊原语（外层 `<View>` 居中包裹内层 `<Text className="leading-none whitespace-nowrap">`，`sm: 28px` / `md: 34px`），彻底取代行内 `<Text>` 胶囊，消除跨端基线错位与黑底胶囊。
-4. `ModalSheet`：统一弹窗原语（遮罩 `z-[100]` + `catchMove` + `backdrop-blur-[8px]` 与内容卡片分离为**兄弟节点**，彻底解决 WeApp 吞内部 `ScrollView` 手势；H5 端引用计数锁定 `document.body` 滚动；支持 `position?: 'center' | 'top'` 适配软键盘避让；关闭按钮 `44×44px` 外扩热区；卡片采用纯透明度 `.modal-fade-in` 避免原生表单错位）。
-5. `FloatingTabBar`：常驻保活 3-Tab 壳（`pages/home/index.tsx` 通过 `display: block/none` 切换首页 / `LaunchTabView` / `StatsTabView`）内的高透 iOS 26 Crystal Clear 液态玻璃悬浮药丸 Dock，点击零重载、零闪烁，并按 Tab 自动保存/恢复各自滚动高度；配备四段渐隐 `.sticky-bottom-fade` 护裙。
-6. `SkeletonCard` & `ErrorBoundary`：GPU 合成微光扫过骨架屏原语（覆盖首页/战绩 SWR 与 `lobby`/`match`/`aa-calc` 路由直达态）；根级 `ErrorBoundary` 兜底渲染异常并提供「重试加载 / 返回首页」恢复操作。
-7. `SectionHeader`：极简 iOS 分组头（`px-4` 对齐卡片左缘，无装饰竖杠），左侧清晰标题 + 右侧轻量操作。
-8. `SegmentTabs` & `ToggleSwitch`：1:1 iOS 玻璃态分段控制器（`sm`/`md`，320px 下自适应不溢出）与开关（50×30px），平滑弹簧位移。
-9. `SafeNavBar`、`StickyActionBar` & `.ios-glass-subbar` / `.input-shell`：顶底饱和液态毛玻璃悬浮栏（`44×44px` 返回热区、320px 自动收紧标题、真机移动 H5 轻量顶栏、低端安卓 `.no-glass-fallback` 实底降级）；吸顶副栏用 `.ios-glass-subbar` 消除双层玻璃接缝；输入框统一 `.input-shell` 翡翠聚焦微光与 `placeholderStyle`。
-10. `SyncStatusBadge`：`synced` / `local` 正常态收敛为无边框「6px 圆点 + 11px 轻灰文案」，仅在 `syncing` / `error` 时展开边框胶囊。
+motion:
+  press-ms: 120ms
+  control-ms: 220ms
+  panel-ms: 300ms
+  progress-ms: 420ms
+  ease-decel: "cubic-bezier(0.22, 1, 0.36, 1)"
+  ease-spring: "cubic-bezier(0.32, 1.25, 0.56, 1)"
+  ease-dock: "cubic-bezier(0.26, 1.16, 0.36, 1)"
+  ease-bump: "cubic-bezier(0.34, 1.56, 0.64, 1)"
+---
 
-## 5. 微信小程序 / Taro 4 渲染与样式铁律
-1. **`<Text>` 禁止直接设高/行高/flex**：微信小程序原生 `<text>` 为行内节点，写 `h-[..]` / `leading-[..]` / `flex` 会导致文字贴顶不居中；必须由外层 `<View className="... flex items-center justify-center">` 居中包裹 `<Text className="leading-none">`（`arch-check` Rule F 拦截）。
-2. **`app.css` 严禁包含 `@media (prefers-reduced-motion: reduce)`、`@supports` 与 H5 `taro-*-core` 选择器**：Tailwind v3 会将伪类 variant 输出到文件末尾，若 `app.css` 存在 `@media` / `@supports`，微信 WXSS 编译器 `wcsc` 可能丢弃其后规则；上述规则及 H5 路由零 `transform` 防 fixed 偏移规则均统一置于 `src/index.html`，`arch-check` Rule H 同步校验源码与 `dist/weapp/app-origin.wxss`。低端安卓 WeApp 端通过运行时检测挂接 `.no-glass-fallback` 实底类。
-3. **保留 `-webkit-backdrop-filter` 前缀**：`apps/taro-app/package.json` 必须维护 `browserslist` 覆盖 `iOS >= 12`，防止 `autoprefixer` 裁掉 `-webkit-backdrop-filter` 导致 iOS < 18 微信 WKWebView 毛玻璃失效。
-4. **禁用 `space-y-*` / `space-x-*`**：含 `<Input>` / `<Textarea>` 子节点的容器在微信端相邻选择器失效，全站统一 `flex flex-col gap-*`（`arch-check` Rule I 拦截）。
-5. **弹窗与原生滚动/输入约束**：`<ModalSheet>` 保持遮罩 `catchMove` 与内容卡片兄弟解耦 + `z-[100]` + 无持久 `transform`；`<ScrollView scrollY>` 设显式高度；横向 `<ScrollView scrollX enableFlex enhanced>` 内层加 `flex-shrink-0 w-max`；全站 `<Input>` / `<Textarea>` 统一传入 `placeholderStyle='color:#9CA3AF;font-weight:400;'`；可点击容器外层严禁使用 `pointer-events-none`。
-6. **战报长图与浅色统一**：`posterCanvas.ts` 遵守 Apple 瓷釉浅色高定（`#F3F4F6` 画布 + `#FFFFFF` 丝缎白 Hero + 0/1–2/3 人阶梯与并列领奖台 + 空 `rows` 占位），WeApp 端支持隐藏 `<Canvas type="2d">` 兜底，iOS/微信 H5 引导长按保存；全站严禁黑底卡片、黑底胶囊、荧光绿开关与残留 Emoji。
+### 1. Visual Theme & Atmosphere（视觉气质与不言自明原则）
+- **定位**：明亮、克制、球馆强光可读的 Apple 瓷釉浅色高定运动工具。
+- **双层架构**：
+  - **内容层（Content Layer）**：纯净中性浅灰画布 + 实白瓷釉浮板，**严禁黑底/深灰卡片**。
+  - **悬浮导航层（Navigation Layer）**：iOS 26 Crystal Clear Liquid Glass（`blur(24px) saturate(215%)` + 镜面高光环）专属用于 `SafeNavBar`、`FloatingTabBar`、`StickyActionBar`；低端安卓 WeApp 端通过运行时 `.no-glass-fallback` 降级为乳白实底，绝不透字或变白框。
+- **不言自明（强制）**：严禁在顶栏副标题、卡片正文、角标中堆砌功能说明或营销口号；用层级、留白、图标色阶与即时反馈本身引导操作。
+
+### 2. Color Palette & Surface Ladder（4 层表面微阶梯与色彩克制）
+- **4 层浅色表面阶梯（靠微明度 + 0.5px 极细外轮廓分层，拒绝重黑边）**：
+  - `Surface 0`（画布底）：`#F3F4F6`（`court-bg`）
+  - `Surface 1`（内嵌输入 / 柔和次级块）：`#F1F2F5`（`court-soft`）
+  - `Surface 2`（标准瓷釉卡片）：`#FFFFFF`（`court-surface`）+ `0 0 0 0.5px rgba(17,19,21,0.045)` 微环
+  - `Surface 3`（焦点 Hero / 悬浮玻璃岛）：丝缎白渐变 `#FFFFFF → #FAFDFB` + 右上角极微翡翠光晕 `rgba(16,185,107,0.085)`
+- **主色克制原则**：翡翠绿（`brand-500/600`）仅用于主行动按钮、选中态、呼吸状态点、焦点外环与关键正向胜率。
+- **主按钮渐变规范（已锁定）**：
+  - `primary` / `light`：`linear-gradient(180deg, #13BC6D 0%, #0A9F59 100%)` + `0 4px 12px rgba(10,159,89,0.20)`
+  - `emerald`：`linear-gradient(180deg, #10B96B 0%, #059669 100%)` + `0 4px 12px rgba(5,150,105,0.22)`
+  - 按压态通过 `scale(0.97)` + `opacity: 0.86` 提供触感反馈，禁止夸张发光阴影。
+- **语义色收敛**：统一警示/删除红为 `#E11D48`（底色 `#FFF1F2`，禁用 `#DC2626`、`#FF3B30`）；中性灰图标统一用 `#6B7280` 或 `#9CA3AF`（禁用 `#64748B`）。
+
+### 3. Typography Rules（6 档字阶、行高字距与可读下限）
+- **字体栈**：`-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'PingFang SC', 'Helvetica Neue', sans-serif`。
+- **数字规范**：比分、胜率、场次、金额、倒计时、榜单排名统一开启 `tabular-nums`。
+- **统一文案单位**：`X片场地` / `X分制` / `X轮` / 单场 `X局` / 整场 `X场` / 金额 `¥XX.XX` / `X 连胜`・`X 连败`。
+
+| 层级 | 字号 / 字重 | 行高 | 字距 | 适用场景 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Display** | `34px–40px` / `900` | `1.05` | `-0.03em` | 录分大比分、AA 总金额、个人核心胜率 |
+| **Hero Title** | `20px–22px` / `700` | `1.18` | `-0.02em` | 首页主球局标题、空态标题、结算主标题 |
+| **Nav / Modal Title** | `17px` / `700` | `1.24` | `-0.015em` | 顶栏标题、`ModalSheet` 标题、卡片一级标题 |
+| **Body / Control** | `15px` / `500–600` | `1.45` | `-0.01em` | 主按钮、表单输入、主要列表行 |
+| **Sub / Meta** | `13px` / `400–500` | `1.45` | `0` | 次级按钮、辅助说明、卡片次行元数据 |
+| **Caption / Badge** | `12px` / `500–600` | `1.25` | `0.01em` | 时间戳、状态胶囊、筛选标签（**常规下限**） |
+
+- **最小字号硬底线**：**禁止新增 `text-[9px]`**；常规业务文本下限 **`12px`**；仅底部 Dock 标签、领奖台角标等极窄徽章允许 `10px–11px` 且须配高对比色。
+- **接近性原则（Proximity）**：标题距上方区块明显大于距下方正文（如 `mt-5` / `mb-2`），组内信息间距（`4–6px`）必须显著小于组间间距（`16–24px`）。
+
+### 4. Layout Principles & Anti-Divider（4px 基准网格与留白分组）
+- **基准视口**：常规验收 `393×852`（iPhone 16）与 `430×932`（Pro Max），向下兼容 `360×800` 与 `320×568`（零横向溢出、零按钮截断、零胶囊折行）。
+- **4px 基准网格**：所有 `padding` / `gap` / `margin` 优先取 `4 / 8 / 12 / 16 / 20 / 24 / 32px`。
+- **反分割线规则（Anti-AI-Slop）**：严禁习惯性给每行列表都塞 `border-b` 或 `h-px`；优先通过 `gap-*` 留白与 `Surface 1/2` 轻底差分组，仅在强表格对比或吸顶副栏底缘保留 `0.5px` 极细分割线。
+- **间距实现**：容器纵向/横向间距统一使用 `flex flex-col gap-*` / `flex gap-*`，严禁使用微信小程序失效的 `space-y-*` / `space-x-*`。
+
+### 5. Motion & Tactile Physics（4 档特调动效，拒绝统一 `ease-out`）
+- **静止零开销（Free at rest）**：非交互/非加载状态下禁止常驻背景动画循环（仅直播进行中 `live-dot` 呼吸点与骨架扫光例外）。
+- **4 档标准时长与物理曲线**：
+  1. **按压微弹（Press）**：`120ms` `cubic-bezier(0.22, 1, 0.36, 1)` → `.app-btn` `scale(0.97)`、`.tap-card` `scale(0.985)`、`.tap-pill` `scale(0.94)`。
+  2. **控件切换（Control）**：`220–260ms` `cubic-bezier(0.32, 1.25, 0.56, 1)` → `ToggleSwitch`、`SegmentTabs` 轻过冲弹簧位移；`score-bump` `220ms` 轻微弹性放大。
+  3. **浮层与面板（Panel）**：`220–300ms` `cubic-bezier(0.22, 1, 0.36, 1)` → `sheet-up` / `tab-slide-*` / `podium-rise-*`；**特例**：含原生输入的 `<ModalSheet>` 强制纯透明度 `.modal-fade-in`（`180ms`），规避 WeApp `transform` 导致输入光标错位。
+  4. **Dock 透镜与进度（Hero）**：`380–420ms` `cubic-bezier(0.26, 1.16, 0.36, 1)` → `liquid-lens-track` 与 `hero-progress-fill`。
+- **7 档非线性滚动渐隐**：`.sticky-bottom-fade` 采用 7 档非线性 Alpha 阶梯（`0%→0 / 16%→0.08 / 32%→0.22 / 48%→0.44 / 64%→0.68 / 82%→0.88 / 100%→0.99`），消除高分屏切断感。
+- **拖拽防误触**：若未来引入横向手势/拖拽排序，位移 `< 4px` 视为点击，超过再激活拖拽态。
+- **无障碍降级**：`prefers-reduced-motion` 规则统一放在 `src/index.html`（禁止放入 `app.css`）。
+
+### 6. Component Primitives（原语规格与触控热区）
+- **触控热区标准**：主 CTA 高度 `>= 44px`；返回、关闭、删除、交互态 `GenderBadge` 视觉保持轻盈，但外层透明扩展热区须达 **`44×44px`**（Android 宽裕场景目标 `48px`）。
+- 核心原语（复用 `src/components/ui/index.tsx` & `FloatingTabBar.tsx`）：
+  - `AppButton`：纯 `<View>` + `<Text>`，Pill 圆角，`sm: 40px` / `md: 46px` / `lg: 52px`，内置 `loading` 与 `disabled` 态。
+  - `SurfaceCard`：`default` / `hero` / `hero-dark`（丝缎白玉光，禁黑底）/ `elevated` / `tinted`。
+  - `PillTag`：全站唯一交互胶囊（外层 `<View>` 居中包裹 `<Text className="leading-none whitespace-nowrap">`，`sm: 28px` / `md: 34px`）。
+  - `ModalSheet`：遮罩 `catchMove` 与内容卡片兄弟解耦 + `z-[100]` + `position='center'|'top'` + H5 引用计数锁滚。
+  - `SegmentTabs` / `ToggleSwitch` / `SyncStatusBadge` / `SkeletonCard` / `ErrorBoundary` / `SafeNavBar` / `StickyActionBar`。
+- **全矢量图标**：统一 `lucide-react-taro@1.5.2`（`strokeWidth={1.75~2.15}`），禁用旧 PNG、Unicode `♂`/`♀` 与残留 Emoji。
+
+### 7. Do's and Don'ts（去 AI 味 Anti-Slop 清单 + WeApp 红线）
+**Do（推荐）**：
+- 通过 `src/theme/tokens.ts` 引用图标 `color`、`placeholderStyle` 与 Canvas 色值。
+- 优先使用 `gap` 与留白分组；用 `tabular-nums` 对齐所有数字列。
+- 长列表/战报 `<ScrollView scrollY>` 设显式高度，横向 `<ScrollView scrollX enableFlex enhanced>` 内层加 `flex-shrink-0 w-max`。
+- `<Input>` / `<Textarea>` 统一传入 `placeholderStyle`（引用 `PLACEHOLDER_STYLE`）。
+
+**Don't（严禁）**：
+- 严禁黑底/深灰卡片、黑底胶囊、荧光绿开关、无意义重阴影或重黑边框。
+- 严禁“卡片套三层卡片”、“每行都画分割线”、“顶栏/卡片堆废话副标题”。
+- 严禁新增 `text-[9px]` 或在 `pages/` 散写未登记的魔法 Hex。
+- **WeApp 编译与运行时红线（`arch-check` Rules A–K 拦截）**：
+  - `<Text>` 禁止直接设 `h-[..]` / `h-*` / `leading-[..]` / `leading-*` / `flex`（Rule F）。
+  - `app.css` 严禁包含 `@media (prefers-reduced-motion: reduce)`、`@supports` 或 `taro-*-core` 选择器（Rule H，全迁入 `src/index.html`）。
+  - 禁用 `space-y-*` / `space-x-*`（Rule I）。
+  - 禁用 `getSystemInfoSync`（Rule J）。
+  - `project.config.json` 保持 `"es6": false, "enhance": false`（Rule G）。
+  - `package.json` 保持 `browserslist` 覆盖 `iOS >= 12` 保留 `-webkit-backdrop-filter`。
+  - `pages/match/index.tsx` 录分卡片保持 `<CustomWrapper>` 性能隔离（Rule E）。
+
+### 8. Responsive & Narrow-Screen Rules（极端窄屏契约）
+- `320×568`：`SafeNavBar` 自动收紧标题字号；`launch` 预设胶囊与「更多设置」零重叠；`aa-calc` 大额 `¥99999.99` 动态降字号；双按钮行防截断。
+- `360×800`：`home` 筛选条单行零吞字，列表卡片次行全宽+右对齐时间。
+- `393×852` / `430×932`：`launch` 展开「更多设置」后主 CTA 仍一屏完整可见；底部留出悬浮 Dock / `StickyActionBar` 安全区避让。
+
+### 9. Agent Prompt & 10-Second Visual Self-Check Guide
+每次 AI 修改 UI 页面或组件前，先核对本文件；提交前逐项自检：
+1. **无废话**：是否新增了可用图标/布局/留白替代的解释文字？
+2. **表面干净**：是否只有 4 层浅色阶梯、无黑底卡片、无冗余分割线？
+3. **Token 一致**：新增色值是否来自 `tailwind.config.js` / `src/theme/tokens.ts`？主按钮是否保留翡翠微渐变？
+4. **字号合规**：是否无新增 `text-[9px]`、常规元数据 `>= 12px`、数字全开 `tabular-nums`？
+5. **触控与窄屏**：小按钮可点区是否 `>= 44×44px`？`320/360/393/430` 是否 0 溢出？
+6. **动效与静止开销**：是否复用 4 档曲线？`ModalSheet` 内含输入是否保持纯透明度入场？
+7. **门禁验证**：日常迭代跑 `node scripts/visual-audit.mjs --url http://127.0.0.1:10086`；封板跑 `pnpm build:h5 && pnpm build:weapp && pnpm verify`。

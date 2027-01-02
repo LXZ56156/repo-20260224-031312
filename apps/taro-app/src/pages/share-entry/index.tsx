@@ -22,6 +22,7 @@ import {
 } from '@/platform/cloud';
 import { profileStore, useUserProfile } from '@/store/profileStore';
 import { tournamentStore, type ActiveTournamentState } from '@/store/tournamentStore';
+import { COLORS, PLACEHOLDER_STYLE } from '../../theme/tokens';
 
 type SharePlayerWithAvatar = ActiveTournamentState['players'][number] & {
   avatar?: string;
@@ -328,7 +329,7 @@ export default function ShareEntryPage() {
         ) : errorText || !detail ? (
           <SurfaceCard variant='hero-dark' className='p-6 flex flex-col items-center text-center gap-4'>
             <View className='w-14 h-14 rounded-[18px] bg-brand-50 border border-brand-200/70 flex items-center justify-center'>
-              <RefreshCw size={24} color='#059669' strokeWidth={1.9} />
+              <RefreshCw size={24} color={COLORS.brand[600]} strokeWidth={1.9} />
             </View>
             <View className='flex flex-col gap-1.5'>
               <Text className='block text-[18px] font-bold text-court-ink'>
@@ -357,7 +358,7 @@ export default function ShareEntryPage() {
           <SurfaceCard variant='hero-dark' className='p-5 flex flex-col gap-5 reveal'>
             <View className='flex items-center justify-between gap-2'>
               <PillTag size='sm' tone='brand'>
-                <Trophy size={12} color='#059669' strokeWidth={2} />
+                <Trophy size={12} color={COLORS.brand[600]} strokeWidth={2} />
                 <Text className='text-[12px] font-semibold text-brand-700 leading-none whitespace-nowrap'>
                   {detail.modeLabel}
                 </Text>
@@ -373,13 +374,13 @@ export default function ShareEntryPage() {
               </Text>
               <View className='flex items-center gap-4 text-court-muted'>
                 <View className='flex items-center gap-1.5'>
-                  <Users size={14} color='#6B7280' strokeWidth={1.85} />
+                  <Users size={14} color={COLORS.court.muted} strokeWidth={1.85} />
                   <Text className='text-[13px] text-court-muted tabular-nums'>
                     已报名 {detail.players.length} 人
                   </Text>
                 </View>
                 <View className='flex items-center gap-1.5'>
-                  <MapPin size={14} color='#6B7280' strokeWidth={1.85} />
+                  <MapPin size={14} color={COLORS.court.muted} strokeWidth={1.85} />
                   <Text className='text-[13px] text-court-muted tabular-nums'>
                     {`${detail.courtCount}片场地 · ${detail.pointsPerGame}分制`}
                   </Text>
@@ -393,7 +394,7 @@ export default function ShareEntryPage() {
                   <Text className='block text-[12px] font-semibold text-court-muted'>
                     已报名球友
                   </Text>
-                  <Text className='block text-[11px] font-semibold text-court-muted tabular-nums'>
+                  <Text className='block text-[12px] font-semibold text-court-muted tabular-nums'>
                     {detail.players.length} 人
                   </Text>
                 </View>
@@ -452,7 +453,7 @@ export default function ShareEntryPage() {
                     >
                       红队 · A 队
                     </Text>
-                    <Text className='text-[11px] text-court-muted tabular-nums'>
+                    <Text className='text-[12px] text-court-muted tabular-nums'>
                       当前 {detail.players.filter((p) => p.squad !== 'B').length} 人
                     </Text>
                   </View>
@@ -471,7 +472,7 @@ export default function ShareEntryPage() {
                     >
                       蓝队 · B 队
                     </Text>
-                    <Text className='text-[11px] text-court-muted tabular-nums'>
+                    <Text className='text-[12px] text-court-muted tabular-nums'>
                       当前 {detail.players.filter((p) => p.squad === 'B').length} 人
                     </Text>
                   </View>
@@ -510,7 +511,7 @@ export default function ShareEntryPage() {
                       if (quickNickError) setQuickNickError('');
                     }}
                     placeholder='输入你的球场昵称'
-                    placeholderStyle='color:#9CA3AF;font-weight:400;'
+                    placeholderStyle={PLACEHOLDER_STYLE}
                     className='w-full h-full text-[14px] text-court-ink'
                   />
                 </View>

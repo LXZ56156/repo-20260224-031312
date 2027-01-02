@@ -4,6 +4,14 @@ import type {
   PosterRowEntry,
   TournamentPosterData
 } from '@/core/posterModel';
+import { COLORS } from '../theme/tokens';
+
+/** Canvas 战报专用辅助色（不在全局 COLORS Token 内，保持与既有出图视觉一致） */
+const POSTER_ACCENTS = {
+  podiumBronze: '#B45309',
+  genderMaleDot: '#0EA5E9',
+  genderFemaleDot: '#F43F5E'
+} as const;
 
 export interface PosterRenderOptions {
   fallbackCanvasId?: string;
@@ -128,7 +136,7 @@ function drawElevatedCard(
   w: number,
   h: number,
   r: number,
-  strokeColor = '#E5E7EB',
+  strokeColor: string = COLORS.court.line,
   lineWidth = 1.5
 ): void {
   ctx.save();
@@ -137,7 +145,7 @@ function drawElevatedCard(
   ctx.shadowOffsetX = 0;
   ctx.shadowOffsetY = 6;
   drawRoundedRect(ctx, x, y, w, h, r);
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = COLORS.court.surface;
   ctx.fill();
   ctx.restore();
 
@@ -184,7 +192,7 @@ function drawPosterToContext(
   const fontSans = '"PingFang SC", "Microsoft YaHei", sans-serif';
 
   // Apple 瓷釉浅色底板
-  ctx.fillStyle = '#F3F4F6';
+  ctx.fillStyle = COLORS.court.bg;
   ctx.fillRect(0, 0, width, height);
 
   // 顶部 Hero 丝缎白卡片 + 右上角极微晨雾翡翠径向光晕
@@ -192,7 +200,7 @@ function drawPosterToContext(
   const heroY = 36;
   const heroW = width - 72;
   const heroH = 192;
-  drawElevatedCard(ctx, heroX, heroY, heroW, heroH, 28, '#E5E7EB', 1.5);
+  drawElevatedCard(ctx, heroX, heroY, heroW, heroH, 28, COLORS.court.line, 1.5);
 
   ctx.save();
   drawRoundedRect(ctx, heroX, heroY, heroW, heroH, 28);
@@ -214,20 +222,20 @@ function drawPosterToContext(
   // 顶部翡翠焦点徽章
   ctx.beginPath();
   ctx.arc(heroX + 36, heroY + 46, 5.5, 0, Math.PI * 2);
-  ctx.fillStyle = '#10B96B';
+  ctx.fillStyle = COLORS.brand[500];
   ctx.fill();
 
-  ctx.fillStyle = '#10B96B';
+  ctx.fillStyle = COLORS.brand[500];
   ctx.font = `700 22px ${fontSans}`;
   ctx.fillText('羽球双打战报', heroX + 52, heroY + 54);
 
   // 主标题
-  ctx.fillStyle = '#111315';
+  ctx.fillStyle = COLORS.court.ink;
   ctx.font = `800 36px ${fontSans}`;
   ctx.fillText(truncateText(ctx, data.title, heroW - 64), heroX + 32, heroY + 112);
 
   // 副标题与统计摘要（严格截断防止右侧溢出）
-  ctx.fillStyle = '#6B7280';
+  ctx.fillStyle = COLORS.court.muted;
   ctx.font = `500 23px ${fontSans}`;
   const metaLine = `${data.subtitle} · ${data.statsLine}`;
   ctx.fillText(truncateText(ctx, metaLine, heroW - 64), heroX + 32, heroY + 156);
@@ -236,8 +244,8 @@ function drawPosterToContext(
 
   // 可选小队对抗横幅
   if (data.squadBanner) {
-    drawElevatedCard(ctx, 36, cursorY, heroW, 60, 18, '#E5E7EB', 1.5);
-    ctx.fillStyle = '#111315';
+    drawElevatedCard(ctx, 36, cursorY, heroW, 60, 18, COLORS.court.line, 1.5);
+    ctx.fillStyle = COLORS.court.ink;
     ctx.font = `700 23px ${fontSans}`;
     ctx.textAlign = 'center';
     ctx.fillText(truncateText(ctx, data.squadBanner, heroW - 48), width / 2, cursorY + 38);
@@ -273,7 +281,7 @@ function drawPosterToContext(
         cardW,
         cardH,
         24,
-        isChampion ? 'rgba(16, 185, 107, 0.45)' : '#E5E7EB',
+        isChampion ? 'rgba(16, 185, 107, 0.45)' : COLORS.court.line,
         isChampion ? 2 : 1.5
       );
 
@@ -303,17 +311,21 @@ function drawPosterToContext(
       // 名次徽章（兼容并列名次 rankLabel）
       const badgeLabel = entry.badge || entry.rankLabel || `#${entry.rank}`;
       ctx.fillStyle =
-        entry.rank === 1 ? '#10B96B' : entry.rank === 2 ? '#6B7280' : '#B45309';
+        entry.rank === 1
+          ? COLORS.brand[500]
+          : entry.rank === 2
+          ? COLORS.court.muted
+          : POSTER_ACCENTS.podiumBronze;
       ctx.font = `700 22px ${fontSans}`;
       ctx.fillText(truncateText(ctx, badgeLabel, cardW - 24), cx, y + 46);
 
       // 选手名称
-      ctx.fillStyle = '#111315';
+      ctx.fillStyle = COLORS.court.ink;
       ctx.font = `800 ${isChampion ? 30 : 28}px ${fontSans}`;
       ctx.fillText(truncateText(ctx, entry.name, cardW - 26), cx, y + (isCenterLift ? 104 : 96));
 
       // 战绩与净胜分
-      ctx.fillStyle = '#6B7280';
+      ctx.fillStyle = COLORS.court.muted;
       ctx.font = `600 21px ${fontSans}`;
       ctx.fillText(
         truncateText(ctx, `${entry.recordLabel} (${entry.diffLabel})`, cardW - 22),
@@ -330,9 +342,9 @@ function drawPosterToContext(
   const omittedCount = Math.max(0, data.omittedCount || 0);
   const totalPlayers = data.totalPlayers || data.rows.length;
   const { tableH } = computePosterDimensions(data);
-  drawElevatedCard(ctx, 36, cursorY, heroW, tableH, 26, '#E5E7EB', 1.5);
+  drawElevatedCard(ctx, 36, cursorY, heroW, tableH, 26, COLORS.court.line, 1.5);
 
-  ctx.fillStyle = '#6B7280';
+  ctx.fillStyle = COLORS.court.muted;
   ctx.font = `700 22px ${fontSans}`;
   ctx.fillText('排名', 68, cursorY + 48);
   ctx.fillText('球友', 162, cursorY + 48);
@@ -341,7 +353,7 @@ function drawPosterToContext(
   ctx.fillText('净胜分', 682, cursorY + 48);
   ctx.textAlign = 'left';
 
-  ctx.strokeStyle = '#F3F4F6';
+  ctx.strokeStyle = COLORS.court.bg;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(64, cursorY + 66);
@@ -349,7 +361,7 @@ function drawPosterToContext(
   ctx.stroke();
 
   if (data.rows.length === 0) {
-    ctx.fillStyle = '#9CA3AF';
+    ctx.fillStyle = COLORS.court.placeholder;
     ctx.font = `600 24px ${fontSans}`;
     ctx.textAlign = 'center';
     ctx.fillText('暂无完赛排名数据', width / 2, cursorY + 124);
@@ -358,7 +370,7 @@ function drawPosterToContext(
     (data.rows as ExtendedRowEntry[]).forEach((row, idx) => {
       const ry = cursorY + 114 + idx * 64;
       if (idx > 0) {
-        ctx.strokeStyle = '#F3F4F6';
+        ctx.strokeStyle = COLORS.court.bg;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.moveTo(64, ry - 42);
@@ -367,7 +379,12 @@ function drawPosterToContext(
       }
 
       const rankText = row.rankLabel || `#${row.rank}`;
-      ctx.fillStyle = row.rank === 1 ? '#10B96B' : row.rank <= 3 ? '#D97706' : '#6B7280';
+      ctx.fillStyle =
+        row.rank === 1
+          ? COLORS.brand[500]
+          : row.rank <= 3
+          ? COLORS.accent.gold
+          : COLORS.court.muted;
       ctx.font = `800 ${rankText.length > 3 ? 21 : 24}px ${fontSans}`;
       ctx.fillText(truncateText(ctx, rankText, 86), 68, ry);
 
@@ -375,19 +392,23 @@ function drawPosterToContext(
       ctx.beginPath();
       ctx.arc(170, ry - 8, 6.5, 0, Math.PI * 2);
       ctx.fillStyle =
-        row.gender === 'male' ? '#0EA5E9' : row.gender === 'female' ? '#F43F5E' : '#9CA3AF';
+        row.gender === 'male'
+          ? POSTER_ACCENTS.genderMaleDot
+          : row.gender === 'female'
+          ? POSTER_ACCENTS.genderFemaleDot
+          : COLORS.court.placeholder;
       ctx.fill();
 
-      ctx.fillStyle = '#111315';
+      ctx.fillStyle = COLORS.court.ink;
       ctx.font = `700 25px ${fontSans}`;
       ctx.fillText(truncateText(ctx, row.name, 264), 190, ry);
 
       ctx.textAlign = 'right';
-      ctx.fillStyle = '#111315';
+      ctx.fillStyle = COLORS.court.ink;
       ctx.font = `700 24px ${fontSans}`;
       ctx.fillText(row.recordLabel, 546, ry);
 
-      ctx.fillStyle = row.positive ? '#10B96B' : '#E11D48';
+      ctx.fillStyle = row.positive ? COLORS.brand[500] : COLORS.accent.rose;
       ctx.font = `800 24px ${fontSans}`;
       ctx.fillText(row.diffLabel, 682, ry);
       ctx.textAlign = 'left';
@@ -395,14 +416,14 @@ function drawPosterToContext(
 
     if (omittedCount > 0) {
       const noteY = cursorY + 74 + data.rows.length * 64 + 34;
-      ctx.strokeStyle = '#F3F4F6';
+      ctx.strokeStyle = COLORS.court.bg;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(64, noteY - 34);
       ctx.lineTo(686, noteY - 34);
       ctx.stroke();
 
-      ctx.fillStyle = '#6B7280';
+      ctx.fillStyle = COLORS.court.muted;
       ctx.font = `600 22px ${fontSans}`;
       ctx.textAlign = 'center';
       ctx.fillText(`...等共 ${totalPlayers} 位球友参赛`, width / 2, noteY);
@@ -411,7 +432,7 @@ function drawPosterToContext(
   }
 
   // 页脚
-  ctx.fillStyle = '#6B7280';
+  ctx.fillStyle = COLORS.court.muted;
   ctx.font = `600 22px ${fontSans}`;
   ctx.textAlign = 'center';
   ctx.fillText(truncateText(ctx, data.footerNote, width - 96), width / 2, height - 38);

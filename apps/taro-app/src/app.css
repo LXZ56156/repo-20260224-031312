@@ -151,7 +151,7 @@ body::-webkit-scrollbar {
   background-color: #F1F2F5;
   border: 1px solid rgba(17, 19, 21, 0.06);
   border-radius: 14px;
-  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+  transition: border-color 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 120ms cubic-bezier(0.22, 1, 0.36, 1), background-color 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .input-shell:focus-within {
@@ -178,13 +178,16 @@ body::-webkit-scrollbar {
     0 2px 6px rgba(17, 19, 21, 0.04);
 }
 
-/* 底部悬浮操作区下方防露字画布渐隐护裙（丝滑四段衰减，零生硬裁切感） */
+/* 底部悬浮操作区下方防露字画布渐隐护裙（7 档非线性 Alpha 阶梯，消除高分屏切断感） */
 .sticky-bottom-fade {
   background: linear-gradient(
     180deg,
     rgba(243, 244, 246, 0) 0%,
-    rgba(243, 244, 246, 0.45) 26%,
-    rgba(243, 244, 246, 0.88) 62%,
+    rgba(243, 244, 246, 0.08) 16%,
+    rgba(243, 244, 246, 0.22) 32%,
+    rgba(243, 244, 246, 0.44) 48%,
+    rgba(243, 244, 246, 0.68) 64%,
+    rgba(243, 244, 246, 0.88) 82%,
     rgba(243, 244, 246, 0.99) 100%
   );
 }
@@ -239,11 +242,11 @@ body::-webkit-scrollbar {
 }
 
 .tab-slide-right {
-  animation: tabSlideFromRight 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tabSlideFromRight 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .tab-slide-left {
-  animation: tabSlideFromLeft 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tabSlideFromLeft 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* 内容层卡片：纯净高定实白浮板 */
@@ -287,7 +290,7 @@ body::-webkit-scrollbar {
 
 .hero-progress-fill {
   background: linear-gradient(90deg, #10B96B 0%, #34D399 100%);
-  transition: width 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 420ms cubic-bezier(0.26, 1.16, 0.36, 1);
 }
 
 /* 领奖台金/银/铜徽章 */
@@ -310,7 +313,7 @@ body::-webkit-scrollbar {
 }
 
 /* ============================================================
-   Apple Pill 跨端按钮系统（实色纯粹高对比，告别油腻渐变）
+   Apple Pill 跨端按钮系统（翡翠双阶微渐变主行动 + 纯净中性辅钮）
    ============================================================ */
 .app-btn {
   margin: 0 !important;
@@ -330,7 +333,7 @@ body::-webkit-scrollbar {
   text-overflow: ellipsis;
   border-style: solid;
   border-width: 0;
-  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease, background-color 140ms ease;
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease, background-color 120ms ease;
 }
 
 .app-btn-block {
@@ -395,8 +398,8 @@ body::-webkit-scrollbar {
 }
 
 .app-btn-danger {
-  background: #FFF1F0 !important;
-  color: #FF3B30 !important;
+  background: #FFF1F2 !important;
+  color: #E11D48 !important;
 }
 
 .app-btn-disabled {
@@ -416,7 +419,7 @@ body::-webkit-scrollbar {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  transition: background-color 200ms ease;
+  transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .toggle-thumb {
@@ -425,7 +428,7 @@ body::-webkit-scrollbar {
   border-radius: 9999px;
   background-color: #FFFFFF;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16), 0 1px 2px rgba(0, 0, 0, 0.08);
-  transition: transform 220ms cubic-bezier(0.34, 1.4, 0.64, 1);
+  transition: transform 220ms cubic-bezier(0.32, 1.25, 0.56, 1);
   transform: translateX(0);
 }
 
@@ -464,7 +467,7 @@ body::-webkit-scrollbar {
 }
 
 .score-bump {
-  animation: scoreBump 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: scoreBump 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @keyframes livePulse {
@@ -512,7 +515,7 @@ body::-webkit-scrollbar {
 }
 
 .tap-card {
-  transition: transform 130ms cubic-bezier(0.22, 1, 0.36, 1), opacity 130ms ease;
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease;
 }
 
 .tap-card:active {
@@ -525,11 +528,11 @@ body::-webkit-scrollbar {
   box-shadow:
     0 1px 4px rgba(15, 23, 42, 0.08),
     0 0 0 0.5px rgba(15, 23, 42, 0.035) !important;
-  transition: transform 260ms cubic-bezier(0.32, 1.25, 0.56, 1);
+  transition: transform 220ms cubic-bezier(0.32, 1.25, 0.56, 1);
 }
 
 .tap-pill {
-  transition: transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 140ms ease, background-color 160ms ease;
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease, background-color 120ms ease;
 }
 
 .tap-pill:active {
@@ -549,15 +552,15 @@ body::-webkit-scrollbar {
 }
 
 .podium-rise-1 {
-  animation: podiumRise 280ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+  animation: podiumRise 300ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
 }
 
 .podium-rise-2 {
-  animation: podiumRise 280ms cubic-bezier(0.22, 1, 0.36, 1) 95ms both;
+  animation: podiumRise 300ms cubic-bezier(0.22, 1, 0.36, 1) 95ms both;
 }
 
 .podium-rise-3 {
-  animation: podiumRise 280ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
+  animation: podiumRise 300ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both;
 }
 
 @keyframes shimmerSweep {
@@ -655,7 +658,7 @@ body::-webkit-scrollbar {
 }
 
 .liquid-lens-morph {
-  animation: liquidDropStretch 400ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: liquidDropStretch 420ms cubic-bezier(0.26, 1.16, 0.36, 1);
 }
 
 @keyframes liquidDropStretch {
@@ -717,7 +720,7 @@ body::-webkit-scrollbar {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 300ms cubic-bezier(0.26, 1.18, 0.36, 1);
+  transition: transform 300ms cubic-bezier(0.26, 1.16, 0.36, 1);
 }
 
 .liquid-dock-icon-active {
