@@ -27,10 +27,12 @@ src/
 │   ├── clipboard.ts        # 跨端复制（H5 Clipboard API + iOS Safari setSelectionRange 降级）+ 微信隐私 104 拒签引导
 │   ├── windowMetrics.ts    # 统一安全窗口/胶囊尺寸（仅用 getWindowInfo/getDeviceInfo，零 getSystemInfoSync，区分真机 H5 与低端安卓）
 │   └── posterCanvas.ts     # 双端离屏 750px Apple 瓷釉战报长图（WeApp 隐藏 2D Canvas 兜底 + iOS/微信 H5 长按提示 + 相册 openSetting）
+├── theme/          # 零 @tarojs/taro 单源视觉 Token（与 tailwind.config.js 及 DESIGN_SYSTEM.md 一一对应）
+│   └── tokens.ts           # COLORS 色板常量与 PLACEHOLDER_STYLE 统一占位样式
 ├── components/     # 跨端共享组件
 │   ├── ui/                 # Design System 原语库（纯 View AppButton、PillTag、兄弟解耦 ModalSheet、Intl.Segmenter PlayerAvatar 等）
 │   ├── ErrorBoundary.tsx   # 根级与局部错误边界（Apple 瓷釉错态卡片 +「重试加载 / 返回首页」恢复操作）
-│   ├── FloatingTabBar.tsx  # 常驻保活 3-Tab 液态玻璃悬浮药丸 Dock（按 Tab 保存/恢复滚动高度 + switchSeqRef 防快切串台 + 四段底边护裙）
+│   ├── FloatingTabBar.tsx  # 常驻保活 3-Tab 液态玻璃悬浮药丸 Dock（按 Tab 保存/恢复滚动高度 + switchSeqRef 防快切串台 + 7 档底边渐隐护裙）
 │   ├── SafeNavBar.tsx      # 双端胶囊安全区导航栏（320px 标题防截断、真机 H5 轻量顶栏、44px 返回热区）
 │   ├── GenderBadge.tsx     # 性别徽章（纯几何圆点 + 文字双编码，交互态外扩 44px 触控热区）
 │   └── SyncStatusBadge.tsx # 乐观云同步状态指示（正常态极简圆点，异常态展开重试胶囊）
@@ -61,6 +63,7 @@ v7 前端直接复用根目录既有 CloudBase 云函数（环境 `cloud1-1ghmqj
 
 > **SWR 秒开缓存策略（非 H5 真机）**：`home`（`badminton_v7_home_cloud_cache_v1:<openid>`）与 `stats`（`badminton_v7_stats_history_cache_v1:<openid>`）严格按非空 `openid` 隔离读写（空 `openid` 不读写共享缓存，防止换号串号），冷启动 0ms 瞬出真实数据并后台静默刷新；「清理本地缓存」全量清扫 `home` / `stats` / `water` / `launch` 非核心缓存键，严格保留登录态、个人名片与进行中球局。
 
-## 3. 架构红线（由 `pnpm arch:check` Rules A-K 自动强制）
+## 3. 架构红线（由 `pnpm arch:check` Rules A–M 自动强制）
 1. **Rule A–E**：`src/core/*` 与 `src/store/*` 严禁 `@tarojs/taro`；全仓禁 `: any` / `as any` 与生产 `console.log`；路由跳转 100% 命中 `src/app.config.ts`；`pages/match` 保留 `<CustomWrapper>`。
 2. **Rule F–K**：`<Text>` 禁直接设高/行高/flex；`project.config.json` 必须 `es6: false, enhance: false`；`src/app.css` 与 `dist/weapp/app-origin.wxss` 严禁在 `@media (prefers-reduced-motion: reduce)` 后存在规则；禁 `space-y-*` / `space-x-*`；禁 `getSystemInfoSync`；全量注册页面必须开启 `enableShareAppMessage: true` 与 `enableShareTimeline: true`。
+3. **Rule L–M（UI 规范护栏）**：Rule L（error）拦截 `text-[9px]` 与废弃杂色 `#DC2626` / `#FF3B30` / `#64748B`；Rule M（warn）提示 `src/pages/`（排除 `.config.ts`）新增裸 6 位 Hex 字面量，引导引用 `src/theme/tokens.ts`。

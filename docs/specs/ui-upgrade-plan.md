@@ -1,7 +1,7 @@
 # 羽球轮转助手 v7 · UI 改造升级与规范制定完整方案
 
-> **状态**：方案定稿（**仅落文档，尚未改动任何源码**）  
-> **基准分支 / SHA**：`v7/taro4` @ `c8fcdb6`  
+> **状态**：**已实施并封板（commit `2650305`，已清全量缓存直推手机微信 `wxf6f4e0b09e293521`）**  
+> **基准 → 落地 SHA**：`v7/taro4` @ `c8fcdb6` → **`2650305`**  
 > **日期**：2027-01-02  
 > **已锁定决策**：
 > 1. **主按钮保留微垂直渐变**（`.app-btn-primary` / `.app-btn-emerald` 维持翡翠双阶渐变，不压扁为纯平实色；同步清理旧注释矛盾）。
@@ -361,6 +361,6 @@ export const PLACEHOLDER_STYLE = 'color:#9CA3AF;font-weight:400;';
    - Step A：将第 3 节草案正式落入 `docs/DESIGN_SYSTEM.md`，并落地 `src/theme/tokens.ts` + `tailwind.config.js` + `app.css`。
    - Step B：按 **P0 → P1 → P2** 分批改造页面，每批完成立即对 `pnpm dev:h5` 执行 `node scripts/visual-audit.mjs --url http://127.0.0.1:10086` + 多模态审图。
    - Step C：全量完成后执行 `pnpm build:h5 && pnpm build:weapp && pnpm verify`（含 `arch:check`、`typecheck`、`vitest`、`e2e:smoke`、`visual:audit`），更新基线（如需）并在微信开发者工具清全量缓存后抽检真渲染实拍。
-2. **未完成 / 风险说明**：
-   - 本轮仅创建本文档，**未改动** `docs/DESIGN_SYSTEM.md`、`src/*`、`tailwind.config.js` 或 `scripts/*`；
-   - 后续删除 `accent.lime` 与升级 `.sticky-bottom-fade` 后，需多模态复审所有含底部悬浮条的页面（特别是浅色卡片滚到底部边缘处）与 `320×568` / `360×800` 极端视口。
+2. **实施与验收结论（2027-01-02，`2650305`）**：
+   - **已完成**：Step A（`docs/DESIGN_SYSTEM.md` 9 段式、`src/theme/tokens.ts`、`tailwind.config.js` 移除 `accent.lime`、`app.css` 7 档 `.sticky-bottom-fade` 与 4 档动效）、Step B（5 路并行完成 9 页 + `posterCanvas.ts` + 公共组件改造，全站 `text-[9px]` 与废弃杂色清零，`pages/**/*.tsx` & `components/**/*.tsx` 裸 Hex 0 残留）、Step C（`arch-check.mjs` 新增 Rule L/M，`pnpm verify` 7/7 全绿、11/11 极端窄屏 `overflowPx=0`、`visual:baseline` 锁定 `diff=0%`，已直推手机微信预览）。
+   - **待人工点检**：在手机微信预览版完成真机点检（去分割线留白、7 档渐隐护裙、极窄角标与 `aa-calc` 快填区）及微信公众平台隐私指引确认。

@@ -19,7 +19,7 @@ node scripts/e2e-smoke.mjs --url http://127.0.0.1:10086
 
 ## 2. 三层硬门禁标准
 1. **第 1 层 · 机器硬门禁（`npm run verify` 7 步全量校验必须 0 错误退出）**
-   - `arch:check`（Rules A–K）：0 `@tarojs/taro` 泄漏、0 `any`、0 生产 `console.log`、0 死路由、0 Rule F `<Text>` 违规、`es6:false/enhance:false`、0 `@media` 后置规则、0 `space-y-*`、0 `getSystemInfoSync`、全量注册页 100% 分享配置。
+   - `arch:check`（Rules A–M）：0 `@tarojs/taro` 泄漏、0 `any`、0 生产 `console.log`、0 死路由、0 Rule F `<Text>` 违规、`es6:false/enhance:false`、0 `@media` 后置规则、0 `space-y-*`、0 `getSystemInfoSync`、全量注册页 100% 分享配置、0 `text-[9px]` 与废弃杂色（Rule L，error），并检查 `src/pages/` 裸 Hex 收敛至 `tokens.ts`（Rule M，warn）。
    - `typecheck` + `test`：TypeScript 0 报错 + Vitest 全量通过（18 文件 **111/111** 用例，含旧路由兜底、分享安全兜底、历史云文档归一化、轮空/满场/小队失衡/固搭奇数评估、8 人 2 场混双与超 7 轮寻优、整数权重分币守恒与免单排除、打水同名区分与有效笔数、宿敌/险胜/本人排除统计、接龙噪声过滤与括号感知切分、并列/空局战报模型、固搭互换、24 人 4 场地压力与 v6 历史全量迁移测试）。
    - `build:h5` + `build:weapp`：双端生产构建串联执行，彻底杜绝拿过期产物跑出假绿（支持 `--skip-build` 跳过）。
    - `test:e2e`：Playwright **10 步**全链路交互（iPhone 16 `393×852`, DPR 3，含 3-Tab 保活切换与 `share-entry` 防 404），0 `pageerror` / `console.error`。

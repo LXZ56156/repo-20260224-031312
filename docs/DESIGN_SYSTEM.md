@@ -139,7 +139,7 @@ motion:
 - 严禁黑底/深灰卡片、黑底胶囊、荧光绿开关、无意义重阴影或重黑边框。
 - 严禁“卡片套三层卡片”、“每行都画分割线”、“顶栏/卡片堆废话副标题”。
 - 严禁新增 `text-[9px]` 或在 `pages/` 散写未登记的魔法 Hex。
-- **WeApp 编译与运行时红线（`arch-check` Rules A–K 拦截）**：
+- **WeApp 编译与运行时红线（`arch-check` Rules A–M 拦截）**：
   - `<Text>` 禁止直接设 `h-[..]` / `h-*` / `leading-[..]` / `leading-*` / `flex`（Rule F）。
   - `app.css` 严禁包含 `@media (prefers-reduced-motion: reduce)`、`@supports` 或 `taro-*-core` 选择器（Rule H，全迁入 `src/index.html`）。
   - 禁用 `space-y-*` / `space-x-*`（Rule I）。
@@ -147,6 +147,7 @@ motion:
   - `project.config.json` 保持 `"es6": false, "enhance": false`（Rule G）。
   - `package.json` 保持 `browserslist` 覆盖 `iOS >= 12` 保留 `-webkit-backdrop-filter`。
   - `pages/match/index.tsx` 录分卡片保持 `<CustomWrapper>` 性能隔离（Rule E）。
+  - 禁用 `text-[9px]` 与废弃杂色 `#DC2626` / `#FF3B30` / `#64748B`（Rule L，error）；`src/pages/`（排除 `.config.ts`）裸 Hex 告警引导收敛至 `tokens.ts`（Rule M，warn）。
 
 ### 8. Responsive & Narrow-Screen Rules（极端窄屏契约）
 - `320×568`：`SafeNavBar` 自动收紧标题字号；`launch` 预设胶囊与「更多设置」零重叠；`aa-calc` 大额 `¥99999.99` 动态降字号；双按钮行防截断。
