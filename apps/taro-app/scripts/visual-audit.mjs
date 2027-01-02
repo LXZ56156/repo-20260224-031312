@@ -75,8 +75,9 @@ const ROUTES = [
     height: 852,
     clickSteps: ['小队对抗', '创建球局']
   },
-  { name: 'match-score-390', group: '3. 现场赛程与录分', label: '现场录分 · 记分牌 (iPhone 16 · 393px)', hash: '#/pages/match/index', width: 393, height: 852 },
-  { name: 'match-score-430', group: '3. 现场赛程与录分', label: '现场录分 · iPhone 16 Pro Max (430px)', hash: '#/pages/match/index', width: 430, height: 932 },
+  { name: 'match-score-390', group: '3. 现场赛程与录分', label: '现场赛程 · 自动定位 (iPhone 16 · 393px)', hash: '#/pages/match/index', width: 393, height: 852 },
+  { name: 'match-score-430', group: '3. 现场赛程与录分', label: '现场赛程 · iPhone 16 Pro Max (430px)', hash: '#/pages/match/index', width: 430, height: 932 },
+  { name: 'score-detail-390', group: '3. 现场赛程与录分', label: '独立录分终端页 (iPhone 16 · 393px)', hash: '#/pages/score/index', width: 393, height: 852 },
   { name: 'match-standings-390', group: '3. 现场赛程与录分', label: '实时战绩榜 & 公平度 (iPhone 16 · 393px)', hash: '#/pages/match/index', width: 393, height: 852, clickText: '实时战绩榜' },
   { name: 'aa-calc-390', group: '4. 结算与统计', label: '费用 AA 计算 (iPhone 16 · 393px)', hash: '#/pages/aa-calc/index', width: 393, height: 852 },
   { name: 'water-390', group: '4. 结算与统计', label: '独立打水记账 (iPhone 16 · 393px)', hash: '#/pages/water/index', width: 393, height: 852 },
@@ -94,6 +95,15 @@ async function runDomAudit(page) {
 
     const capsule = document.querySelector('[aria-label="WeChat Capsule Placeholder"]');
     const capRect = capsule ? capsule.getBoundingClientRect() : null;
+    let maxTaroScroll = 0;
+    document.querySelectorAll('.taro_page').forEach((node) => {
+      if (node.scrollTop > maxTaroScroll) maxTaroScroll = node.scrollTop;
+    });
+    const isScrolled =
+      window.scrollY > 4 ||
+      document.documentElement.scrollTop > 4 ||
+      maxTaroScroll > 4;
+    const navBarRoot = capsule ? capsule.closest('.fixed') : null;
 
     const all = document.querySelectorAll('*');
     for (const el of all) {
@@ -124,8 +134,17 @@ async function runDomAudit(page) {
       }
 
       if (capRect && el !== capsule && !capsule.contains(el) && !el.contains(capsule)) {
-        // Check header-level siblings for intersection with capsule
-        if (r.top < capRect.bottom && r.bottom > capRect.top && r.left < capRect.right && r.right > capRect.left) {
+        // When page is auto-scrolled, ignore list content tucked underneath the fixed SafeNavBar;
+        // still strictly guard header siblings and any fixed/sticky element colliding with the capsule.
+        const inNavBar = Boolean(navBarRoot && navBarRoot.contains(el));
+        const checkCollision = !isScrolled || inNavBar || style.position === 'fixed';
+        if (
+          checkCollision &&
+          r.top < capRect.bottom &&
+          r.bottom > capRect.top &&
+          r.left < capRect.right &&
+          r.right > capRect.left
+        ) {
           const isBackdrop = r.width >= vw * 0.85;
           if (!isBackdrop && (el.textContent || '').trim().length > 0) {
             capsuleOverlap = true;

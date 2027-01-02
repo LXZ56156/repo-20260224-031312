@@ -5,6 +5,7 @@ export default defineAppConfig({
     'pages/stats/index',
     'pages/lobby/index',
     'pages/match/index',
+    'pages/score/index',
     'pages/aa-calc/index',
     'pages/water/index',
     'pages/history-detail/index',

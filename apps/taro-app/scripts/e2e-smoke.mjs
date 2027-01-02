@@ -165,16 +165,24 @@ async function main() {
       assert(await page.getByText('实时战绩榜').isVisible(), 'Should navigate to Match page');
     });
 
-    await runStep('4. 现场录分、换搭档、筛选待录分、加赛一轮与战绩榜', async () => {
+    await runStep('4. 现场赛程定位、独立录分页（+1/换搭档）、筛选待录分、加赛一轮与战绩榜', async () => {
+      const goScore = page.getByText(/去录分|继续录分/).first();
+      assert(await goScore.isVisible(), 'Go-score button should be visible on schedule page');
+      await goScore.click();
+      await page.waitForTimeout(350);
+
       const plusOne = page.getByText('+1', { exact: true }).first();
-      assert(await plusOne.isVisible(), '+1 score button should be visible');
+      assert(await plusOne.isVisible(), '+1 score button should be visible on dedicated score page');
       await plusOne.click();
       await page.waitForTimeout(200);
 
       const swapBtn = page.getByText('换搭档', { exact: true }).first();
-      assert(await swapBtn.isVisible(), 'Swap partners button should be visible');
+      assert(await swapBtn.isVisible(), 'Swap partners button should be visible on score page');
       await swapBtn.click();
       await page.waitForTimeout(200);
+
+      await page.goBack();
+      await page.waitForTimeout(350);
 
       const pendingPill = page.getByText(/^待录分 \(/).first();
       assert(await pendingPill.isVisible(), 'Pending filter pill should be visible');
