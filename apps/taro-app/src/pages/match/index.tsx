@@ -351,7 +351,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
             <View className='flex items-center justify-center py-0.5'>
               <View
                 onClick={handleToggleQuickEdit}
-                className={`relative flex items-center justify-center gap-2 rounded-[16px] px-5 py-1.5 transition-all active:scale-95 ${
+                className={`relative flex items-center justify-center gap-2 rounded-[16px] px-5 py-1.5 transition-transform active:scale-95 ${
                   quickEditOpen
                     ? 'bg-brand-50 border border-brand-200/80'
                     : 'bg-court-soft/65'
@@ -398,7 +398,7 @@ const MatchScoreCard = memo(function MatchScoreCard({
 
             <View
               onClick={handleToggleQuickEdit}
-              className={`relative flex items-center justify-center gap-1 rounded-[13px] px-2.5 py-1.5 transition-all active:scale-95 ${
+              className={`relative flex items-center justify-center gap-1 rounded-[13px] px-2.5 py-1.5 transition-transform active:scale-95 ${
                 quickEditOpen
                   ? 'bg-brand-50 border border-brand-200/80'
                   : 'bg-court-soft/70'

@@ -275,14 +275,12 @@ export function ModalSheet({
 
   return (
     <View className='fixed inset-0 z-[100]'>
-      {/* 独立遮罩防穿透层：与弹窗卡片为兄弟节点，避免外层 catchMove 吞掉 WeApp 内部 ScrollView 手势 */}
+      {/* 独立遮罩防穿透层：去除全屏 backdrop-blur，杜绝抽屉滑入时每帧重模糊整屏导致掉帧 */}
       <View
         catchMove
         onClick={onClose}
         className={`fixed inset-0 ${
-          isSheet
-            ? 'bg-black/[0.36] backdrop-blur-[10px]'
-            : 'bg-black/[0.32] backdrop-blur-[8px]'
+          isSheet ? 'bg-black/[0.42]' : 'bg-black/[0.38]'
         }`}
       />
       <View

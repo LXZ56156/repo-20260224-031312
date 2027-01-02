@@ -48,16 +48,15 @@
       animation-name: none !important;
       overflow-x: clip;
     }
-    /* C1 iOS 抽屉打开时，仅缩放非 fixed 页面内容层（不影响固定弹窗坐标） */
+    /* C1 iOS 抽屉打开时，仅缩放非 fixed 页面内容层（去除 filter repaint，纯 GPU transform） */
     html.depth-modal-open .page-depth-content {
-      transform: scale(0.95) translate3d(0, 8px, 0);
+      transform: scale(0.955) translate3d(0, 8px, 0);
       border-radius: 22px;
       overflow: hidden;
-      filter: brightness(0.96);
     }
     @media (prefers-reduced-motion: reduce) {
-      .reveal, .score-bump, .live-dot, .sheet-up, .modal-fade-in, .drawer-sheet-ios, .top-toast-enter, .digit-roll-up, .digit-roll-down, .podium-rise-1, .podium-rise-2, .podium-rise-3, .skeleton-shimmer, .liquid-lens-morph, .liquid-lens-sheen-run { animation: none !important; }
-      .app-btn, .tap-card, .tap-pill, .seg-indicator, .hero-progress-fill, .liquid-lens-track, .liquid-dock-icon-wrap, .liquid-dock-label, .page-depth-content { transition: none !important; }
+      .reveal, .score-bump, .live-dot, .sheet-up, .modal-fade-in, .drawer-sheet-ios, .top-toast-enter, .score-roll-up-a, .score-roll-up-b, .score-roll-down-a, .score-roll-down-b, .podium-rise-1, .podium-rise-2, .podium-rise-3, .skeleton-shimmer, .liquid-lens-morph, .liquid-lens-sheen-run { animation: none !important; }
+      .app-btn, .tap-card, .tap-pill, .seg-indicator, .hero-progress-fill, .liquid-lens-track, .liquid-dock-icon-wrap, .liquid-dock-label, .page-depth-content, .hold-fill-bar, .hold-ring-disc { transition: none !important; }
     }
     /* Android 低端机 / 不支持 backdrop-filter 的 WebView 乳白实底降级，根治透字问题 */
     @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
