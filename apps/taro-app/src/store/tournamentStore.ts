@@ -4,6 +4,7 @@ import {
   computeSquadTotals,
   computeStandings,
   generateModeSchedule,
+  getDynamicScoreCap,
   type DoublesMatch,
   type PlayerSquad,
   type PlayerStanding,
@@ -890,8 +891,12 @@ export const tournamentStore = {
       (prev) => {
         const matches = prev.matches.map((m) => {
           if (m.id !== id) return m;
-          const nextA = Math.max(0, Math.min(30, m.scoreA + deltaA));
-          const nextB = Math.max(0, Math.min(30, m.scoreB + deltaB));
+          const rawNextA = Math.max(0, m.scoreA + deltaA);
+          const rawNextB = Math.max(0, m.scoreB + deltaB);
+          const capA = getDynamicScoreCap(prev.pointsPerGame, Math.max(m.scoreB, rawNextB));
+          const capB = getDynamicScoreCap(prev.pointsPerGame, Math.max(m.scoreA, rawNextA));
+          const nextA = Math.max(0, Math.min(capA, rawNextA));
+          const nextB = Math.max(0, Math.min(capB, rawNextB));
           const actualDeltaA = nextA - m.scoreA;
           const actualDeltaB = nextB - m.scoreB;
           let rallyHistory = Array.isArray(m.rallyHistory) ? [...m.rallyHistory] : [];

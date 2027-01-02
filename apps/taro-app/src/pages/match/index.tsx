@@ -33,7 +33,9 @@ import { computeMatchMomentum } from '@/core/matchMomentum';
 import {
   computeSquadTotals,
   computeStandings,
+  getDynamicScoreCap,
   getRoundBenchPlayers,
+  getScoreCapForPointsPerGame,
   type DoublesMatch,
   type RosterPlayer
 } from '@/core/rotation';
@@ -91,10 +93,11 @@ function getQuickScorePresets(pointsPerGame: 11 | 15 | 21): Array<[number, numbe
   ];
 }
 
-function clampScoreInput(raw: string): number {
+function clampScoreInput(raw: string, pointsPerGame: 11 | 15 | 21): number {
   const digits = raw.replace(/[^\d]/g, '');
   if (!digits) return 0;
-  return Math.max(0, Math.min(30, parseInt(digits, 10) || 0));
+  const maxPts = getScoreCapForPointsPerGame(pointsPerGame);
+  return Math.max(0, Math.min(maxPts, parseInt(digits, 10) || 0));
 }
 
 function triggerLightHaptic() {
@@ -218,7 +221,13 @@ const MatchScoreCard = memo(function MatchScoreCard({
 
   const isFinished = match.status === 'finished';
   const isTied = match.scoreA === match.scoreB;
-  const isDraftTied = clampScoreInput(draftA) === clampScoreInput(draftB);
+  const scoreCap = getScoreCapForPointsPerGame(pointsPerGame);
+  const capA = getDynamicScoreCap(pointsPerGame, match.scoreB);
+  const capB = getDynamicScoreCap(pointsPerGame, match.scoreA);
+  const aAtCap = match.scoreA >= capA;
+  const bAtCap = match.scoreB >= capB;
+  const isDraftTied =
+    clampScoreInput(draftA, pointsPerGame) === clampScoreInput(draftB, pointsPerGame);
   const aWinning = match.scoreA > match.scoreB;
   const bWinning = match.scoreB > match.scoreA;
   const losePts = pointsPerGame === 11 ? 7 : pointsPerGame === 15 ? 11 : 15;
@@ -272,8 +281,8 @@ const MatchScoreCard = memo(function MatchScoreCard({
   };
 
   const handleApplyQuickScore = (finish: boolean) => {
-    const numA = clampScoreInput(draftA);
-    const numB = clampScoreInput(draftB);
+    const numA = clampScoreInput(draftA, pointsPerGame);
+    const numB = clampScoreInput(draftB, pointsPerGame);
     if (finish && numA === numB) {
       Taro.showToast({ title: '羽毛球不能平局完赛，请先分出胜负', icon: 'none' });
       return;
@@ -483,8 +492,8 @@ const MatchScoreCard = memo(function MatchScoreCard({
         {quickEditOpen && (
           <View className='sheet-up mt-3 p-3 rounded-control bg-court-soft flex flex-col gap-2.5'>
             <View className='flex items-center justify-between gap-2'>
-              <Text className='text-[12px] font-bold text-court-ink'>
-                {isFinished ? '修改比分' : '极速录分'}
+              <Text className='text-[12px] font-bold text-court-ink tabular-nums'>
+                {isFinished ? '修改比分' : '极速录分'} · 上限 {scoreCap} 分
               </Text>
               <View className='flex items-center gap-1.5'>
                 <PillTag
@@ -521,6 +530,21 @@ const MatchScoreCard = memo(function MatchScoreCard({
                   placeholderStyle={PLACEHOLDER_STYLE}
                   onInput={(e) => {
                     const clean = e.detail.value.replace(/[^\d]/g, '');
+                    if (!clean) {
+                      setDraftA('');
+                      return '';
+                    }
+                    const parsed = parseInt(clean, 10) || 0;
+                    if (parsed > scoreCap) {
+                      const capped = String(scoreCap);
+                      setDraftA(capped);
+                      toastStore.show({
+                        message: `${pointsPerGame}分制单局上限 ${scoreCap} 分`,
+                        tone: 'info',
+                        durationMs: 1600
+                      });
+                      return capped;
+                    }
                     setDraftA(clean);
                     return clean;
                   }}
@@ -538,6 +562,21 @@ const MatchScoreCard = memo(function MatchScoreCard({
                   placeholderStyle={PLACEHOLDER_STYLE}
                   onInput={(e) => {
                     const clean = e.detail.value.replace(/[^\d]/g, '');
+                    if (!clean) {
+                      setDraftB('');
+                      return '';
+                    }
+                    const parsed = parseInt(clean, 10) || 0;
+                    if (parsed > scoreCap) {
+                      const capped = String(scoreCap);
+                      setDraftB(capped);
+                      toastStore.show({
+                        message: `${pointsPerGame}分制单局上限 ${scoreCap} 分`,
+                        tone: 'info',
+                        durationMs: 1600
+                      });
+                      return capped;
+                    }
                     setDraftB(clean);
                     return clean;
                   }}
@@ -611,9 +650,19 @@ const MatchScoreCard = memo(function MatchScoreCard({
                 <View
                   onClick={() => {
                     triggerLightHaptic();
+                    if (aAtCap) {
+                      toastStore.show({
+                        message: `${pointsPerGame}分制当前上限 ${capA} 分`,
+                        tone: 'info',
+                        durationMs: 1600
+                      });
+                      return;
+                    }
                     onUpdateScore(match.id, 1, 0);
                   }}
-                  className='flex-[2] h-[48px] flex items-center justify-center rounded-[14px] bg-brand-50/90 border border-brand-200 text-brand-700 text-[16px] font-black active:scale-95 transition-transform'
+                  className={`flex-[2] h-[48px] flex items-center justify-center rounded-[14px] bg-brand-50/90 border border-brand-200 text-brand-700 text-[16px] font-black active:scale-95 transition-transform ${
+                    aAtCap ? 'opacity-40' : ''
+                  }`}
                 >
                   <Text className='leading-none'>+1</Text>
                 </View>
@@ -623,9 +672,19 @@ const MatchScoreCard = memo(function MatchScoreCard({
                 <View
                   onClick={() => {
                     triggerLightHaptic();
+                    if (bAtCap) {
+                      toastStore.show({
+                        message: `${pointsPerGame}分制当前上限 ${capB} 分`,
+                        tone: 'info',
+                        durationMs: 1600
+                      });
+                      return;
+                    }
                     onUpdateScore(match.id, 0, 1);
                   }}
-                  className='flex-[2] h-[48px] flex items-center justify-center rounded-[14px] bg-brand-50/90 border border-brand-200 text-brand-700 text-[16px] font-black active:scale-95 transition-transform'
+                  className={`flex-[2] h-[48px] flex items-center justify-center rounded-[14px] bg-brand-50/90 border border-brand-200 text-brand-700 text-[16px] font-black active:scale-95 transition-transform ${
+                    bAtCap ? 'opacity-40' : ''
+                  }`}
                 >
                   <Text className='leading-none'>+1</Text>
                 </View>

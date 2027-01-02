@@ -363,4 +363,56 @@ describe('v7 tournamentStore (cross-page state & share report)', () => {
       g.localStorage = prevStorage;
     }
   });
+
+  it('enforces pointsPerGame score caps for 11, 15, and 21 (with deuce to 30)', () => {
+    // 11分制上限 11
+    tournamentStore.createDraftTournament({
+      name: '11分测试局',
+      mode: 'multi_rotate',
+      courtCount: 1,
+      roundsCount: 1,
+      pointsPerGame: 11
+    });
+    tournamentStore.startTournament();
+    const m11 = tournamentStore.getState().matches[0].id;
+    tournamentStore.updateMatchScore(m11, 15, 3);
+    expect(tournamentStore.getState().matches[0].scoreA).toBe(11);
+    expect(tournamentStore.getState().matches[0].scoreB).toBe(3);
+
+    // 15分制上限 15
+    tournamentStore.createDraftTournament({
+      name: '15分测试局',
+      mode: 'multi_rotate',
+      courtCount: 1,
+      roundsCount: 1,
+      pointsPerGame: 15
+    });
+    tournamentStore.startTournament();
+    const m15 = tournamentStore.getState().matches[0].id;
+    tournamentStore.updateMatchScore(m15, 20, 12);
+    expect(tournamentStore.getState().matches[0].scoreA).toBe(15);
+    expect(tournamentStore.getState().matches[0].scoreB).toBe(12);
+
+    // 21分制：未进入 20 平前上限 21；进入 20 平后放宽至 30 封顶
+    tournamentStore.createDraftTournament({
+      name: '21分测试局',
+      mode: 'multi_rotate',
+      courtCount: 1,
+      roundsCount: 1,
+      pointsPerGame: 21
+    });
+    tournamentStore.startTournament();
+    const m21 = tournamentStore.getState().matches[0].id;
+    tournamentStore.updateMatchScore(m21, 25, 18);
+    expect(tournamentStore.getState().matches[0].scoreA).toBe(21);
+    expect(tournamentStore.getState().matches[0].scoreB).toBe(18);
+
+    // 对手到达 20 分（平分加赛）后可继续录到 22~30，并封顶 30
+    tournamentStore.updateMatchScore(m21, 0, 2);
+    tournamentStore.updateMatchScore(m21, 1, 0);
+    expect(tournamentStore.getState().matches[0].scoreA).toBe(22);
+    tournamentStore.updateMatchScore(m21, 12, 12);
+    expect(tournamentStore.getState().matches[0].scoreA).toBe(30);
+    expect(tournamentStore.getState().matches[0].scoreB).toBe(30);
+  });
 });

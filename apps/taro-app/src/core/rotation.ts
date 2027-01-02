@@ -3,6 +3,32 @@ import type { PlayerGender } from './rosterImport';
 export type ScheduleMode = 'multi_rotate' | 'fixed_pair_rr' | 'squad_doubles';
 export type PlayerSquad = 'A' | 'B';
 
+/**
+ * 依据分制返回单局录分绝对上限（与云函数 submitScore/lib/score.js 对齐）：
+ * - 11分制：11 分封顶
+ * - 15分制：15 分封顶
+ * - 21分制：30 分封顶（20平后领先2分，30分封顶）
+ */
+export function getScoreCapForPointsPerGame(pointsPerGame: 11 | 15 | 21): number {
+  if (pointsPerGame === 11) return 11;
+  if (pointsPerGame === 15) return 15;
+  return 30;
+}
+
+/**
+ * 依据当前双方比分返回实时 +1 上限（防止 21分制未进入 20 平前误按到 22+）：
+ * - 11/15分制：固定 11/15 分
+ * - 21分制：对手 < 20 时上限 21；对手 >= 20（进入平分加赛）后放宽至 30 分封顶
+ */
+export function getDynamicScoreCap(
+  pointsPerGame: 11 | 15 | 21,
+  opponentScore: number
+): number {
+  if (pointsPerGame === 11) return 11;
+  if (pointsPerGame === 15) return 15;
+  return opponentScore >= 20 ? 30 : 21;
+}
+
 export interface RosterPlayer {
   id: string;
   name: string;
